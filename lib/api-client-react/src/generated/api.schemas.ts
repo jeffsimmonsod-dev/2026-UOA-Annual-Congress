@@ -464,6 +464,10 @@ export interface Session {
   speaker_ids?: string[];
   tags?: string[];
   is_para?: boolean;
+  /** @nullable */
+  cope_id?: string | null;
+  /** @nullable */
+  ce_hours?: number | null;
 }
 
 export interface SessionList {
@@ -482,6 +486,10 @@ export interface SessionRecord {
   room?: string;
   tags?: string[];
   isPara?: boolean;
+  /** @nullable */
+  copeId?: string | null;
+  /** @nullable */
+  ceHours?: number | null;
 }
 
 export interface SessionBulkInput {
@@ -505,6 +513,10 @@ export interface SessionUpdate {
   /** @nullable */
   track?: string | null;
   speakerIds?: string[];
+  /** @nullable */
+  copeId?: string | null;
+  /** @nullable */
+  ceHours?: number | null;
 }
 
 export interface Sponsor {

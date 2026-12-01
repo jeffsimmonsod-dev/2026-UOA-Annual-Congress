@@ -18,4 +18,8 @@ export interface SessionRecord {
   room?: string;
   tags?: string[];
   isPara?: boolean;
+  /** @nullable */
+  copeId?: string | null;
+  /** @nullable */
+  ceHours?: number | null;
 }

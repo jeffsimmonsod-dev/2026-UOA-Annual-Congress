@@ -13,6 +13,7 @@ import MissingSessionCard from "@/components/MissingSessionCard";
 import { useSchedule } from "@/context/ScheduleContext";
 import { useColors } from "@/hooks/useColors";
 import { useConferenceData } from "@/context/ConferenceDataContext";
+import { formatCeHours, totalCopeCeHours } from "@/utils/ceHours";
 
 export default function MyScheduleScreen() {
   const colors = useColors();
@@ -25,6 +26,7 @@ export default function MyScheduleScreen() {
   const savedSessions = allSessions.filter((s) => savedIds.has(s.id));
   const activeIds = new Set(allSessions.map((s) => s.id));
   const missingIds = isLoaded ? [...savedIds].filter((id) => !activeIds.has(id)) : [];
+  const ceTotal = totalCopeCeHours(savedSessions);
 
   const byDay: Record<string, typeof savedSessions> = {};
   for (const session of savedSessions) {
@@ -63,6 +65,11 @@ export default function MyScheduleScreen() {
           <Text style={[styles.savedCount, { color: colors.mutedForeground }]}>
             {savedIds.size} session{savedIds.size !== 1 ? "s" : ""} saved
           </Text>
+          {ceTotal !== null && (
+            <Text style={[styles.savedCount, { color: colors.foreground, marginTop: -4, fontWeight: "600" }]}>
+              {formatCeHours(ceTotal)} COPE CE hour{ceTotal === 1 ? "" : "s"}
+            </Text>
+          )}
           {!isLoaded && savedSessions.length === 0 && (
             <Text style={{ color: colors.mutedForeground }}>Loading saved sessions…</Text>
           )}

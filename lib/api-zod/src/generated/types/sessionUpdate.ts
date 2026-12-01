@@ -22,4 +22,8 @@ export interface SessionUpdate {
   /** @nullable */
   track?: string | null;
   speakerIds?: string[];
+  /** @nullable */
+  copeId?: string | null;
+  /** @nullable */
+  ceHours?: number | null;
 }

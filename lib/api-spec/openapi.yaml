@@ -1724,6 +1724,10 @@ components:
             type: string
         is_para:
           type: boolean
+        cope_id:
+          type: ["string", "null"]
+        ce_hours:
+          type: ["number", "null"]
 
     SessionList:
       type: object
@@ -1764,6 +1768,10 @@ components:
             type: string
         isPara:
           type: boolean
+        copeId:
+          type: ["string", "null"]
+        ceHours:
+          type: ["number", "null"]
 
     SessionBulkInput:
       type: object
@@ -1791,6 +1799,8 @@ components:
         speakerIds:
           type: array
           items: { type: string }
+        copeId: { type: ["string", "null"] }
+        ceHours: { type: ["number", "null"] }
 
     Sponsor:
       type: object

@@ -350,6 +350,8 @@ export const ListConferenceSessionsResponse = zod.object({
       speaker_ids: zod.array(zod.string()).optional(),
       tags: zod.array(zod.string()).optional(),
       is_para: zod.boolean().optional(),
+      cope_id: zod.string().nullish(),
+      ce_hours: zod.number().nullish(),
     }),
   ),
 });
@@ -379,6 +381,8 @@ export const BulkImportSessionsBody = zod.object({
       room: zod.string().optional(),
       tags: zod.array(zod.string()).optional(),
       isPara: zod.boolean().optional(),
+      copeId: zod.string().nullish(),
+      ceHours: zod.number().nullish(),
     }),
   ),
   replaceAll: zod.boolean().optional(),
@@ -415,6 +419,8 @@ export const UpdateConferenceSessionBody = zod.object({
   room: zod.string().nullish(),
   track: zod.string().nullish(),
   speakerIds: zod.array(zod.string()).optional(),
+  copeId: zod.string().nullish(),
+  ceHours: zod.number().nullish(),
 });
 
 export const UpdateConferenceSessionResponse = zod.object({
@@ -431,6 +437,8 @@ export const UpdateConferenceSessionResponse = zod.object({
   speaker_ids: zod.array(zod.string()).optional(),
   tags: zod.array(zod.string()).optional(),
   is_para: zod.boolean().optional(),
+  cope_id: zod.string().nullish(),
+  ce_hours: zod.number().nullish(),
 });
 
 /**

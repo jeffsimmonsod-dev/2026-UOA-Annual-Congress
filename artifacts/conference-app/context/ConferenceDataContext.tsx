@@ -89,7 +89,21 @@ function mapSession(row: Record<string, unknown>): Session {
     track: String(row["track"] ?? ""),
     speakerIds: Array.isArray(row["speaker_ids"]) ? (row["speaker_ids"] as string[]) : [],
     tags: Array.isArray(row["tags"]) ? (row["tags"] as string[]) : [],
+    copeId: optionalText(row["cope_id"] ?? row["copeId"]),
+    ceHours: optionalHours(row["ce_hours"] ?? row["ceHours"]),
   };
+}
+
+function optionalText(value: unknown): string | undefined {
+  if (value == null) return undefined;
+  const text = String(value).trim();
+  return text || undefined;
+}
+
+function optionalHours(value: unknown): number | undefined {
+  if (value == null || value === "") return undefined;
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? n : undefined;
 }
 
 function mapSponsor(row: Record<string, unknown>): Sponsor {

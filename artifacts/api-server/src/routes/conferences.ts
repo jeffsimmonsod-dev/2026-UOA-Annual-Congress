@@ -95,6 +95,8 @@ async function ensureStructuralTables(): Promise<void> {
       speaker_ids   TEXT[] NOT NULL DEFAULT '{}',
       tags          TEXT[] NOT NULL DEFAULT '{}',
       is_para       BOOLEAN NOT NULL DEFAULT false,
+      cope_id       TEXT,
+      ce_hours      DOUBLE PRECISION,
       UNIQUE (conference_id, external_id, is_para)
     );
 
@@ -109,6 +111,12 @@ async function ensureStructuralTables(): Promise<void> {
       description   TEXT,
       UNIQUE (conference_id, external_id)
     );
+  `);
+
+  await pool.query(`
+    ALTER TABLE conference_sessions
+      ADD COLUMN IF NOT EXISTS cope_id TEXT,
+      ADD COLUMN IF NOT EXISTS ce_hours DOUBLE PRECISION
   `);
 
   await seedConference1();
@@ -439,6 +447,8 @@ router.post("/conferences/:id/sessions/bulk", async (req: Request, res: Response
       room?: string;
       tags?: string[];
       isPara?: boolean;
+      copeId?: string | null;
+      ceHours?: number | null;
     }>;
     replaceAll?: boolean;
   };
@@ -464,20 +474,42 @@ router.post("/conferences/:id/sessions/bulk", async (req: Request, res: Response
       }
       const externalId = s.externalId ?? `sess-${Date.now()}-${i}`;
       const isPara = s.isPara ?? false;
+      const copeProvided = Object.prototype.hasOwnProperty.call(s, "copeId");
+      const hoursProvided = Object.prototype.hasOwnProperty.call(s, "ceHours");
+      let copeId: string | null = null;
+      if (copeProvided) {
+        copeId = typeof s.copeId === "string" ? s.copeId.trim() || null : null;
+      }
+      let ceHours: number | null = null;
+      if (hoursProvided) {
+        if (s.ceHours === null || s.ceHours === ("" as unknown)) {
+          ceHours = null;
+        } else {
+          const n = typeof s.ceHours === "number" ? s.ceHours : Number(s.ceHours);
+          if (!Number.isFinite(n) || n < 0 || n > 99) {
+            errors.push({ row: i, message: "ceHours must be a number between 0 and 99" });
+            continue;
+          }
+          ceHours = n;
+        }
+      }
       try {
         await client.query(
           `INSERT INTO conference_sessions
              (conference_id, external_id, title, description, start_time, end_time,
-              day, room, track, speaker_ids, tags, is_para)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+              day, room, track, speaker_ids, tags, is_para, cope_id, ce_hours)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
            ON CONFLICT (conference_id, external_id, is_para)
            DO UPDATE SET title=$3, description=$4, start_time=$5, end_time=$6,
-             day=$7, room=$8, track=$9, speaker_ids=$10, tags=$11`,
+             day=$7, room=$8, track=$9, speaker_ids=$10, tags=$11,
+             cope_id = CASE WHEN $15 THEN $13 ELSE conference_sessions.cope_id END,
+             ce_hours = CASE WHEN $16 THEN $14 ELSE conference_sessions.ce_hours END`,
           [
             id, externalId, s.title.trim(), s.description ?? null,
             s.startTime ?? null, s.endTime ?? null, s.day ?? null,
             s.room ?? null, s.track ?? null,
             s.speakerIds ?? [], s.tags ?? [], isPara,
+            copeId, ceHours, copeProvided, hoursProvided,
           ]
         );
         imported++;
@@ -818,7 +850,7 @@ router.post("/conferences/:id/clone", async (req: Request, res: Response) => {
     if (cloneSessions) {
       const sessionsRes = await client.query(
         `SELECT external_id, title, description, start_time, end_time,
-                day, room, track, speaker_ids, tags, is_para
+                day, room, track, speaker_ids, tags, is_para, cope_id, ce_hours
          FROM conference_sessions WHERE conference_id = $1`,
         [sourceId]
       );
@@ -826,11 +858,12 @@ router.post("/conferences/:id/clone", async (req: Request, res: Response) => {
         await client.query(
           `INSERT INTO conference_sessions
              (conference_id, external_id, title, description, start_time, end_time,
-              day, room, track, speaker_ids, tags, is_para)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+              day, room, track, speaker_ids, tags, is_para, cope_id, ce_hours)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
           [
             newId, s.external_id, s.title, s.description, s.start_time, s.end_time,
             s.day, s.room, s.track, s.speaker_ids, s.tags, s.is_para,
+            s.cope_id, s.ce_hours,
           ]
         );
       }
@@ -922,6 +955,7 @@ router.patch("/conferences/:id/sessions/:sessionId", (req, res) =>
     title: "title", description: "description", day: "day",
     startTime: "start_time", endTime: "end_time", room: "room",
     track: "track", speakerIds: "speaker_ids",
+    copeId: "cope_id", ceHours: "ce_hours",
   }));
 
 export default router;
@@ -957,6 +991,11 @@ async function patchStructuralRow(
         res.status(400).json({ error: "speakerIds must be an array of speaker IDs" });
         return;
       }
+    } else if (key === "ceHours") {
+      if (value !== null && (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 99)) {
+        res.status(400).json({ error: "ceHours must be a number between 0 and 99, or null" });
+        return;
+      }
     } else if (value !== null && typeof value !== "string") {
       res.status(400).json({ error: `${key} must be text or null` });
       return;
@@ -977,6 +1016,7 @@ async function patchStructuralRow(
   }
   const values = keys.map((key) => key === "speakerIds"
     ? [...new Set((body[key] as string[]).map((s) => s.trim()))]
+    : key === "ceHours" ? body[key]
     : typeof body[key] === "string" ? body[key].trim() || null : body[key]);
   const assignments = keys.map((key, index) => `${columns[key]} = $${index + 1}`).join(", ");
   try {
