@@ -40,8 +40,8 @@ function tokenPurpose(conferenceId: number): string {
 
 // Business meetings often have everyone on the same venue wifi, so these are
 // per-IP ceilings, not per-person. Tune with env vars if needed.
-const deviceTokenLimiter = new SlidingWindowLimiter(envInt("VOTE_DEVICE_TOKENS_PER_IP_PER_HOUR", 200), HOUR_MS);
-const submitLimiter = new SlidingWindowLimiter(envInt("VOTE_SUBMISSIONS_PER_IP_PER_HOUR", 200), HOUR_MS);
+const deviceTokenLimiter = new SlidingWindowLimiter(envInt("VOTE_DEVICE_TOKENS_PER_IP_PER_HOUR", 500), HOUR_MS);
+const submitLimiter = new SlidingWindowLimiter(envInt("VOTE_SUBMISSIONS_PER_IP_PER_HOUR", 500), HOUR_MS);
 setInterval(() => {
   deviceTokenLimiter.prune();
   submitLimiter.prune();

@@ -15,6 +15,7 @@ import { CsvImport } from "./csv-import";
 import type { CsvColumn, CsvServerError } from "./csv-import";
 import { Button } from "@/components/ui/button";
 import { EditSessionDialog } from "./edit-session-dialog";
+import { SessionRatingsPanel } from "./session-ratings-panel";
 
 function splitList(val: string): string[] {
   if (!val || val.trim() === "") return [];
@@ -74,6 +75,19 @@ const SESSION_COLUMNS: CsvColumn[] = [
     transform: (v) => v.toLowerCase() === "true" || v === "1",
   },
   { key: "externalId", label: "externalId" },
+  { key: "copeId", label: "copeId" },
+  {
+    key: "ceHours",
+    label: "ceHours",
+    validate: (v) => {
+      if (!v) return null;
+      if (!/^[0-9]+(\.[0-9]+)?$/.test(v)) return '"ceHours" must be a number (e.g. 1 or 1.5)';
+      const n = Number(v);
+      if (n < 0 || n > 99) return '"ceHours" must be between 0 and 99';
+      return null;
+    },
+    transform: (v) => (v.trim() === "" ? null : Number(v)),
+  },
 ];
 
 export function SessionsTab({ conferenceId }: { conferenceId: number }) {
@@ -112,6 +126,8 @@ export function SessionsTab({ conferenceId }: { conferenceId: number }) {
       speakerIds: (r.speakerIds as string[]) ?? [],
       tags: (r.tags as string[]) ?? [],
       isPara: (r.isPara as boolean) ?? false,
+      copeId: r.copeId as string | undefined,
+      ceHours: (r.ceHours as number | null | undefined),
     })) satisfies SessionRecord[];
 
     importSessions.mutate(
@@ -145,7 +161,7 @@ export function SessionsTab({ conferenceId }: { conferenceId: number }) {
     <div className="space-y-6">
       <CsvImport
         title="Import Sessions"
-        description="Upload a CSV file to add or replace sessions. speakerIds and tags accept comma-separated values. day must be a weekday name; startTime/endTime must be HH:MM."
+        description="Upload a CSV file to add or replace sessions. speakerIds and tags accept comma-separated values. day must be a weekday name; startTime/endTime must be HH:MM. Optional copeId and ceHours (official COPE credit hours) are also supported."
         columns={SESSION_COLUMNS}
         onImport={handleImport}
         isPending={importSessions.isPending}
@@ -196,6 +212,8 @@ export function SessionsTab({ conferenceId }: { conferenceId: number }) {
         </Table>
       </div>
       {editing && <EditSessionDialog key={editing.id} session={editing} speakers={speakerData?.speakers ?? []} conferenceId={conferenceId} onClose={() => setEditing(null)} />}
+
+      <SessionRatingsPanel conferenceId={conferenceId} />
     </div>
   );
 }
