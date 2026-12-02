@@ -1,3 +1,5 @@
+> **Note (2026-12-02):** this file is Replit-era documentation and is partly out of date (for example the tab list and push-token storage). Current, maintained docs: `README.md`, `CLAUDE.md`, and `docs/` (ARCHITECTURE, DEPLOYMENT, KNOWN_ISSUES, ROADMAP, DEVELOPER_HANDOFF). Where they disagree, the newer docs win.
+
 # Workspace
 
 ## Overview
