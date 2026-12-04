@@ -76,3 +76,6 @@ packages = ["eas-cli"]
 
 [userenv.shared]
 EXPO_PUBLIC_DOMAIN = "expo-conference-hub.replit.app"
+
+[objectStorage]
+defaultBucketID = "replit-objstore-21191c66-a8cb-4619-9ed8-65504aa641fb"
