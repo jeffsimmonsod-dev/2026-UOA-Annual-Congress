@@ -468,6 +468,11 @@ export interface Session {
   cope_id?: string | null;
   /** @nullable */
   ce_hours?: number | null;
+  /**
+   * Link to the session's slides (http/https only)
+   * @nullable
+   */
+  slides_url?: string | null;
 }
 
 export interface SessionList {
@@ -490,6 +495,11 @@ export interface SessionRecord {
   copeId?: string | null;
   /** @nullable */
   ceHours?: number | null;
+  /**
+   * Link to the session's slides (http/https only); omit to keep the current link
+   * @nullable
+   */
+  slidesUrl?: string | null;
 }
 
 export interface SessionBulkInput {
@@ -517,6 +527,8 @@ export interface SessionUpdate {
   copeId?: string | null;
   /** @nullable */
   ceHours?: number | null;
+  /** @nullable */
+  slidesUrl?: string | null;
 }
 
 export interface Sponsor {

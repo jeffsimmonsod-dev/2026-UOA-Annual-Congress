@@ -22,4 +22,9 @@ export interface SessionRecord {
   copeId?: string | null;
   /** @nullable */
   ceHours?: number | null;
+  /**
+   * Link to the session's slides (http/https only); omit to keep the current link
+   * @nullable
+   */
+  slidesUrl?: string | null;
 }

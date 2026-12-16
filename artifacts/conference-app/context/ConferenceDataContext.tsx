@@ -91,7 +91,15 @@ function mapSession(row: Record<string, unknown>): Session {
     tags: Array.isArray(row["tags"]) ? (row["tags"] as string[]) : [],
     copeId: optionalText(row["cope_id"] ?? row["copeId"]),
     ceHours: optionalHours(row["ce_hours"] ?? row["ceHours"]),
+    slidesUrl: optionalWebLink(row["slides_url"] ?? row["slidesUrl"]),
   };
+}
+
+// The server only stores http/https links; check again here so nothing else
+// (e.g. javascript:) can ever reach Linking.openURL.
+function optionalWebLink(value: unknown): string | undefined {
+  const text = optionalText(value);
+  return text && /^https?:\/\/\S+$/i.test(text) ? text : undefined;
 }
 
 function optionalText(value: unknown): string | undefined {

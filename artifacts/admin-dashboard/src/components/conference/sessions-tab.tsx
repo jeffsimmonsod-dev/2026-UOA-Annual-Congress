@@ -88,6 +88,14 @@ const SESSION_COLUMNS: CsvColumn[] = [
     },
     transform: (v) => (v.trim() === "" ? null : Number(v)),
   },
+  {
+    key: "slidesUrl",
+    label: "slidesUrl",
+    validate: (v) => {
+      if (!v || !v.trim()) return null;
+      return /^https?:\/\/\S+$/i.test(v.trim()) ? null : '"slidesUrl" must be a web link starting with http:// or https://';
+    },
+  },
 ];
 
 export function SessionsTab({ conferenceId }: { conferenceId: number }) {
@@ -128,6 +136,7 @@ export function SessionsTab({ conferenceId }: { conferenceId: number }) {
       isPara: (r.isPara as boolean) ?? false,
       copeId: r.copeId as string | undefined,
       ceHours: (r.ceHours as number | null | undefined),
+      slidesUrl: r.slidesUrl as string | undefined,
     })) satisfies SessionRecord[];
 
     importSessions.mutate(
@@ -161,7 +170,7 @@ export function SessionsTab({ conferenceId }: { conferenceId: number }) {
     <div className="space-y-6">
       <CsvImport
         title="Import Sessions"
-        description="Upload a CSV file to add or replace sessions. speakerIds and tags accept comma-separated values. day must be a weekday name; startTime/endTime must be HH:MM. Optional copeId and ceHours (official COPE credit hours) are also supported."
+        description="Upload a CSV file to add or replace sessions. speakerIds and tags accept comma-separated values. day must be a weekday name; startTime/endTime must be HH:MM. Optional copeId and ceHours (official COPE credit hours) and slidesUrl (http/https link to the slides) are also supported."
         columns={SESSION_COLUMNS}
         onImport={handleImport}
         isPending={importSessions.isPending}

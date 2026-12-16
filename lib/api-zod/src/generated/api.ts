@@ -352,6 +352,10 @@ export const ListConferenceSessionsResponse = zod.object({
       is_para: zod.boolean().optional(),
       cope_id: zod.string().nullish(),
       ce_hours: zod.number().nullish(),
+      slides_url: zod
+        .string()
+        .nullish()
+        .describe("Link to the session's slides (http\/https only)"),
     }),
   ),
 });
@@ -383,6 +387,12 @@ export const BulkImportSessionsBody = zod.object({
       isPara: zod.boolean().optional(),
       copeId: zod.string().nullish(),
       ceHours: zod.number().nullish(),
+      slidesUrl: zod
+        .string()
+        .nullish()
+        .describe(
+          "Link to the session's slides (http\/https only); omit to keep the current link",
+        ),
     }),
   ),
   replaceAll: zod.boolean().optional(),
@@ -421,6 +431,7 @@ export const UpdateConferenceSessionBody = zod.object({
   speakerIds: zod.array(zod.string()).optional(),
   copeId: zod.string().nullish(),
   ceHours: zod.number().nullish(),
+  slidesUrl: zod.string().nullish(),
 });
 
 export const UpdateConferenceSessionResponse = zod.object({
@@ -439,6 +450,10 @@ export const UpdateConferenceSessionResponse = zod.object({
   is_para: zod.boolean().optional(),
   cope_id: zod.string().nullish(),
   ce_hours: zod.number().nullish(),
+  slides_url: zod
+    .string()
+    .nullish()
+    .describe("Link to the session's slides (http\/https only)"),
 });
 
 /**

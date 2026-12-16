@@ -30,4 +30,9 @@ export interface Session {
   cope_id?: string | null;
   /** @nullable */
   ce_hours?: number | null;
+  /**
+   * Link to the session's slides (http/https only)
+   * @nullable
+   */
+  slides_url?: string | null;
 }

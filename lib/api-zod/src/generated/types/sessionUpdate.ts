@@ -26,4 +26,6 @@ export interface SessionUpdate {
   copeId?: string | null;
   /** @nullable */
   ceHours?: number | null;
+  /** @nullable */
+  slidesUrl?: string | null;
 }
