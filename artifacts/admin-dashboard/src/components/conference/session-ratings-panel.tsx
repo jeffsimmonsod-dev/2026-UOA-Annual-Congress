@@ -4,6 +4,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Download } from "lucide-react";
+import { toCsv } from "@/lib/csv";
 
 export interface SessionRatingComment {
   rating: number;
@@ -21,14 +22,9 @@ export interface SessionRatingsSummary {
   comments: SessionRatingComment[];
 }
 
-function csvValue(value: unknown): string {
-  const text = value == null ? "" : String(value);
-  if (/[",\n\r]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
-  return text;
-}
-
 function downloadCsv(filename: string, rows: string[][]): void {
-  const csv = "\uFEFF" + rows.map((row) => row.map(csvValue).join(",")).join("\r\n");
+  // toCsv neutralizes comments like "=..." that Excel would run as formulas.
+  const csv = toCsv(rows);
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const anchor = document.createElement("a");
   anchor.href = url;
