@@ -1,44 +1,105 @@
 import { Router, type Request, type Response } from "express";
 import { pool } from "../lib/db";
 import { clientIp, requireAdmin } from "../lib/adminAuth";
-import { SlidingWindowLimiter } from "../lib/rateLimit";
+import { raterKeyFromToken } from "../lib/votingToken";
+import { ratingLimitsFromEnv } from "../lib/ratingLimits";
 
 const router = Router();
 
-const COMMENT_MAX = 1000;
-const DEVICE_TOKEN_MIN = 8;
-const DEVICE_TOKEN_MAX = 128;
-const HOUR_MS = 60 * 60 * 1000;
-const submitLimiter = new SlidingWindowLimiter(60, HOUR_MS);
-setInterval(() => submitLimiter.prune(), 5 * 60 * 1000).unref();
+/*
+ * Course ratings.
+ *
+ * Who is rating: the app sends the same server-signed device token it uses for
+ * voting (from POST /api/voting/device) in the X-Device-Token header. A missing
+ * or made-up token gets 401. This stops invented rater IDs and casual
+ * stuffing, but it is not "secure": someone determined could still fetch many
+ * real tokens, up to the per-IP token-issue limit. The lasting fix is badge
+ * identity (Release 2).
+ *
+ * Secret-ballot safety: the table stores only rater_key, a one-way HMAC of the
+ * token id (see lib/votingToken.ts), never the token or its id, so ratings
+ * cannot be matched to rows in congress_votes.
+ */
 
-async function ensureRatingsTable(): Promise<void> {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS conference_session_ratings (
-      id SERIAL PRIMARY KEY,
-      conference_id INTEGER NOT NULL REFERENCES conferences(id) ON DELETE CASCADE,
-      session_external_id TEXT NOT NULL,
-      device_token TEXT NOT NULL,
-      rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
-      comment TEXT,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      UNIQUE (conference_id, session_external_id, device_token)
-    )
-  `);
-  await pool.query(`
-    CREATE INDEX IF NOT EXISTS conference_session_ratings_session_idx
-      ON conference_session_ratings (conference_id, session_external_id)
-  `);
+const COMMENT_MAX = 1000;
+const limits = ratingLimitsFromEnv();
+setInterval(() => limits.prune(), 5 * 60 * 1000).unref();
+
+const BUSY_MESSAGE = "Lots of people are rating right now. Please try again in a few minutes.";
+const RATER_LIMIT_MESSAGE = "You've sent a lot of ratings in the last hour. Please try again later.";
+const INVALID_TOKEN_MESSAGE = "Missing or invalid device token. Please try again.";
+
+let ensured: Promise<void> | null = null;
+
+/**
+ * Creates the ratings table (additive only). Runs once per server process:
+ * ALTER TABLE takes a strong lock, so it must not run on every request.
+ *
+ * rater_key replaced device_token before this table was deployed anywhere.
+ * If a test/dev database already has the earlier layout (device_token NOT
+ * NULL), the statements below add rater_key and its unique index and relax
+ * NOT NULL on the old column, so that table keeps working. Old rows have no
+ * rater_key and are left out of the admin summary (they were unverified).
+ */
+function ensureRatingsTable(): Promise<void> {
+  if (ensured) return ensured;
+  ensured = (async () => {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS conference_session_ratings (
+        id SERIAL PRIMARY KEY,
+        conference_id INTEGER NOT NULL REFERENCES conferences(id) ON DELETE CASCADE,
+        session_external_id TEXT NOT NULL,
+        rater_key TEXT NOT NULL,
+        rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+        comment TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await pool.query(`ALTER TABLE conference_session_ratings ADD COLUMN IF NOT EXISTS rater_key TEXT`);
+    await pool.query(`
+      DO $$
+      BEGIN
+        IF EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = current_schema()
+            AND table_name = 'conference_session_ratings'
+            AND column_name = 'device_token'
+            AND is_nullable = 'NO'
+        ) THEN
+          ALTER TABLE conference_session_ratings ALTER COLUMN device_token DROP NOT NULL;
+        END IF;
+      END $$
+    `);
+    await pool.query(`
+      CREATE UNIQUE INDEX IF NOT EXISTS conference_session_ratings_rater_uq
+        ON conference_session_ratings (conference_id, session_external_id, rater_key)
+    `);
+    await pool.query(`
+      CREATE INDEX IF NOT EXISTS conference_session_ratings_session_idx
+        ON conference_session_ratings (conference_id, session_external_id)
+    `);
+  })();
+  ensured.catch(() => {
+    ensured = null;
+  });
+  return ensured;
 }
 
-function readDeviceToken(req: Request): string | null {
+function readHeaderToken(req: Request): string | null {
   const raw = req.headers["x-device-token"];
   const token = Array.isArray(raw) ? raw[0] : raw;
-  if (typeof token !== "string") return null;
-  const trimmed = token.trim();
-  if (trimmed.length < DEVICE_TOKEN_MIN || trimmed.length > DEVICE_TOKEN_MAX) return null;
-  return trimmed;
+  return typeof token === "string" ? token.trim() : null;
+}
+
+/** Verifies the signed device token; sends 401 and returns null if invalid. */
+async function requireRaterKey(req: Request, res: Response): Promise<string | null> {
+  const key = await raterKeyFromToken(req.conferenceId, readHeaderToken(req));
+  if (!key) {
+    res.status(401).json({ error: INVALID_TOKEN_MESSAGE, code: "invalid_device_token" });
+    return null;
+  }
+  return key;
 }
 
 function parseRating(value: unknown): number | null {
@@ -77,6 +138,7 @@ router.get("/session-ratings/admin", async (req: Request, res: Response) => {
        FROM conference_sessions s
        LEFT JOIN conference_session_ratings r
          ON r.conference_id = s.conference_id AND r.session_external_id = s.external_id
+        AND r.rater_key IS NOT NULL
        WHERE s.conference_id = $1
        GROUP BY s.id
        ORDER BY s.day, s.start_time, s.id`,
@@ -87,6 +149,7 @@ router.get("/session-ratings/admin", async (req: Request, res: Response) => {
               updated_at AS "updatedAt"
        FROM conference_session_ratings
        WHERE conference_id = $1
+         AND rater_key IS NOT NULL
          AND comment IS NOT NULL
          AND length(trim(comment)) > 0
        ORDER BY updated_at DESC`,
@@ -116,16 +179,13 @@ router.get("/session-ratings/admin", async (req: Request, res: Response) => {
 
 router.get("/session-ratings/:sessionId", async (req: Request, res: Response) => {
   const sessionId = String(req.params["sessionId"] ?? "").trim();
-  const deviceToken = readDeviceToken(req);
   if (!sessionId) {
     res.status(400).json({ error: "sessionId is required" });
     return;
   }
-  if (!deviceToken) {
-    res.status(400).json({ error: "X-Device-Token header is required" });
-    return;
-  }
   try {
+    const raterKey = await requireRaterKey(req, res);
+    if (!raterKey) return;
     await ensureRatingsTable();
     if (!(await sessionExists(req.conferenceId, sessionId))) {
       res.status(404).json({ error: "Session not found" });
@@ -134,8 +194,8 @@ router.get("/session-ratings/:sessionId", async (req: Request, res: Response) =>
     const { rows } = await pool.query(
       `SELECT rating, comment
        FROM conference_session_ratings
-       WHERE conference_id = $1 AND session_external_id = $2 AND device_token = $3`,
-      [req.conferenceId, sessionId, deviceToken],
+       WHERE conference_id = $1 AND session_external_id = $2 AND rater_key = $3`,
+      [req.conferenceId, sessionId, raterKey],
     );
     const row = rows[0];
     res.json({
@@ -150,30 +210,29 @@ router.get("/session-ratings/:sessionId", async (req: Request, res: Response) =>
 
 router.post("/session-ratings/:sessionId", async (req: Request, res: Response) => {
   const sessionId = String(req.params["sessionId"] ?? "").trim();
-  const deviceToken = readDeviceToken(req);
   if (!sessionId) {
     res.status(400).json({ error: "sessionId is required" });
     return;
   }
-  if (!deviceToken) {
-    res.status(400).json({ error: "X-Device-Token header is required" });
-    return;
-  }
-  if (!submitLimiter.tryHit(`${req.conferenceId}:${clientIp(req)}`)) {
-    res.status(429).json({ error: "Too many ratings from this network. Please try again later." });
-    return;
-  }
-  const rating = parseRating(req.body?.rating);
-  if (rating === null) {
-    res.status(400).json({ error: "rating must be a whole number from 1 to 5" });
-    return;
-  }
-  const commentResult = parseComment(req.body?.comment);
-  if (!commentResult.ok) {
-    res.status(400).json({ error: `comment must be text up to ${COMMENT_MAX} characters` });
-    return;
-  }
   try {
+    const raterKey = await requireRaterKey(req, res);
+    if (!raterKey) return;
+    const ip = clientIp(req);
+    const limit = limits.check(req.conferenceId, raterKey, ip);
+    if (limit !== "ok") {
+      res.status(429).json({ error: limit === "ip_limited" ? BUSY_MESSAGE : RATER_LIMIT_MESSAGE });
+      return;
+    }
+    const rating = parseRating(req.body?.rating);
+    if (rating === null) {
+      res.status(400).json({ error: "rating must be a whole number from 1 to 5" });
+      return;
+    }
+    const commentResult = parseComment(req.body?.comment);
+    if (!commentResult.ok) {
+      res.status(400).json({ error: `comment must be text up to ${COMMENT_MAX} characters` });
+      return;
+    }
     await ensureRatingsTable();
     if (!(await sessionExists(req.conferenceId, sessionId))) {
       res.status(404).json({ error: "Session not found" });
@@ -181,15 +240,16 @@ router.post("/session-ratings/:sessionId", async (req: Request, res: Response) =
     }
     const { rows } = await pool.query(
       `INSERT INTO conference_session_ratings
-         (conference_id, session_external_id, device_token, rating, comment)
+         (conference_id, session_external_id, rater_key, rating, comment)
        VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (conference_id, session_external_id, device_token)
+       ON CONFLICT (conference_id, session_external_id, rater_key)
        DO UPDATE SET rating = EXCLUDED.rating,
                      comment = EXCLUDED.comment,
                      updated_at = NOW()
        RETURNING rating, comment`,
-      [req.conferenceId, sessionId, deviceToken, rating, commentResult.comment],
+      [req.conferenceId, sessionId, raterKey, rating, commentResult.comment],
     );
+    limits.recordSaved(req.conferenceId, ip);
     res.json({ rating: rows[0].rating, comment: rows[0].comment });
   } catch (err) {
     req.log.error({ err }, "session rating save error");

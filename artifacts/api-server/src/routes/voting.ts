@@ -4,8 +4,9 @@ import { logger } from "../lib/logger";
 import { ensureConferencesTable } from "../lib/ensureConferences";
 import { clientIp, requireAdmin } from "../lib/adminAuth";
 import { SlidingWindowLimiter, envInt } from "../lib/rateLimit";
-import { issueSignedToken, verifySignedToken } from "../lib/signedToken";
+import { issueSignedToken } from "../lib/signedToken";
 import { getVoteTokenSecret } from "../lib/serverSecret";
+import { tokenPurpose, verifyDeviceToken } from "../lib/votingToken";
 import {
   UOA_2026_CONFERENCE_ID,
   UOA_2026_VOTING_CONFIG,
@@ -34,10 +35,6 @@ const router = Router();
 const TOKEN_ID_PREFIX = "t:";
 const HOUR_MS = 60 * 60 * 1000;
 
-function tokenPurpose(conferenceId: number): string {
-  return `vote-device:${conferenceId}`;
-}
-
 // Business meetings often have everyone on the same venue wifi, so these are
 // per-IP ceilings, not per-person. Tune with env vars if needed.
 const deviceTokenLimiter = new SlidingWindowLimiter(envInt("VOTE_DEVICE_TOKENS_PER_IP_PER_HOUR", 500), HOUR_MS);
@@ -52,8 +49,7 @@ function limiterKey(req: { conferenceId: number } & Parameters<typeof clientIp>[
 }
 
 async function voterKeyFromToken(conferenceId: number, token: unknown): Promise<string | null> {
-  const secret = await getVoteTokenSecret();
-  const id = verifySignedToken(secret, tokenPurpose(conferenceId), token);
+  const id = await verifyDeviceToken(conferenceId, token);
   return id ? TOKEN_ID_PREFIX + id : null;
 }
 

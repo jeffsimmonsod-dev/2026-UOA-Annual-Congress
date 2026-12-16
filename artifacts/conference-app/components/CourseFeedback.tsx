@@ -11,10 +11,36 @@ import {
 import conferenceConfig from "@/conference.config";
 import { useColors } from "@/hooks/useColors";
 import { apiFetch } from "@/services/apiFetch";
-import { getDeviceId } from "@/services/deviceId";
+import { VotingTokenRequestError, clearVotingToken, getVotingToken } from "@/services/votingToken";
 
 const API_BASE = conferenceConfig.apiBaseUrl || `https://${process.env.EXPO_PUBLIC_DOMAIN}`;
 const COMMENT_MAX = 1000;
+const BUSY_MESSAGE = "Lots of people are rating right now. Please try again in a few minutes.";
+
+// Ratings use the same server-signed device token as voting (sent in the
+// X-Device-Token header). If the server rejects it (401), drop it, fetch a
+// fresh one and try once more, the same way the voting screen does.
+async function ratingsFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const send = async () => {
+    let token: string;
+    try {
+      token = await getVotingToken(API_BASE);
+    } catch (err) {
+      // The token itself could not be issued (e.g. 429 when the venue network
+      // is busy). Report that status so the screen shows the right message.
+      if (err instanceof VotingTokenRequestError) return new Response(null, { status: err.status });
+      throw err;
+    }
+    return apiFetch(url, {
+      ...init,
+      headers: { ...(init.headers as Record<string, string> | undefined), "X-Device-Token": token },
+    });
+  };
+  const first = await send();
+  if (first.status !== 401) return first;
+  await clearVotingToken();
+  return send();
+}
 
 export default function CourseFeedback({ sessionId }: { sessionId: string }) {
   const colors = useColors();
@@ -29,10 +55,7 @@ export default function CourseFeedback({ sessionId }: { sessionId: string }) {
     setLoading(true);
     setError("");
     try {
-      const deviceToken = await getDeviceId();
-      const res = await apiFetch(`${API_BASE}/api/session-ratings/${encodeURIComponent(sessionId)}`, {
-        headers: { "X-Device-Token": deviceToken },
-      });
+      const res = await ratingsFetch(`${API_BASE}/api/session-ratings/${encodeURIComponent(sessionId)}`);
       if (!res.ok) throw new Error("load failed");
       const data = (await res.json()) as { rating?: number | null; comment?: string | null };
       setRating(typeof data.rating === "number" ? data.rating : 0);
@@ -56,16 +79,18 @@ export default function CourseFeedback({ sessionId }: { sessionId: string }) {
     setError("");
     setSaved(false);
     try {
-      const deviceToken = await getDeviceId();
-      const res = await apiFetch(`${API_BASE}/api/session-ratings/${encodeURIComponent(sessionId)}`, {
+      const res = await ratingsFetch(`${API_BASE}/api/session-ratings/${encodeURIComponent(sessionId)}`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Device-Token": deviceToken,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ rating, comment: comment.trim() || null }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (res.status === 429) {
+        // Keep the typed comment and stars; just ask them to try again later.
+        setError(BUSY_MESSAGE);
+        setSaving(false);
+        return;
+      }
       if (!res.ok) {
         setError(data.error || "Couldn't save your rating. Please try again.");
         setSaving(false);
