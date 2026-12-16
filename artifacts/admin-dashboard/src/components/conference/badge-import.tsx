@@ -4,9 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { adminFetch } from "@/lib/adminApi";
+import { AdminApiError, adminFetch } from "@/lib/adminApi";
 import {
-  FIELD_LABELS, autoMap, chunk, mappingProblem, parseCsv, toImportRows,
+  FIELD_LABELS, autoMap, mappingProblem, parseCsv, toImportRows,
   type ParsedCsv, type RegistrantField,
 } from "@/lib/registrantCsv";
 import { AlertCircle, Upload } from "lucide-react";
@@ -16,18 +16,22 @@ import { plural } from "@/lib/badgeLayout";
  * Registration-list upload (spec 3.4): choose a CSV, check the column
  * matching, see what will happen ("290 new, 20 updates, 2 skipped, 3 possible
  * duplicates"), then Confirm. Nothing is saved before Confirm.
+ *
+ * The whole file (up to 5,000 rows) goes to the server in ONE preview call and,
+ * on Confirm, ONE save call that is one database transaction (spec 3.8): the
+ * whole list is saved, or nothing is.
  */
-const BATCH = 500;
 const IGNORE = "__ignore";
 
 type Totals = RegistrantImportResult["counts"];
 interface Problem { row: number; message: string }
 
-function addCounts(a: Totals | null, b: Totals): Totals {
-  if (!a) return { ...b };
-  const out = { ...a };
-  for (const k of Object.keys(b) as Array<keyof Totals>) out[k] = (a[k] ?? 0) + (b[k] ?? 0);
-  return out;
+/** Plain-language message for a failed upload. */
+function uploadError(e: unknown): string {
+  if (e instanceof AdminApiError && e.status === 413) {
+    return "This file is too large to upload in one go (over 3 MB). Remove columns you don't need, or split the list into two files.";
+  }
+  return (e as Error).message;
 }
 
 export function BadgeImport({ conferenceId, pin, onDone }: { conferenceId: number; pin: string | null; onDone: () => void }) {
@@ -37,7 +41,7 @@ export function BadgeImport({ conferenceId, pin, onDone }: { conferenceId: numbe
   const [csv, setCsv] = useState<ParsedCsv | null>(null);
   const [mapping, setMapping] = useState<Array<RegistrantField | null>>([]);
   const [error, setError] = useState<string | null>(null);
-  const [preview, setPreview] = useState<{ counts: Totals; problems: Problem[]; inFileDuplicates: number } | null>(null);
+  const [preview, setPreview] = useState<{ counts: Totals; problems: Problem[] } | null>(null);
   const [busy, setBusy] = useState<"checking" | "saving" | null>(null);
 
   const reset = () => {
@@ -58,27 +62,13 @@ export function BadgeImport({ conferenceId, pin, onDone }: { conferenceId: numbe
 
   const rowsForServer = () => (csv ? toImportRows(csv, mapping) : []);
 
-  /** Sends the file in batches to the preview (or commit) endpoint and adds up the results. */
+  /** Sends the whole file to the preview (or commit) endpoint in one request. */
   const send = async (step: "preview" | "commit") => {
-    const batches = chunk(rowsForServer(), BATCH);
-    let counts: Totals | null = null;
-    const problems: Problem[] = [];
-    const seenKeys = new Map<string, number>();
-    let inFileDuplicates = 0;
-    for (const [b, rows] of batches.entries()) {
-      const res = await adminFetch<RegistrantImportResult>(`/registrants/import/${step}`, { conferenceId, pin, method: "POST", body: { rows } });
-      counts = addCounts(counts, res.counts);
-      res.rows.forEach((r: RegistrantImportRow) => {
-        const fileRow = b * BATCH + r.index + 2; // +1 header, +1 to count from 1
-        if (r.status === "skipped") problems.push({ row: fileRow, message: r.error ?? "Skipped" });
-        // The same person in two different batches is only visible here.
-        if (r.matchKey && r.status === "new") {
-          if (seenKeys.has(r.matchKey)) inFileDuplicates++;
-          else seenKeys.set(r.matchKey, fileRow);
-        }
-      });
-    }
-    return { counts: counts!, problems, inFileDuplicates };
+    const res = await adminFetch<RegistrantImportResult>(`/registrants/import/${step}`, { conferenceId, pin, method: "POST", body: { rows: rowsForServer() } });
+    const problems: Problem[] = res.rows
+      .filter((r: RegistrantImportRow) => r.status === "skipped")
+      .map((r: RegistrantImportRow) => ({ row: r.index + 2, message: r.error ?? "Skipped" })); // +1 header, +1 to count from 1
+    return { counts: res.counts, problems };
   };
 
   const check = async () => {
@@ -86,7 +76,7 @@ export function BadgeImport({ conferenceId, pin, onDone }: { conferenceId: numbe
     if (problem) { setError(problem); return; }
     setError(null); setBusy("checking");
     try { setPreview(await send("preview")); }
-    catch (e) { setError((e as Error).message); }
+    catch (e) { setError(uploadError(e)); }
     finally { setBusy(null); }
   };
 
@@ -98,7 +88,7 @@ export function BadgeImport({ conferenceId, pin, onDone }: { conferenceId: numbe
       reset();
       onDone();
     } catch (e) {
-      toast({ variant: "destructive", title: "Upload stopped", description: `${(e as Error).message} Batches already saved stay saved; uploading the same file again is safe.` });
+      toast({ variant: "destructive", title: "Upload stopped", description: `${uploadError(e)} Nothing from this file was saved; you can try again.` });
     } finally { setBusy(null); }
   };
 
@@ -159,14 +149,14 @@ export function BadgeImport({ conferenceId, pin, onDone }: { conferenceId: numbe
         {c && preview && (
           <div className="space-y-3 rounded-md border bg-muted/30 p-4">
             <p className="font-medium">
-              {plural(c.total, "row")}: {c.new - preview.inFileDuplicates} new, {c.update} will update existing people, {c.unchanged} already up to date,{" "}
+              {plural(c.total, "row")}: {c.new} new, {c.update} will update existing people, {c.unchanged} already up to date,{" "}
               {c.skipped} skipped. {plural(c.possibleDuplicates, "possible duplicate")}.
             </p>
-            {(c.duplicate_in_file > 0 || preview.inFileDuplicates > 0) && (
+            {c.duplicate_in_file > 0 && (
               <p className="text-sm text-muted-foreground">
-                {c.duplicate_in_file + preview.inFileDuplicates === 1
+                {c.duplicate_in_file === 1
                   ? "1 row is a person already listed earlier in this file; it is merged, not given a second badge."
-                  : `${c.duplicate_in_file + preview.inFileDuplicates} rows are people already listed earlier in this file; they are merged, not given second badges.`}
+                  : `${c.duplicate_in_file} rows are people already listed earlier in this file; they are merged, not given second badges.`}
               </p>
             )}
             {c.possibleDuplicates > 0 && (
