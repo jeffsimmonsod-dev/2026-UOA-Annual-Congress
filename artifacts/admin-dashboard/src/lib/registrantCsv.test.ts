@@ -1,7 +1,7 @@
 // Run with: pnpm --filter @workspace/admin-dashboard run test:unit
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { autoMap, chunk, mappingProblem, parseCsv, toImportRows, MAX_ROWS } from "./registrantCsv.ts";
+import { autoMap, mappingProblem, parseCsv, toImportRows, MAX_ROWS } from "./registrantCsv.ts";
 import { LAYOUTS, MIN_QR_INCHES, PAGE, fitsOnPage, pageCount, qrSize, slotPosition } from "./badgeLayout.ts";
 
 test("Excel CSV with BOM, quotes, commas, line breaks inside quotes, CRLF", () => {
@@ -45,7 +45,6 @@ test("rows for the server leave out blank cells and ignored columns", () => {
   const r = parseCsv("Name,Email,Notes\nAnn Lee,,vip\n");
   assert.ok(r.ok);
   assert.deepEqual(toImportRows(r.csv, ["fullName", "email", null]), [{ fullName: "Ann Lee" }]);
-  assert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
 });
 
 test("badge layouts fit Letter, default is 6-up 4 x 3 in, QR at least 1.4 in", () => {

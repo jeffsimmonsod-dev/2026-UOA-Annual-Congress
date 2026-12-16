@@ -57,9 +57,17 @@ export async function startServer({ routes, env = {}, conferences = [1, 2], prep
       },
     }],
   });
+  // The real JSON body parsers from src/lib/bodyParsers.ts (100 KB default,
+  // larger limit only for the registration import), exactly as app.ts installs them.
+  await build({
+    entryPoints: [path.join(apiDir, "src/lib/bodyParsers.ts")],
+    outfile: path.join(outdir, "parsers", "bodyParsers.js"),
+    bundle: true, platform: "node", format: "esm", packages: "external",
+  });
+  const { installJsonParsers } = await import(pathToFileURL(path.join(outdir, "parsers", "bodyParsers.js")).href);
   const app = express();
   app.set("trust proxy", 1); // as in production: req.ip comes from X-Forwarded-For set by the proxy
-  app.use(express.json());
+  installJsonParsers(app);
   app.use((req, _res, next) => {
     req.conferenceId = Number(req.headers["x-conference-id"] ?? 1);
     req.log = { error(...a) { if (process.env.R2_TEST_DEBUG) console.error(...a); }, info() {}, warn() {} };

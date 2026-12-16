@@ -3995,7 +3995,7 @@ export const useUpdateCommunitySettings = <
 };
 
 /**
- * @summary Show what importing these rows would do (writes nothing). At most 500 rows per call.
+ * @summary Show what importing this whole file would do (writes nothing). Up to 5,000 rows in one call (3 MB body limit on this route).
  */
 export const getPreviewRegistrantImportUrl = () => {
   return `/api/registrants/import/preview`;
@@ -4059,7 +4059,7 @@ export type PreviewRegistrantImportMutationBody =
 export type PreviewRegistrantImportMutationError = ErrorType<unknown>;
 
 /**
- * @summary Show what importing these rows would do (writes nothing). At most 500 rows per call.
+ * @summary Show what importing this whole file would do (writes nothing). Up to 5,000 rows in one call (3 MB body limit on this route).
  */
 export const usePreviewRegistrantImport = <
   TError = ErrorType<unknown>,
@@ -4082,7 +4082,7 @@ export const usePreviewRegistrantImport = <
 };
 
 /**
- * @summary Apply one batch (one transaction). Re-imports never change codes or delete anyone.
+ * @summary Save the whole file (up to 5,000 rows) in one transaction. Re-imports never change codes or delete anyone.
  */
 export const getCommitRegistrantImportUrl = () => {
   return `/api/registrants/import/commit`;
@@ -4146,7 +4146,7 @@ export type CommitRegistrantImportMutationBody =
 export type CommitRegistrantImportMutationError = ErrorType<unknown>;
 
 /**
- * @summary Apply one batch (one transaction). Re-imports never change codes or delete anyone.
+ * @summary Save the whole file (up to 5,000 rows) in one transaction. Re-imports never change codes or delete anyone.
  */
 export const useCommitRegistrantImport = <
   TError = ErrorType<unknown>,

@@ -32,6 +32,12 @@ export type RetentionRuleId =
 export interface ConferenceSchedule {
   label: string;
   approvedBy: string;
+  /**
+   * Every cleanup rule (preview and run) touches only rows created before this
+   * time. Conference ids can be reused for the next year's event, so this keeps
+   * one year's rules from wiping the next year's data.
+   */
+  dataCreatedBefore: string;
   /** Exhibitors cannot save new leads at or after this time. */
   exhibitorScanningClosesAt: string;
   /** Exhibitors cannot sign in or export at or after this time (agreement section 5). */
@@ -44,6 +50,9 @@ export const RETENTION_SCHEDULES: Record<number, ConferenceSchedule> = {
   1: {
     label: "UOA Annual Congress 2027 (June 10-13, 2027)",
     approvedBy: "Approved by Jarf (Jeff Simmons, OD) on Dec 16, 2026",
+    // Data from the 2027 event only (Gerald's review, Dec 16, 2026): anything
+    // created on or after July 1, 2027 Mountain Time is left alone.
+    dataCreatedBefore: "2027-07-01T00:00:00-06:00",
     exhibitorScanningClosesAt: "2027-06-21T00:00:00-06:00", // after Sunday June 20
     exhibitorExportClosesAt: "2027-06-28T00:00:00-06:00", // after Sunday June 27
     rules: {
