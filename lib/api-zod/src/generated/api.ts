@@ -1786,3 +1786,428 @@ export const GetPeopleWhoScannedMeResponse = zod.object({
     }),
   ),
 });
+
+export const ListExhibitorsHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const ListExhibitorsResponse = zod.object({
+  exhibitors: zod.array(
+    zod.object({
+      id: zod.number(),
+      companyName: zod.string(),
+      boothId: zod.number().nullish(),
+      contactEmail: zod.string().nullish(),
+      codeHint: zod.string().describe("Last 3 characters of the current code"),
+      disabledAt: zod.coerce.date().nullish(),
+      agreementVersion: zod.string().nullish(),
+      agreementAcceptedAt: zod.coerce.date().nullish(),
+      leadCount: zod.number(),
+      createdAt: zod.coerce.date().optional(),
+    }),
+  ),
+});
+
+/**
+ * @summary Create an account. The access code is returned only in this response.
+ */
+export const CreateExhibitorHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const CreateExhibitorBody = zod.object({
+  companyName: zod.string().optional(),
+  boothId: zod.number().nullish(),
+  contactEmail: zod.string().nullish(),
+});
+
+/**
+ * @summary Sponsor reporting, counts only
+ */
+export const GetExhibitorScanTotalsHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const GetExhibitorScanTotalsResponse = zod.object({
+  totalLeads: zod.number(),
+  attendeesScannedByExhibitors: zod.number(),
+  perExhibitor: zod.array(
+    zod.object({
+      id: zod.number(),
+      companyName: zod.string(),
+      leads: zod.number(),
+      fullProfileLeads: zod.number(),
+    }),
+  ),
+});
+
+export const UpdateExhibitorParams = zod.object({
+  id: zod.coerce.number().min(1),
+});
+
+export const UpdateExhibitorHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const UpdateExhibitorBody = zod.object({
+  companyName: zod.string().optional(),
+  boothId: zod.number().nullish(),
+  contactEmail: zod.string().nullish(),
+});
+
+export const UpdateExhibitorResponse = zod.object({
+  exhibitor: zod.object({
+    id: zod.number(),
+    companyName: zod.string(),
+    boothId: zod.number().nullish(),
+    contactEmail: zod.string().nullish(),
+    codeHint: zod.string().describe("Last 3 characters of the current code"),
+    disabledAt: zod.coerce.date().nullish(),
+    agreementVersion: zod.string().nullish(),
+    agreementAcceptedAt: zod.coerce.date().nullish(),
+    leadCount: zod.number(),
+    createdAt: zod.coerce.date().optional(),
+  }),
+});
+
+/**
+ * @summary New access code (returned once); the old code and all signed-in phones stop working
+ */
+
+export const RegenerateExhibitorCodeParams = zod.object({
+  id: zod.coerce.number().min(1),
+});
+
+export const RegenerateExhibitorCodeHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const RegenerateExhibitorCodeResponse = zod.object({
+  exhibitor: zod.object({
+    id: zod.number(),
+    companyName: zod.string(),
+    boothId: zod.number().nullish(),
+    contactEmail: zod.string().nullish(),
+    codeHint: zod.string().describe("Last 3 characters of the current code"),
+    disabledAt: zod.coerce.date().nullish(),
+    agreementVersion: zod.string().nullish(),
+    agreementAcceptedAt: zod.coerce.date().nullish(),
+    leadCount: zod.number(),
+    createdAt: zod.coerce.date().optional(),
+  }),
+  accessCode: zod.string().describe("XXXXX-XXXXX, shown once"),
+});
+
+export const DisableExhibitorParams = zod.object({
+  id: zod.coerce.number().min(1),
+});
+
+export const DisableExhibitorHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const DisableExhibitorResponse = zod.object({
+  exhibitor: zod.object({
+    id: zod.number(),
+    companyName: zod.string(),
+    boothId: zod.number().nullish(),
+    contactEmail: zod.string().nullish(),
+    codeHint: zod.string().describe("Last 3 characters of the current code"),
+    disabledAt: zod.coerce.date().nullish(),
+    agreementVersion: zod.string().nullish(),
+    agreementAcceptedAt: zod.coerce.date().nullish(),
+    leadCount: zod.number(),
+    createdAt: zod.coerce.date().optional(),
+  }),
+});
+
+export const EnableExhibitorParams = zod.object({
+  id: zod.coerce.number().min(1),
+});
+
+export const EnableExhibitorHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const EnableExhibitorResponse = zod.object({
+  exhibitor: zod.object({
+    id: zod.number(),
+    companyName: zod.string(),
+    boothId: zod.number().nullish(),
+    contactEmail: zod.string().nullish(),
+    codeHint: zod.string().describe("Last 3 characters of the current code"),
+    disabledAt: zod.coerce.date().nullish(),
+    agreementVersion: zod.string().nullish(),
+    agreementAcceptedAt: zod.coerce.date().nullish(),
+    leadCount: zod.number(),
+    createdAt: zod.coerce.date().optional(),
+  }),
+});
+
+export const AdminExportExhibitorLeadsParams = zod.object({
+  id: zod.coerce.number().min(1),
+});
+
+export const AdminExportExhibitorLeadsHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+/**
+ * @summary Exhibitor Lead-Use Agreement text and version (SPEC 6.5)
+ */
+export const GetLeadAgreementResponse = zod.object({
+  version: zod.string(),
+  title: zod.string(),
+  subtitle: zod.string(),
+  intro: zod.string(),
+  items: zod.array(
+    zod.object({
+      heading: zod.string(),
+      text: zod.string(),
+    }),
+  ),
+  checkboxLabel: zod.string(),
+});
+
+/**
+ * @summary Sign in with the company access code; failed codes are limited per IP
+ */
+export const ExhibitorLoginBody = zod.object({
+  code: zod.string(),
+});
+
+export const ExhibitorLoginResponse = zod.object({
+  exhibitorToken: zod.string(),
+  companyName: zod.string(),
+  agreementAccepted: zod.boolean(),
+  agreementVersion: zod.string(),
+  exportDeadline: zod.string().nullish(),
+});
+
+export const ExhibitorLogoutHeader = zod.object({
+  "X-Exhibitor-Token": zod
+    .string()
+    .describe(
+      "Signed exhibitor session from POST \/exhibitor\/login (4 days; ends when the code is disabled or regenerated).",
+    ),
+});
+
+export const GetExhibitorMeHeader = zod.object({
+  "X-Exhibitor-Token": zod
+    .string()
+    .describe(
+      "Signed exhibitor session from POST \/exhibitor\/login (4 days; ends when the code is disabled or regenerated).",
+    ),
+});
+
+export const GetExhibitorMeResponse = zod.object({
+  companyName: zod.string(),
+  agreementAccepted: zod.boolean(),
+  agreementAcceptedAt: zod.coerce.date().nullish(),
+  agreementVersion: zod.string(),
+  scanningOpen: zod.boolean(),
+  exportDeadline: zod.string().nullish(),
+});
+
+export const AcceptLeadAgreementHeader = zod.object({
+  "X-Exhibitor-Token": zod
+    .string()
+    .describe(
+      "Signed exhibitor session from POST \/exhibitor\/login (4 days; ends when the code is disabled or regenerated).",
+    ),
+});
+
+export const AcceptLeadAgreementBody = zod.object({
+  version: zod.string(),
+  agreed: zod.boolean(),
+});
+
+export const ListMyLeadsHeader = zod.object({
+  "X-Exhibitor-Token": zod
+    .string()
+    .describe(
+      "Signed exhibitor session from POST \/exhibitor\/login (4 days; ends when the code is disabled or regenerated).",
+    ),
+});
+
+export const ListMyLeadsResponse = zod.object({
+  leads: zod.array(
+    zod.object({
+      id: zod.number(),
+      firstName: zod.string(),
+      lastName: zod.string(),
+      credentials: zod.string().nullish(),
+      practice: zod.string().nullish(),
+      city: zod.string().nullish(),
+      email: zod
+        .string()
+        .nullish()
+        .describe("Only when the attendee chose Full profile"),
+      phone: zod
+        .string()
+        .nullish()
+        .describe("Only when the attendee chose Full profile"),
+      privacyLevelAtScan: zod.enum(["name", "full"]),
+      note: zod.string().nullish(),
+      rating: zod
+        .union([
+          zod.literal("hot"),
+          zod.literal("warm"),
+          zod.literal("cold"),
+          zod.literal(null),
+        ])
+        .nullish(),
+      scannedAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date().optional(),
+    }),
+  ),
+  agreement: zod.object({
+    version: zod.string(),
+    title: zod.string(),
+    subtitle: zod.string(),
+    intro: zod.string(),
+    items: zod.array(
+      zod.object({
+        heading: zod.string(),
+        text: zod.string(),
+      }),
+    ),
+    checkboxLabel: zod.string(),
+  }),
+});
+
+/**
+ * @summary Scan and save a lead. The attendee privacy level is applied now; Hidden saves nothing.
+ */
+export const ScanLeadHeader = zod.object({
+  "X-Exhibitor-Token": zod
+    .string()
+    .describe(
+      "Signed exhibitor session from POST \/exhibitor\/login (4 days; ends when the code is disabled or regenerated).",
+    ),
+});
+
+export const ScanLeadBody = zod.object({
+  code: zod
+    .string()
+    .describe("UOA1:<conferenceId>:<CODE> or a typed badge code"),
+  note: zod.string().nullish(),
+  rating: zod
+    .union([
+      zod.literal("hot"),
+      zod.literal("warm"),
+      zod.literal("cold"),
+      zod.literal(null),
+    ])
+    .nullish(),
+});
+
+export const ScanLeadResponse = zod.object({
+  saved: zod.boolean(),
+  card: zod
+    .object({
+      sharing: zod.boolean(),
+      level: zod.enum(["name", "full"]).optional(),
+      firstName: zod.string().optional(),
+      lastName: zod.string().optional(),
+      credentials: zod.string().nullish(),
+      practice: zod.string().nullish(),
+      city: zod.string().nullish(),
+      email: zod.string().nullish(),
+      phone: zod.string().nullish(),
+    })
+    .describe(
+      "Hidden -> {sharing:false}. Name only -> name, credentials, practice, city. Full adds email and phone.",
+    ),
+  lead: zod
+    .object({
+      id: zod.number(),
+      firstName: zod.string(),
+      lastName: zod.string(),
+      credentials: zod.string().nullish(),
+      practice: zod.string().nullish(),
+      city: zod.string().nullish(),
+      email: zod
+        .string()
+        .nullish()
+        .describe("Only when the attendee chose Full profile"),
+      phone: zod
+        .string()
+        .nullish()
+        .describe("Only when the attendee chose Full profile"),
+      privacyLevelAtScan: zod.enum(["name", "full"]),
+      note: zod.string().nullish(),
+      rating: zod
+        .union([
+          zod.literal("hot"),
+          zod.literal("warm"),
+          zod.literal("cold"),
+          zod.literal(null),
+        ])
+        .nullish(),
+      scannedAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date().optional(),
+    })
+    .optional(),
+});
+
+export const UpdateMyLeadParams = zod.object({
+  id: zod.coerce.number().min(1),
+});
+
+export const UpdateMyLeadHeader = zod.object({
+  "X-Exhibitor-Token": zod
+    .string()
+    .describe(
+      "Signed exhibitor session from POST \/exhibitor\/login (4 days; ends when the code is disabled or regenerated).",
+    ),
+});
+
+export const UpdateMyLeadBody = zod.object({
+  note: zod.string().nullish(),
+  rating: zod
+    .union([
+      zod.literal("hot"),
+      zod.literal("warm"),
+      zod.literal("cold"),
+      zod.literal(null),
+    ])
+    .nullish(),
+});
+
+export const UpdateMyLeadResponse = zod.object({
+  id: zod.number(),
+  firstName: zod.string(),
+  lastName: zod.string(),
+  credentials: zod.string().nullish(),
+  practice: zod.string().nullish(),
+  city: zod.string().nullish(),
+  email: zod
+    .string()
+    .nullish()
+    .describe("Only when the attendee chose Full profile"),
+  phone: zod
+    .string()
+    .nullish()
+    .describe("Only when the attendee chose Full profile"),
+  privacyLevelAtScan: zod.enum(["name", "full"]),
+  note: zod.string().nullish(),
+  rating: zod
+    .union([
+      zod.literal("hot"),
+      zod.literal("warm"),
+      zod.literal("cold"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  scannedAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date().optional(),
+});
+
+export const ExportMyLeadsHeader = zod.object({
+  "X-Exhibitor-Token": zod
+    .string()
+    .describe(
+      "Signed exhibitor session from POST \/exhibitor\/login (4 days; ends when the code is disabled or regenerated).",
+    ),
+});
