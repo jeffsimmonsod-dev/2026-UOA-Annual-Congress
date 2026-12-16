@@ -27,11 +27,27 @@ export type Counts = Record<string, number>;
 interface RuleDef {
   title: string;
   description: string;
-  /** Rows that would be affected right now (the preview). */
-  preview(db: Db, conferenceId: number): Promise<Counts>;
-  /** Does the work inside the caller's transaction and returns counts. */
-  run(db: Db, conferenceId: number): Promise<Counts>;
+  /**
+   * Rows that would be affected right now (the preview). `before` is the
+   * schedule's dataCreatedBefore cutoff: only rows created before it count.
+   */
+  preview(db: Db, conferenceId: number, before: string): Promise<Counts>;
+  /** Does the work inside the caller's transaction and returns counts. Same cutoff. */
+  run(db: Db, conferenceId: number, before: string): Promise<Counts>;
 }
+
+/*
+ * DATE CUTOFF (Gerald's review, Dec 16, 2026). Conference ids can be reused
+ * for the next year's event, so "everything in conference 1" is not the same
+ * as "the 2027 event's data". Every rule below therefore touches only rows
+ * created before the schedule's dataCreatedBefore time ($2), using the
+ * table's own creation timestamp:
+ *   conference_registrants.created_at, conference_exhibitors.created_at,
+ *   conference_exhibitor_sessions.created_at, conference_exhibitor_leads.scanned_at,
+ *   conference_badge_scans.first_scanned_at, congress_push_tokens.registered_at,
+ *   congress_push_tickets.created_at, conference_session_ratings.created_at.
+ * Rows created on or after the cutoff are never touched by these rules.
+ */
 
 async function tableExists(db: Db, name: string): Promise<boolean> {
   const { rows } = await db.query(`SELECT to_regclass($1) IS NOT NULL AS ok`, [name]);
@@ -48,115 +64,142 @@ async function affected(db: Db, sql: string, params: unknown[]): Promise<number>
   return r.rowCount ?? 0;
 }
 
-const CONTACT_WHERE = `conference_id = $1 AND (email IS NOT NULL OR phone IS NOT NULL OR practice IS NOT NULL
+const CONTACT_WHERE = `conference_id = $1 AND created_at < $2::timestamptz
+  AND (email IS NOT NULL OR phone IS NOT NULL OR practice IS NOT NULL
   OR city IS NOT NULL OR state IS NOT NULL OR credentials IS NOT NULL OR claimed_at IS NOT NULL
   OR claim_session_id IS NOT NULL OR privacy_confirmed_at IS NOT NULL OR privacy_level <> 'hidden')`;
+
+/**
+ * Exhibitor accounts that are old enough to delete: created before the cutoff
+ * and with no sign-in or lead from on/after the cutoff (so a reused account's
+ * newer data is never swept away with it).
+ */
+const OLD_EXHIBITORS = `SELECT e.id FROM conference_exhibitors e
+  WHERE e.conference_id = $1 AND e.created_at < $2::timestamptz
+    AND NOT EXISTS (SELECT 1 FROM conference_exhibitor_leads l WHERE l.exhibitor_id = e.id AND l.scanned_at >= $2::timestamptz)
+    AND NOT EXISTS (SELECT 1 FROM conference_exhibitor_sessions s WHERE s.exhibitor_id = e.id AND s.created_at >= $2::timestamptz)`;
 
 export const RULES: Record<RetentionRuleId, RuleDef> = {
   exhibitor_access_closed: {
     title: "Turn off exhibitor access",
     description: "Exhibitor access codes stop working and signed-in exhibitor phones are signed out. Leads are kept until their own date.",
-    preview: async (db, c) => ({
-      exhibitorAccounts: await count(db, `SELECT COUNT(*) AS n FROM conference_exhibitors WHERE conference_id = $1 AND disabled_at IS NULL`, [c]),
+    preview: async (db, c, b) => ({
+      exhibitorAccounts: await count(db, `SELECT COUNT(*) AS n FROM conference_exhibitors
+        WHERE conference_id = $1 AND created_at < $2::timestamptz AND disabled_at IS NULL`, [c, b]),
     }),
-    run: async (db, c) => ({
-      exhibitorAccounts: await affected(db, `UPDATE conference_exhibitors SET disabled_at = NOW(), updated_at = NOW() WHERE conference_id = $1 AND disabled_at IS NULL`, [c]),
-      sessionsSignedOut: await affected(db, `UPDATE conference_exhibitor_sessions SET revoked_at = NOW() WHERE conference_id = $1 AND revoked_at IS NULL`, [c]),
+    run: async (db, c, b) => ({
+      exhibitorAccounts: await affected(db, `UPDATE conference_exhibitors SET disabled_at = NOW(), updated_at = NOW()
+        WHERE conference_id = $1 AND created_at < $2::timestamptz AND disabled_at IS NULL`, [c, b]),
+      sessionsSignedOut: await affected(db, `UPDATE conference_exhibitor_sessions SET revoked_at = NOW()
+        WHERE conference_id = $1 AND created_at < $2::timestamptz AND revoked_at IS NULL`, [c, b]),
     }),
   },
   contact_details_cleared: {
     title: "Clear attendee contact details",
     description: "Clears email, phone, practice, city, state and credentials, the privacy choice and claim status. Names and attendee type stay for UOA's attendance counts.",
-    preview: async (db, c) => ({ people: await count(db, `SELECT COUNT(*) AS n FROM conference_registrants WHERE ${CONTACT_WHERE}`, [c]) }),
-    run: async (db, c) => ({
+    preview: async (db, c, b) => ({ people: await count(db, `SELECT COUNT(*) AS n FROM conference_registrants WHERE ${CONTACT_WHERE}`, [c, b]) }),
+    run: async (db, c, b) => ({
       people: await affected(db, `UPDATE conference_registrants
         SET email = NULL, phone = NULL, practice = NULL, city = NULL, state = NULL, credentials = NULL,
             privacy_level = 'hidden', privacy_confirmed_at = NULL, claimed_at = NULL, claim_session_id = NULL,
             updated_at = NOW()
-        WHERE ${CONTACT_WHERE}`, [c]),
+        WHERE ${CONTACT_WHERE}`, [c, b]),
     }),
   },
   exhibitor_leads_deleted: {
     title: "Delete exhibitor lead copies",
     description: "Deletes every lead an exhibitor saved in the app. Exhibitors could export until the export deadline.",
-    preview: async (db, c) => ({ leads: await count(db, `SELECT COUNT(*) AS n FROM conference_exhibitor_leads WHERE conference_id = $1`, [c]) }),
-    run: async (db, c) => ({ leads: await affected(db, `DELETE FROM conference_exhibitor_leads WHERE conference_id = $1`, [c]) }),
+    preview: async (db, c, b) => ({
+      leads: await count(db, `SELECT COUNT(*) AS n FROM conference_exhibitor_leads WHERE conference_id = $1 AND scanned_at < $2::timestamptz`, [c, b]),
+    }),
+    run: async (db, c, b) => ({
+      leads: await affected(db, `DELETE FROM conference_exhibitor_leads WHERE conference_id = $1 AND scanned_at < $2::timestamptz`, [c, b]),
+    }),
   },
   exhibitor_accounts_deleted: {
     title: "Delete exhibitor accounts",
     description: "Deletes the exhibitor company accounts and their sign-in records.",
-    preview: async (db, c) => ({ exhibitorAccounts: await count(db, `SELECT COUNT(*) AS n FROM conference_exhibitors WHERE conference_id = $1`, [c]) }),
-    run: async (db, c) => ({
-      sessions: await affected(db, `DELETE FROM conference_exhibitor_sessions WHERE conference_id = $1`, [c]),
-      leads: await affected(db, `DELETE FROM conference_exhibitor_leads WHERE conference_id = $1`, [c]),
-      exhibitorAccounts: await affected(db, `DELETE FROM conference_exhibitors WHERE conference_id = $1`, [c]),
+    preview: async (db, c, b) => ({ exhibitorAccounts: await count(db, `SELECT COUNT(*) AS n FROM (${OLD_EXHIBITORS}) x`, [c, b]) }),
+    run: async (db, c, b) => ({
+      sessions: await affected(db, `DELETE FROM conference_exhibitor_sessions WHERE exhibitor_id IN (${OLD_EXHIBITORS})`, [c, b]),
+      leads: await affected(db, `DELETE FROM conference_exhibitor_leads WHERE exhibitor_id IN (${OLD_EXHIBITORS})`, [c, b]),
+      exhibitorAccounts: await affected(db, `DELETE FROM conference_exhibitors WHERE id IN (${OLD_EXHIBITORS})`, [c, b]),
     }),
   },
   badge_scans_deleted: {
     title: "Delete \"who scanned me\" history",
     description: "Deletes the record of which attendees and exhibitors scanned whose badge.",
-    preview: async (db, c) => ({ scans: await count(db, `SELECT COUNT(*) AS n FROM conference_badge_scans WHERE conference_id = $1`, [c]) }),
-    run: async (db, c) => ({ scans: await affected(db, `DELETE FROM conference_badge_scans WHERE conference_id = $1`, [c]) }),
+    preview: async (db, c, b) => ({
+      scans: await count(db, `SELECT COUNT(*) AS n FROM conference_badge_scans WHERE conference_id = $1 AND first_scanned_at < $2::timestamptz`, [c, b]),
+    }),
+    run: async (db, c, b) => ({
+      scans: await affected(db, `DELETE FROM conference_badge_scans WHERE conference_id = $1 AND first_scanned_at < $2::timestamptz`, [c, b]),
+    }),
   },
   badge_codes_voided: {
     title: "Turn off printed badge codes",
     description: "Badge codes stop working (nobody can claim, scan or be scanned). People stay on the list.",
-    preview: async (db, c) => ({ badges: await count(db, `SELECT COUNT(*) AS n FROM conference_registrants WHERE conference_id = $1 AND voided_at IS NULL`, [c]) }),
-    run: async (db, c) => ({
+    preview: async (db, c, b) => ({
+      badges: await count(db, `SELECT COUNT(*) AS n FROM conference_registrants
+        WHERE conference_id = $1 AND created_at < $2::timestamptz AND voided_at IS NULL`, [c, b]),
+    }),
+    run: async (db, c, b) => ({
       badges: await affected(db, `UPDATE conference_registrants SET voided_at = NOW(), claim_session_id = NULL, updated_at = NOW()
-        WHERE conference_id = $1 AND voided_at IS NULL`, [c]),
+        WHERE conference_id = $1 AND created_at < $2::timestamptz AND voided_at IS NULL`, [c, b]),
     }),
   },
   push_tokens_deleted: {
     title: "Delete push notification tokens",
     description: "Deletes the phone addresses used to send notifications for this event, and their delivery records.",
-    preview: async (db, c) => ({
+    preview: async (db, c, b) => ({
       pushTokens: (await tableExists(db, "congress_push_tokens"))
-        ? await count(db, `SELECT COUNT(*) AS n FROM congress_push_tokens WHERE conference_id = $1`, [c]) : 0,
+        ? await count(db, `SELECT COUNT(*) AS n FROM congress_push_tokens WHERE conference_id = $1 AND registered_at < $2::timestamptz`, [c, b]) : 0,
     }),
-    run: async (db, c) => ({
+    run: async (db, c, b) => ({
       deliveryRecords: (await tableExists(db, "congress_push_tickets"))
-        ? await affected(db, `DELETE FROM congress_push_tickets WHERE conference_id = $1`, [c]) : 0,
+        ? await affected(db, `DELETE FROM congress_push_tickets WHERE conference_id = $1 AND created_at < $2::timestamptz`, [c, b]) : 0,
       pushTokens: (await tableExists(db, "congress_push_tokens"))
-        ? await affected(db, `DELETE FROM congress_push_tokens WHERE conference_id = $1`, [c]) : 0,
+        ? await affected(db, `DELETE FROM congress_push_tokens WHERE conference_id = $1 AND registered_at < $2::timestamptz`, [c, b]) : 0,
     }),
   },
   rating_rater_keys_dropped: {
     title: "Unlink course ratings from phones",
     description: "Ratings and comments stay, but nothing links them to a phone any more.",
-    preview: async (db, c) => ({
+    preview: async (db, c, b) => ({
       ratings: (await tableExists(db, "conference_session_ratings"))
-        ? await count(db, `SELECT COUNT(*) AS n FROM conference_session_ratings WHERE conference_id = $1 AND rater_key NOT LIKE 'dropped:%'`, [c]) : 0,
+        ? await count(db, `SELECT COUNT(*) AS n FROM conference_session_ratings
+            WHERE conference_id = $1 AND created_at < $2::timestamptz AND rater_key NOT LIKE 'dropped:%'`, [c, b]) : 0,
     }),
     // rater_key is NOT NULL and unique per session, so it is replaced by a per-row
     // value that links to nothing (no schema change needed).
-    run: async (db, c) => ({
+    run: async (db, c, b) => ({
       ratings: (await tableExists(db, "conference_session_ratings"))
         ? await affected(db, `UPDATE conference_session_ratings SET rater_key = 'dropped:' || id
-            WHERE conference_id = $1 AND rater_key NOT LIKE 'dropped:%'`, [c]) : 0,
+            WHERE conference_id = $1 AND created_at < $2::timestamptz AND rater_key NOT LIKE 'dropped:%'`, [c, b]) : 0,
     }),
   },
   ratings_deleted: {
     title: "Delete course ratings and comments",
     description: "Deletes the course ratings and comments after they were kept 12 months for planning.",
-    preview: async (db, c) => ({
+    preview: async (db, c, b) => ({
       ratings: (await tableExists(db, "conference_session_ratings"))
-        ? await count(db, `SELECT COUNT(*) AS n FROM conference_session_ratings WHERE conference_id = $1`, [c]) : 0,
+        ? await count(db, `SELECT COUNT(*) AS n FROM conference_session_ratings WHERE conference_id = $1 AND created_at < $2::timestamptz`, [c, b]) : 0,
     }),
-    run: async (db, c) => ({
+    run: async (db, c, b) => ({
       ratings: (await tableExists(db, "conference_session_ratings"))
-        ? await affected(db, `DELETE FROM conference_session_ratings WHERE conference_id = $1`, [c]) : 0,
+        ? await affected(db, `DELETE FROM conference_session_ratings WHERE conference_id = $1 AND created_at < $2::timestamptz`, [c, b]) : 0,
     }),
   },
   registrant_names_cleared: {
     title: "Clear attendee names",
     description: "Clears the names kept for UOA's attendance counts. Attendee type stays, so counts by type still work.",
-    preview: async (db, c) => ({
-      people: await count(db, `SELECT COUNT(*) AS n FROM conference_registrants WHERE conference_id = $1 AND (first_name <> '' OR last_name <> '')`, [c]),
+    preview: async (db, c, b) => ({
+      people: await count(db, `SELECT COUNT(*) AS n FROM conference_registrants
+        WHERE conference_id = $1 AND created_at < $2::timestamptz AND (first_name <> '' OR last_name <> '')`, [c, b]),
     }),
-    run: async (db, c) => ({
+    run: async (db, c, b) => ({
       people: await affected(db, `UPDATE conference_registrants SET first_name = '', last_name = '', updated_at = NOW()
-        WHERE conference_id = $1 AND (first_name <> '' OR last_name <> '')`, [c]),
+        WHERE conference_id = $1 AND created_at < $2::timestamptz AND (first_name <> '' OR last_name <> '')`, [c, b]),
     }),
   },
 };
@@ -228,6 +271,9 @@ export async function setPaused(conferenceId: number, ruleId: RetentionRuleId | 
  * Returns null if a scheduled run found it already done.
  */
 export async function runRule(conferenceId: number, ruleId: RetentionRuleId, trigger: "scheduled" | "manual"): Promise<Counts | null> {
+  const schedule = scheduleFor(conferenceId);
+  // Rules only exist for scheduled conferences; the cutoff comes from that schedule.
+  if (!schedule) throw new Error(`No cleanup schedule for conference ${conferenceId}`);
   await ensureRetentionTables();
   const client = await pool.connect();
   try {
@@ -244,7 +290,7 @@ export async function runRule(conferenceId: number, ruleId: RetentionRuleId, tri
         return null;
       }
     }
-    const counts = await RULES[ruleId].run(client, conferenceId);
+    const counts = await RULES[ruleId].run(client, conferenceId, schedule.dataCreatedBefore);
     await client.query(
       `INSERT INTO conference_retention_runs (conference_id, rule_id, trigger, counts) VALUES ($1, $2, $3, $4)`,
       [conferenceId, ruleId, trigger, JSON.stringify(counts)],
@@ -306,7 +352,7 @@ export async function retentionOverview(conferenceId: number, now: Date = new Da
       runsAt,
       status,
       paused: paused.has(ruleId),
-      preview: await RULES[ruleId].preview(pool, conferenceId),
+      preview: await RULES[ruleId].preview(pool, conferenceId, schedule.dataCreatedBefore),
       runs: ruleRuns.map((r) => ({ trigger: r.trigger, counts: r.counts, ranAt: r.ran_at })),
     });
   }
@@ -316,6 +362,7 @@ export async function retentionOverview(conferenceId: number, now: Date = new Da
     label: schedule.label,
     approvedBy: schedule.approvedBy,
     paused: paused.has(OVERALL),
+    dataCreatedBefore: schedule.dataCreatedBefore,
     exhibitorScanningClosesAt: schedule.exhibitorScanningClosesAt,
     exhibitorExportClosesAt: schedule.exhibitorExportClosesAt,
     rules,

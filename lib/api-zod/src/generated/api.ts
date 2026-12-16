@@ -2227,6 +2227,12 @@ export const GetRetentionOverviewResponse = zod.object({
   paused: zod.boolean().optional(),
   exhibitorScanningClosesAt: zod.coerce.date().optional(),
   exhibitorExportClosesAt: zod.coerce.date().optional(),
+  dataCreatedBefore: zod.coerce
+    .date()
+    .optional()
+    .describe(
+      "Every rule touches only rows created before this time, so a reused conference id keeps the next year's data.",
+    ),
   rules: zod
     .array(
       zod.object({
@@ -2268,6 +2274,12 @@ export const PauseRetentionResponse = zod.object({
   paused: zod.boolean().optional(),
   exhibitorScanningClosesAt: zod.coerce.date().optional(),
   exhibitorExportClosesAt: zod.coerce.date().optional(),
+  dataCreatedBefore: zod.coerce
+    .date()
+    .optional()
+    .describe(
+      "Every rule touches only rows created before this time, so a reused conference id keeps the next year's data.",
+    ),
   rules: zod
     .array(
       zod.object({
@@ -2309,6 +2321,12 @@ export const ResumeRetentionResponse = zod.object({
   paused: zod.boolean().optional(),
   exhibitorScanningClosesAt: zod.coerce.date().optional(),
   exhibitorExportClosesAt: zod.coerce.date().optional(),
+  dataCreatedBefore: zod.coerce
+    .date()
+    .optional()
+    .describe(
+      "Every rule touches only rows created before this time, so a reused conference id keeps the next year's data.",
+    ),
   rules: zod
     .array(
       zod.object({

@@ -20,12 +20,15 @@ before(async () => {
         INSERT INTO congress_votes (device_id, slate_vote) VALUES ('t:a', 'approve'), ('t:b', 'abstain');
         CREATE TABLE community_discussions (id SERIAL PRIMARY KEY, conference_id INTEGER NOT NULL, title TEXT NOT NULL);
         INSERT INTO community_discussions (conference_id, title) VALUES (1, 'Lunch plans');
-        CREATE TABLE congress_push_tokens (token TEXT NOT NULL, conference_id INTEGER NOT NULL DEFAULT 1);
-        INSERT INTO congress_push_tokens VALUES ('ExponentPushToken[a]', 1), ('ExponentPushToken[b]', 1), ('ExponentPushToken[c]', 2);
-        CREATE TABLE congress_push_tickets (id SERIAL PRIMARY KEY, conference_id INTEGER NOT NULL, token TEXT NOT NULL);
+        CREATE TABLE congress_push_tokens (token TEXT NOT NULL, conference_id INTEGER NOT NULL DEFAULT 1,
+          registered_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+        INSERT INTO congress_push_tokens (token, conference_id) VALUES ('ExponentPushToken[a]', 1), ('ExponentPushToken[b]', 1), ('ExponentPushToken[c]', 2);
+        CREATE TABLE congress_push_tickets (id SERIAL PRIMARY KEY, conference_id INTEGER NOT NULL, token TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
         INSERT INTO congress_push_tickets (conference_id, token) VALUES (1, 'ExponentPushToken[a]');
         CREATE TABLE conference_session_ratings (id SERIAL PRIMARY KEY, conference_id INTEGER NOT NULL,
           session_external_id TEXT NOT NULL, rater_key TEXT NOT NULL, rating INTEGER NOT NULL, comment TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           UNIQUE (conference_id, session_external_id, rater_key));
         INSERT INTO conference_session_ratings (conference_id, session_external_id, rater_key, rating, comment)
           VALUES (1, 's1', 'key-one', 5, 'Great'), (1, 's1', 'key-two', 3, NULL), (2, 's1', 'key-x', 4, NULL);
@@ -163,4 +166,69 @@ test("emergency off switch and the cron endpoint", async () => {
   assert.equal(cron.status, 200);
   assert.deepEqual(cron.data.ran, [], "real clock: nothing due in 2026");
   assert.equal((await t.api("/retention/run-scheduled", { method: "POST" })).status, 401);
+});
+
+test("date cutoff: rows created on or after July 1, 2027 (Mountain Time) survive every rule, preview and run", async () => {
+  // The conference id is reused for the next year's event. Put next-year data into
+  // EVERY table the rules touch, dated just after the cutoff and well after it.
+  const o = await overview();
+  assert.equal(o.dataCreatedBefore, "2027-07-01T00:00:00-06:00");
+  const NEW = ["2027-07-01T00:00:00-06:00", "2028-05-01T09:00:00-06:00"]; // exactly at the cutoff, and next spring
+  const ids = { reg: [], ex: [] };
+  for (const [i, when] of NEW.entries()) {
+    const r = (await t.pool.query(`INSERT INTO conference_registrants (conference_id, badge_code, first_name, last_name, email, phone, practice,
+        city, state, credentials, attendee_type, privacy_level, claimed_at, source, created_at, updated_at)
+      VALUES (1, $1, 'New', 'Person', $2, '801-555-0199', 'Next Year Eye', 'Ogden', 'UT', 'OD', 'Attendee', 'full', $3, 'import', $3, $3) RETURNING id`,
+      [`NEWCODE${i + 2}`, `new${i}@example.com`, when])).rows[0].id;
+    ids.reg.push(r);
+    const e = (await t.pool.query(`INSERT INTO conference_exhibitors (conference_id, company_name, code_hash, code_hint, created_at, updated_at)
+      VALUES (1, $1, $2, 'NNN', $3, $3) RETURNING id`, [`NextCo${i}`, `hnew${i}`, when])).rows[0].id;
+    ids.ex.push(e);
+    await t.pool.query(`INSERT INTO conference_exhibitor_sessions (id, conference_id, exhibitor_id, code_generation, expires_at, created_at)
+      VALUES ($1, 1, $2, 1, $3::timestamptz + interval '4 days', $3)`, [`snew${i}`, e, when]);
+    await t.pool.query(`INSERT INTO conference_exhibitor_leads (conference_id, exhibitor_id, registrant_id, first_name, last_name, privacy_level_at_scan, scanned_at)
+      VALUES (1, $1, $2, 'New', 'Person', 'full', $3)`, [e, r, when]);
+    await t.pool.query(`INSERT INTO conference_badge_scans (conference_id, scanned_registrant_id, scanner_key, exhibitor_id, first_scanned_at, last_scanned_at)
+      VALUES (1, $1, $2, $3, $4, $4)`, [r, `e:${e}`, e, when]);
+    await t.pool.query(`INSERT INTO congress_push_tokens (token, conference_id, registered_at) VALUES ($1, 1, $2)`, [`ExponentPushToken[new${i}]`, when]);
+    await t.pool.query(`INSERT INTO congress_push_tickets (conference_id, token, created_at) VALUES (1, $1, $2)`, [`ExponentPushToken[new${i}]`, when]);
+    await t.pool.query(`INSERT INTO conference_session_ratings (conference_id, session_external_id, rater_key, rating, comment, created_at)
+      VALUES (1, 's1', $1, 4, 'Next year', $2)`, [`key-new${i}`, when]);
+  }
+  // An OLD (2027) exhibitor account that is still used next year keeps its newer data:
+  // this account is old, but it has a newer lead, so the account rule must skip it.
+  // (It was turned off on June 28, 2027 like every 2027 account.)
+  const oldReused = (await t.pool.query(`INSERT INTO conference_exhibitors (conference_id, company_name, code_hash, code_hint, created_at, updated_at, disabled_at)
+    VALUES (1, 'ReusedCo', 'hreused', 'RRR', '2027-05-01T09:00:00-06:00', '2027-05-01T09:00:00-06:00', '2027-06-28T03:00:00-06:00') RETURNING id`)).rows[0].id;
+  await t.pool.query(`INSERT INTO conference_exhibitor_leads (conference_id, exhibitor_id, registrant_id, first_name, last_name, privacy_level_at_scan, scanned_at)
+    VALUES (1, $1, $2, 'New', 'Person', 'full', '2028-05-02T09:00:00-06:00')`, [oldReused, ids.reg[1]]);
+
+  const snapshot = async () => ({
+    reg: (await t.pool.query(`SELECT id, first_name, last_name, email, phone, practice, city, state, credentials, privacy_level,
+        claimed_at IS NOT NULL AS claimed, voided_at IS NULL AS active FROM conference_registrants WHERE id = ANY($1) ORDER BY id`, [ids.reg])).rows,
+    ex: (await t.pool.query(`SELECT id, disabled_at IS NULL AS enabled FROM conference_exhibitors WHERE id = ANY($1) ORDER BY id`, [[...ids.ex, oldReused]])).rows,
+    sessions: (await t.pool.query(`SELECT id, revoked_at IS NULL AS open FROM conference_exhibitor_sessions WHERE id LIKE 'snew%' ORDER BY id`)).rows,
+    leads: (await t.pool.query(`SELECT COUNT(*)::int AS n FROM conference_exhibitor_leads WHERE scanned_at >= '2027-07-01T00:00:00-06:00'`)).rows[0].n,
+    scans: (await t.pool.query(`SELECT COUNT(*)::int AS n FROM conference_badge_scans WHERE first_scanned_at >= '2027-07-01T00:00:00-06:00'`)).rows[0].n,
+    tokens: (await t.pool.query(`SELECT COUNT(*)::int AS n FROM congress_push_tokens WHERE token LIKE '%new%'`)).rows[0].n,
+    tickets: (await t.pool.query(`SELECT COUNT(*)::int AS n FROM congress_push_tickets WHERE token LIKE '%new%'`)).rows[0].n,
+    ratings: (await t.pool.query(`SELECT rater_key, comment FROM conference_session_ratings WHERE rater_key LIKE 'key-new%' ORDER BY id`)).rows,
+  });
+  const before = await snapshot();
+  assert.equal(before.reg.length, 2);
+  assert.equal(before.ex.length, 3);
+  assert.deepEqual([before.leads, before.scans, before.tokens, before.tickets, before.ratings.length], [3, 2, 2, 2, 2]);
+
+  // Preview: every 2027 row was already handled earlier in this file, and the
+  // newer rows are not counted, so every rule previews zero.
+  for (const rule of (await overview()).rules) {
+    assert.ok(Object.values(rule.preview).every((n) => n === 0), `${rule.id} preview counts newer rows: ${JSON.stringify(rule.preview)}`);
+  }
+  // Run: every rule, as a manual run (throwaway DB), with newer data present.
+  const { RULES, runRule } = t.modules.retention;
+  for (const ruleId of Object.keys(RULES)) {
+    const counts = await runRule(1, ruleId, "manual");
+    assert.ok(Object.values(counts).every((n) => n === 0), `${ruleId} touched newer rows: ${JSON.stringify(counts)}`);
+  }
+  assert.deepEqual(await snapshot(), before, "newer rows are exactly as they were");
 });

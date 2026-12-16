@@ -15,5 +15,7 @@ export interface RetentionOverview {
   paused?: boolean;
   exhibitorScanningClosesAt?: Date;
   exhibitorExportClosesAt?: Date;
+  /** Every rule touches only rows created before this time, so a reused conference id keeps the next year's data. */
+  dataCreatedBefore?: Date;
   rules?: RetentionRule[];
 }

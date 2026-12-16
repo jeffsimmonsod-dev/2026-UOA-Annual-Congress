@@ -8,6 +8,7 @@ import {
   runRule,
   setPaused,
   startRetentionScheduler,
+  RULES,
 } from "../lib/retention";
 import { scheduleFor } from "../lib/retentionSchedule";
 
@@ -119,5 +120,6 @@ router.post("/retention/run-scheduled", async (req: Request, res: Response) => {
   }
 });
 
-export { runDueRetention };
+// Re-exported for the DB tests (test clock and the date-cutoff test).
+export { runDueRetention, runRule, RULES };
 export default router;

@@ -1709,6 +1709,7 @@ components:
         paused: { type: boolean }
         exhibitorScanningClosesAt: { type: string, format: date-time }
         exhibitorExportClosesAt: { type: string, format: date-time }
+        dataCreatedBefore: { type: string, format: date-time, description: "Every rule touches only rows created before this time, so a reused conference id keeps the next year's data." }
         rules: { type: array, items: { $ref: "#/components/schemas/RetentionRule" } }
     Exhibitor:
       type: object
