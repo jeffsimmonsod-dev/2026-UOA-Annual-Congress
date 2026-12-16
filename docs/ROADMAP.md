@@ -45,6 +45,8 @@ PR #6 status (2026-12-16): typecheck passed; API unit tests 23/23; dashboard CSV
 
 Originally deferred until after Dec 4, 2026 to conserve the previous tool's usage credits; with Claude Code, sequence it by the owner's priorities. The 2027 congress is the first live event (exact dates **[X]**).
 
+**Status (2026-12-16):** spec committed as `docs/RELEASE2_SPEC.md` (with `docs/RELEASE2_OPEN_QUESTIONS.md`, all answered). Server work is split into stacked draft PRs to stay reviewable: badges (import, desk add, print data), identity (claim, privacy, directory, scans), exhibitors and leads, data cleanup. Then the admin dashboard PR, then the one phone build (2.1.0) after PR #6 merges.
+
 ### 4.1 Badge QR identity (owner picked this option)
 - UOA uploads the **registration list**. The app generates a **unique code per person**. The admin dashboard prints **badge sheets** for UOA's **plain cardstock badges**. Attendees scan to **claim** their profile, with a **typed-code backup**. **Late registrants** can be added and printed on the spot.
 - Purpose: stop one person getting two votes by reinstalling, enable the directory and exhibitor lead scanning, and let attendees share contact info deliberately.

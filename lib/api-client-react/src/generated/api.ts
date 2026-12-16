@@ -19,6 +19,8 @@ import type {
 import type {
   AdminPinInput,
   AdminVerifyResult,
+  BadgeIdsInput,
+  BadgePrintInput,
   BulkImportResult,
   CommunityAdminActionPage,
   CommunityAdminData,
@@ -44,6 +46,7 @@ import type {
   CreateCommunityDiscussion201,
   CreateCommunityReply201,
   CreatePhotoComment201,
+  GetBadgePrintData200,
   GetCommunityDiscussion200,
   GetCommunityDiscussionParams,
   GetCommunityLeaderboardParams,
@@ -54,9 +57,18 @@ import type {
   ListCommunityDiscussionsParams,
   ListPhotoComments200,
   ListPhotoCommentsParams,
+  ListRegistrantEvents200,
+  ListRegistrantsParams,
+  MarkBadgesPrinted200,
   PushNotificationInput,
   PushSendResult,
   PushStats,
+  Registrant,
+  RegistrantAddInput,
+  RegistrantFields,
+  RegistrantImportInput,
+  RegistrantImportResult,
+  RegistrantPage,
   SaveCommunityProfile200,
   Session,
   SessionBulkInput,
@@ -3952,4 +3964,1090 @@ export const useUpdateCommunitySettings = <
   TContext
 > => {
   return useMutation(getUpdateCommunitySettingsMutationOptions(options));
+};
+
+/**
+ * @summary Show what importing these rows would do (writes nothing). At most 500 rows per call.
+ */
+export const getPreviewRegistrantImportUrl = () => {
+  return `/api/registrants/import/preview`;
+};
+
+export const previewRegistrantImport = async (
+  registrantImportInput: RegistrantImportInput,
+  options?: RequestInit,
+): Promise<RegistrantImportResult> => {
+  return customFetch<RegistrantImportResult>(getPreviewRegistrantImportUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(registrantImportInput),
+  });
+};
+
+export const getPreviewRegistrantImportMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewRegistrantImport>>,
+    TError,
+    { data: BodyType<RegistrantImportInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof previewRegistrantImport>>,
+  TError,
+  { data: BodyType<RegistrantImportInput> },
+  TContext
+> => {
+  const mutationKey = ["previewRegistrantImport"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof previewRegistrantImport>>,
+    { data: BodyType<RegistrantImportInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return previewRegistrantImport(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PreviewRegistrantImportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof previewRegistrantImport>>
+>;
+export type PreviewRegistrantImportMutationBody =
+  BodyType<RegistrantImportInput>;
+export type PreviewRegistrantImportMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Show what importing these rows would do (writes nothing). At most 500 rows per call.
+ */
+export const usePreviewRegistrantImport = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewRegistrantImport>>,
+    TError,
+    { data: BodyType<RegistrantImportInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof previewRegistrantImport>>,
+  TError,
+  { data: BodyType<RegistrantImportInput> },
+  TContext
+> => {
+  return useMutation(getPreviewRegistrantImportMutationOptions(options));
+};
+
+/**
+ * @summary Apply one batch (one transaction). Re-imports never change codes or delete anyone.
+ */
+export const getCommitRegistrantImportUrl = () => {
+  return `/api/registrants/import/commit`;
+};
+
+export const commitRegistrantImport = async (
+  registrantImportInput: RegistrantImportInput,
+  options?: RequestInit,
+): Promise<RegistrantImportResult> => {
+  return customFetch<RegistrantImportResult>(getCommitRegistrantImportUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(registrantImportInput),
+  });
+};
+
+export const getCommitRegistrantImportMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof commitRegistrantImport>>,
+    TError,
+    { data: BodyType<RegistrantImportInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof commitRegistrantImport>>,
+  TError,
+  { data: BodyType<RegistrantImportInput> },
+  TContext
+> => {
+  const mutationKey = ["commitRegistrantImport"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof commitRegistrantImport>>,
+    { data: BodyType<RegistrantImportInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return commitRegistrantImport(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CommitRegistrantImportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof commitRegistrantImport>>
+>;
+export type CommitRegistrantImportMutationBody =
+  BodyType<RegistrantImportInput>;
+export type CommitRegistrantImportMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Apply one batch (one transaction). Re-imports never change codes or delete anyone.
+ */
+export const useCommitRegistrantImport = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof commitRegistrantImport>>,
+    TError,
+    { data: BodyType<RegistrantImportInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof commitRegistrantImport>>,
+  TError,
+  { data: BodyType<RegistrantImportInput> },
+  TContext
+> => {
+  return useMutation(getCommitRegistrantImportMutationOptions(options));
+};
+
+export const getListRegistrantsUrl = (params?: ListRegistrantsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/registrants?${stringifiedParams}`
+    : `/api/registrants`;
+};
+
+export const listRegistrants = async (
+  params?: ListRegistrantsParams,
+  options?: RequestInit,
+): Promise<RegistrantPage> => {
+  return customFetch<RegistrantPage>(getListRegistrantsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListRegistrantsQueryKey = (params?: ListRegistrantsParams) => {
+  return [`/api/registrants`, ...(params ? [params] : [])] as const;
+};
+
+export const getListRegistrantsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listRegistrants>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListRegistrantsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listRegistrants>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListRegistrantsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listRegistrants>>> = ({
+    signal,
+  }) => listRegistrants(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listRegistrants>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListRegistrantsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listRegistrants>>
+>;
+export type ListRegistrantsQueryError = ErrorType<unknown>;
+
+export function useListRegistrants<
+  TData = Awaited<ReturnType<typeof listRegistrants>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListRegistrantsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listRegistrants>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListRegistrantsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Add one person at the desk. 409 with code possible_duplicate unless force is true.
+ */
+export const getAddRegistrantUrl = () => {
+  return `/api/registrants`;
+};
+
+export const addRegistrant = async (
+  registrantAddInput: RegistrantAddInput,
+  options?: RequestInit,
+): Promise<Registrant> => {
+  return customFetch<Registrant>(getAddRegistrantUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(registrantAddInput),
+  });
+};
+
+export const getAddRegistrantMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addRegistrant>>,
+    TError,
+    { data: BodyType<RegistrantAddInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addRegistrant>>,
+  TError,
+  { data: BodyType<RegistrantAddInput> },
+  TContext
+> => {
+  const mutationKey = ["addRegistrant"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addRegistrant>>,
+    { data: BodyType<RegistrantAddInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return addRegistrant(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddRegistrantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof addRegistrant>>
+>;
+export type AddRegistrantMutationBody = BodyType<RegistrantAddInput>;
+export type AddRegistrantMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Add one person at the desk. 409 with code possible_duplicate unless force is true.
+ */
+export const useAddRegistrant = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addRegistrant>>,
+    TError,
+    { data: BodyType<RegistrantAddInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof addRegistrant>>,
+  TError,
+  { data: BodyType<RegistrantAddInput> },
+  TContext
+> => {
+  return useMutation(getAddRegistrantMutationOptions(options));
+};
+
+export const getUpdateRegistrantUrl = (id: number) => {
+  return `/api/registrants/${id}`;
+};
+
+export const updateRegistrant = async (
+  id: number,
+  registrantFields: RegistrantFields,
+  options?: RequestInit,
+): Promise<Registrant> => {
+  return customFetch<Registrant>(getUpdateRegistrantUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(registrantFields),
+  });
+};
+
+export const getUpdateRegistrantMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateRegistrant>>,
+    TError,
+    { id: number; data: BodyType<RegistrantFields> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateRegistrant>>,
+  TError,
+  { id: number; data: BodyType<RegistrantFields> },
+  TContext
+> => {
+  const mutationKey = ["updateRegistrant"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateRegistrant>>,
+    { id: number; data: BodyType<RegistrantFields> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateRegistrant(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateRegistrantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateRegistrant>>
+>;
+export type UpdateRegistrantMutationBody = BodyType<RegistrantFields>;
+export type UpdateRegistrantMutationError = ErrorType<unknown>;
+
+export const useUpdateRegistrant = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateRegistrant>>,
+    TError,
+    { id: number; data: BodyType<RegistrantFields> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateRegistrant>>,
+  TError,
+  { id: number; data: BodyType<RegistrantFields> },
+  TContext
+> => {
+  return useMutation(getUpdateRegistrantMutationOptions(options));
+};
+
+/**
+ * @summary Hide this person everywhere and end any phone session (row kept)
+ */
+export const getVoidRegistrantUrl = (id: number) => {
+  return `/api/registrants/${id}/void`;
+};
+
+export const voidRegistrant = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Registrant> => {
+  return customFetch<Registrant>(getVoidRegistrantUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getVoidRegistrantMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof voidRegistrant>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof voidRegistrant>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["voidRegistrant"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof voidRegistrant>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return voidRegistrant(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VoidRegistrantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof voidRegistrant>>
+>;
+
+export type VoidRegistrantMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Hide this person everywhere and end any phone session (row kept)
+ */
+export const useVoidRegistrant = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof voidRegistrant>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof voidRegistrant>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getVoidRegistrantMutationOptions(options));
+};
+
+export const getRestoreRegistrantUrl = (id: number) => {
+  return `/api/registrants/${id}/restore`;
+};
+
+export const restoreRegistrant = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Registrant> => {
+  return customFetch<Registrant>(getRestoreRegistrantUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRestoreRegistrantMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restoreRegistrant>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof restoreRegistrant>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["restoreRegistrant"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof restoreRegistrant>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return restoreRegistrant(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RestoreRegistrantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof restoreRegistrant>>
+>;
+
+export type RestoreRegistrantMutationError = ErrorType<unknown>;
+
+export const useRestoreRegistrant = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restoreRegistrant>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof restoreRegistrant>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getRestoreRegistrantMutationOptions(options));
+};
+
+/**
+ * @summary Release the claim so the person can claim on a new phone; the old phone loses access
+ */
+export const getReleaseRegistrantClaimUrl = (id: number) => {
+  return `/api/registrants/${id}/release`;
+};
+
+export const releaseRegistrantClaim = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Registrant> => {
+  return customFetch<Registrant>(getReleaseRegistrantClaimUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getReleaseRegistrantClaimMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof releaseRegistrantClaim>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof releaseRegistrantClaim>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["releaseRegistrantClaim"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof releaseRegistrantClaim>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return releaseRegistrantClaim(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReleaseRegistrantClaimMutationResult = NonNullable<
+  Awaited<ReturnType<typeof releaseRegistrantClaim>>
+>;
+
+export type ReleaseRegistrantClaimMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Release the claim so the person can claim on a new phone; the old phone loses access
+ */
+export const useReleaseRegistrantClaim = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof releaseRegistrantClaim>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof releaseRegistrantClaim>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getReleaseRegistrantClaimMutationOptions(options));
+};
+
+/**
+ * @summary New code for a lost or photographed badge (old code stops working, claim released, reprint needed)
+ */
+export const getIssueNewBadgeCodeUrl = (id: number) => {
+  return `/api/registrants/${id}/new-code`;
+};
+
+export const issueNewBadgeCode = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Registrant> => {
+  return customFetch<Registrant>(getIssueNewBadgeCodeUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getIssueNewBadgeCodeMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof issueNewBadgeCode>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof issueNewBadgeCode>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["issueNewBadgeCode"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof issueNewBadgeCode>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return issueNewBadgeCode(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type IssueNewBadgeCodeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof issueNewBadgeCode>>
+>;
+
+export type IssueNewBadgeCodeMutationError = ErrorType<unknown>;
+
+/**
+ * @summary New code for a lost or photographed badge (old code stops working, claim released, reprint needed)
+ */
+export const useIssueNewBadgeCode = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof issueNewBadgeCode>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof issueNewBadgeCode>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getIssueNewBadgeCodeMutationOptions(options));
+};
+
+export const getListRegistrantEventsUrl = (id: number) => {
+  return `/api/registrants/${id}/events`;
+};
+
+export const listRegistrantEvents = async (
+  id: number,
+  options?: RequestInit,
+): Promise<ListRegistrantEvents200> => {
+  return customFetch<ListRegistrantEvents200>(getListRegistrantEventsUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListRegistrantEventsQueryKey = (id: number) => {
+  return [`/api/registrants/${id}/events`] as const;
+};
+
+export const getListRegistrantEventsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listRegistrantEvents>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listRegistrantEvents>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListRegistrantEventsQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listRegistrantEvents>>
+  > = ({ signal }) => listRegistrantEvents(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listRegistrantEvents>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListRegistrantEventsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listRegistrantEvents>>
+>;
+export type ListRegistrantEventsQueryError = ErrorType<unknown>;
+
+export function useListRegistrantEvents<
+  TData = Awaited<ReturnType<typeof listRegistrantEvents>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listRegistrantEvents>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListRegistrantEventsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary CSV of the list with claim status (no badge codes; spreadsheet-safe)
+ */
+export const getExportRegistrantsUrl = () => {
+  return `/api/registrants/export`;
+};
+
+export const exportRegistrants = async (
+  options?: RequestInit,
+): Promise<string> => {
+  return customFetch<string>(getExportRegistrantsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getExportRegistrantsQueryKey = () => {
+  return [`/api/registrants/export`] as const;
+};
+
+export const getExportRegistrantsQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportRegistrants>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof exportRegistrants>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getExportRegistrantsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof exportRegistrants>>
+  > = ({ signal }) => exportRegistrants({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportRegistrants>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ExportRegistrantsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof exportRegistrants>>
+>;
+export type ExportRegistrantsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary CSV of the list with claim status (no badge codes; spreadsheet-safe)
+ */
+
+export function useExportRegistrants<
+  TData = Awaited<ReturnType<typeof exportRegistrants>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof exportRegistrants>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getExportRegistrantsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Badge data with a server-made QR SVG (error correction M). At most 600 per call.
+ */
+export const getGetBadgePrintDataUrl = () => {
+  return `/api/registrants/print`;
+};
+
+export const getBadgePrintData = async (
+  badgePrintInput: BadgePrintInput,
+  options?: RequestInit,
+): Promise<GetBadgePrintData200> => {
+  return customFetch<GetBadgePrintData200>(getGetBadgePrintDataUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(badgePrintInput),
+  });
+};
+
+export const getGetBadgePrintDataMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getBadgePrintData>>,
+    TError,
+    { data: BodyType<BadgePrintInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof getBadgePrintData>>,
+  TError,
+  { data: BodyType<BadgePrintInput> },
+  TContext
+> => {
+  const mutationKey = ["getBadgePrintData"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof getBadgePrintData>>,
+    { data: BodyType<BadgePrintInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return getBadgePrintData(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GetBadgePrintDataMutationResult = NonNullable<
+  Awaited<ReturnType<typeof getBadgePrintData>>
+>;
+export type GetBadgePrintDataMutationBody = BodyType<BadgePrintInput>;
+export type GetBadgePrintDataMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Badge data with a server-made QR SVG (error correction M). At most 600 per call.
+ */
+export const useGetBadgePrintData = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getBadgePrintData>>,
+    TError,
+    { data: BodyType<BadgePrintInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof getBadgePrintData>>,
+  TError,
+  { data: BodyType<BadgePrintInput> },
+  TContext
+> => {
+  return useMutation(getGetBadgePrintDataMutationOptions(options));
+};
+
+/**
+ * @summary Call only after staff confirm "Printed OK"
+ */
+export const getMarkBadgesPrintedUrl = () => {
+  return `/api/registrants/mark-printed`;
+};
+
+export const markBadgesPrinted = async (
+  badgeIdsInput: BadgeIdsInput,
+  options?: RequestInit,
+): Promise<MarkBadgesPrinted200> => {
+  return customFetch<MarkBadgesPrinted200>(getMarkBadgesPrintedUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(badgeIdsInput),
+  });
+};
+
+export const getMarkBadgesPrintedMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markBadgesPrinted>>,
+    TError,
+    { data: BodyType<BadgeIdsInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof markBadgesPrinted>>,
+  TError,
+  { data: BodyType<BadgeIdsInput> },
+  TContext
+> => {
+  const mutationKey = ["markBadgesPrinted"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof markBadgesPrinted>>,
+    { data: BodyType<BadgeIdsInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return markBadgesPrinted(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MarkBadgesPrintedMutationResult = NonNullable<
+  Awaited<ReturnType<typeof markBadgesPrinted>>
+>;
+export type MarkBadgesPrintedMutationBody = BodyType<BadgeIdsInput>;
+export type MarkBadgesPrintedMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Call only after staff confirm "Printed OK"
+ */
+export const useMarkBadgesPrinted = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markBadgesPrinted>>,
+    TError,
+    { data: BodyType<BadgeIdsInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof markBadgesPrinted>>,
+  TError,
+  { data: BodyType<BadgeIdsInput> },
+  TContext
+> => {
+  return useMutation(getMarkBadgesPrintedMutationOptions(options));
 };
