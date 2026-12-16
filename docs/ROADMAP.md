@@ -24,10 +24,10 @@ Labels: **[V]** verified in code/git/GitHub, **[A]** assumed / from owner notes 
 | Voting error message | Token/network failure shows "Couldn't connect, tap to try again" with a retry button; "Voting is Closed" only when the server says closed |
 | OE Tracker button | **Scan for CE** button on CE course pages opens the official OE Tracker store page (iOS id `533351358`; Android `market://` with https fallback, package `com.saritasa.arbo.oetracker`). Launch-only. **UOA does not track anyone's credits.** JS only, no native config change |
 | CE hours | Optional `ceHours` plus existing `copeId` on `conference_sessions`; through API, admin session editor, CSV import and the client mapper (which used to drop `copeId`). My Schedule shows a total of official COPE hours (a repeated `copeId` counts once; hidden if no saved session has hours) |
-| Ratings | 1-5 stars + optional comment per course; one rating per signed device token per session (upsert); admin per-session view (average, count, comments) + CSV export. Since 2026-12-16: requires the voting-style signed token (401 otherwise), stores only an HMAC-derived rater key, limits 60/rater/hour + 1,500/IP/hour backstop, CSV export neutralizes spreadsheet formulas |
+| Ratings | 1-5 stars + optional comment per course; one rating per signed device token per session (upsert); admin per-session view (average, count, comments) + CSV export. Since 2026-12-16: requires the voting-style signed token (401 otherwise), stores only an HMAC-derived rater key, limit 60/rater/hour and no per-network cap, CSV export neutralizes spreadsheet formulas |
 | Slides links | `slidesUrl` now flows DB -> API -> admin editor/CSV -> app (KNOWN_ISSUES #1); http/https only |
 | Version | 2.0.4 |
-| Server move | Last commit points new builds at `uoa-api.odchief.com`; droppable; gated on `scripts/check-api-host.sh` (`docs/MIGRATION_OFF_REPLIT.md`) |
+| Server address | Stays `expo-conference-hub.replit.app` (Jarf, Dec 16, 2026; the earlier switch commit was reverted). The move to the new always-on server is a separate change; `scripts/check-api-host.sh` and `docs/MIGRATION_OFF_REPLIT.md` are its readiness check |
 
 PR #6 status (2026-12-16): typecheck passed; API unit tests 23/23; dashboard CSV test 3/3; `test:voting` 7/7, `test:ratings` 7/7, `test:push`, `test:community`, `test:operator-sessions` passed against a throwaway local Postgres. Not tested on a phone or against the live server. **[V]**
 
