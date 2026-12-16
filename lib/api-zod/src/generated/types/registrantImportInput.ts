@@ -10,7 +10,7 @@ import type { RegistrantFields } from "./registrantFields";
 export interface RegistrantImportInput {
   /**
    * @minItems 1
-   * @maxItems 500
+   * @maxItems 5000
    */
   rows: RegistrantFields[];
 }

@@ -1069,13 +1069,13 @@ export const UpdateCommunitySettingsResponse = zod.object({
 });
 
 /**
- * @summary Show what importing these rows would do (writes nothing). At most 500 rows per call.
+ * @summary Show what importing this whole file would do (writes nothing). Up to 5,000 rows in one call (3 MB body limit on this route).
  */
 export const PreviewRegistrantImportHeader = zod.object({
   "X-Admin-Pin": zod.string(),
 });
 
-export const previewRegistrantImportBodyRowsMax = 500;
+export const previewRegistrantImportBodyRowsMax = 5000;
 
 export const PreviewRegistrantImportBody = zod.object({
   rows: zod
@@ -1133,13 +1133,13 @@ export const PreviewRegistrantImportResponse = zod.object({
 });
 
 /**
- * @summary Apply one batch (one transaction). Re-imports never change codes or delete anyone.
+ * @summary Save the whole file (up to 5,000 rows) in one transaction. Re-imports never change codes or delete anyone.
  */
 export const CommitRegistrantImportHeader = zod.object({
   "X-Admin-Pin": zod.string(),
 });
 
-export const commitRegistrantImportBodyRowsMax = 500;
+export const commitRegistrantImportBodyRowsMax = 5000;
 
 export const CommitRegistrantImportBody = zod.object({
   rows: zod

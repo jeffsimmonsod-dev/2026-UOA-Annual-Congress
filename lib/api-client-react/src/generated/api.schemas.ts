@@ -48,7 +48,7 @@ export type RegistrantAddInput = RegistrantFields & {
 export interface RegistrantImportInput {
   /**
    * @minItems 1
-   * @maxItems 500
+   * @maxItems 5000
    */
   rows: RegistrantFields[];
 }
