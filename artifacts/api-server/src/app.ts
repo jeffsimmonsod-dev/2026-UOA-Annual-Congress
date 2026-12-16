@@ -5,6 +5,7 @@ import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { corsOptions } from "./lib/cors";
+import { installJsonParsers } from "./lib/bodyParsers";
 
 const app: Express = express();
 app.set("trust proxy", 1);
@@ -32,7 +33,7 @@ app.use(
 // Only our own web origins may call the API from a browser. Native apps send
 // no Origin header and are unaffected.
 app.use(cors(corsOptions()));
-app.use(express.json());
+installJsonParsers(app);
 app.use(express.urlencoded({ extended: true }));
 
 // Paths that do not use the conference header middleware's standard requirement:

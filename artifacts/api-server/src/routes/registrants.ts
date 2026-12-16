@@ -7,7 +7,7 @@ import { badgePayload, formatCode, generateCode, normalizeCode } from "../lib/ba
 import { toCsv } from "../lib/csv";
 import { ensureRegistrantTables, logRegistrantEvent } from "../lib/registrantTables";
 import { DEFAULT_ATTENDEE_TYPE, nameKey, normalizeRegistrantRow, type RegistrantInput } from "../lib/registrants";
-import { IMPORT_BATCH_MAX, loadExisting, planImport, publicPlan } from "../lib/registrantImport";
+import { IMPORT_MAX_ROWS, loadExisting, planImport, publicPlan, type RowPlan } from "../lib/registrantImport";
 
 /*
  * Admin (shared PIN) routes for Release 2 badge identity: registration-list
@@ -69,6 +69,57 @@ async function insertRegistrant(db: Db, conferenceId: number, row: RegistrantInp
   throw new Error("Could not generate a unique badge code");
 }
 
+/**
+ * Inserts many new people with fresh random codes using a few multi-row
+ * statements (a 5,000-row file would otherwise be 10,000 round trips to the
+ * database). Rows whose random code happened to collide are retried one by
+ * one. Returns plan index -> new registrant id.
+ */
+async function bulkInsertRegistrants(db: Db, conferenceId: number, plans: RowPlan[]): Promise<Map<number, number>> {
+  const ids = new Map<number, number>();
+  const CHUNK = 1000;
+  for (let start = 0; start < plans.length; start += CHUNK) {
+    const chunk = plans.slice(start, start + CHUNK);
+    const codes = new Set<string>();
+    while (codes.size < chunk.length) codes.add(generateCode());
+    const codeList = [...codes];
+    const byCode = new Map(chunk.map((p, i) => [codeList[i], p]));
+    const col = (f: (p: RowPlan) => unknown) => chunk.map(f);
+    const { rows } = await db.query(
+      `INSERT INTO conference_registrants
+         (conference_id, badge_code, first_name, last_name, credentials, practice, city, state,
+          email, phone, attendee_type, source)
+       SELECT $1::int, *, 'import' FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
+                                     $7::text[], $8::text[], $9::text[], $10::text[], $11::text[])
+       ON CONFLICT (conference_id, badge_code) DO NOTHING
+       RETURNING id, badge_code`,
+      [
+        conferenceId, codeList,
+        col((p) => p.row!.firstName), col((p) => p.row!.lastName), col((p) => p.row!.credentials),
+        col((p) => p.row!.practice), col((p) => p.row!.city), col((p) => p.row!.state),
+        col((p) => p.row!.email), col((p) => p.row!.phone),
+        col((p) => p.row!.attendeeType ?? DEFAULT_ATTENDEE_TYPE),
+      ],
+    );
+    for (const r of rows) ids.set(byCode.get(r.badge_code)!.index, Number(r.id));
+    for (const p of chunk) {
+      if (ids.has(p.index)) continue;
+      const created = await insertRegistrant(db, conferenceId, p.row!, "import");
+      ids.set(p.index, Number(created["id"]));
+    }
+  }
+  return ids;
+}
+
+async function bulkLogEvents(db: Db, conferenceId: number, registrantIds: number[], event: string): Promise<void> {
+  if (!registrantIds.length) return;
+  await db.query(
+    `INSERT INTO conference_registrant_events (conference_id, registrant_id, event, actor)
+     SELECT $1, unnest($2::int[]), $3, 'admin'`,
+    [conferenceId, registrantIds, event],
+  );
+}
+
 const UPDATE_COLUMN: Record<string, string> = {
   firstName: "first_name", lastName: "last_name", credentials: "credentials", practice: "practice",
   city: "city", state: "state", email: "email", phone: "phone", attendeeType: "attendee_type",
@@ -89,14 +140,14 @@ function rowsFromBody(req: Request, res: Response): unknown[] | null {
     res.status(400).json({ error: "rows must be a non-empty list" });
     return null;
   }
-  if (rows.length > IMPORT_BATCH_MAX) {
-    res.status(400).json({ error: `Send at most ${IMPORT_BATCH_MAX} rows at a time` });
+  if (rows.length > IMPORT_MAX_ROWS) {
+    res.status(400).json({ error: `A file can have at most ${IMPORT_MAX_ROWS} people. Split it into smaller files.` });
     return null;
   }
   return rows;
 }
 
-// POST /api/registrants/import/preview { rows } -> what a commit would do. Writes nothing.
+// POST /api/registrants/import/preview { rows } -> what a commit of this whole file would do. Writes nothing.
 router.post("/registrants/import/preview", async (req: Request, res: Response) => {
   if (!requireAdmin(req, res)) return;
   const rows = rowsFromBody(req, res);
@@ -111,7 +162,8 @@ router.post("/registrants/import/preview", async (req: Request, res: Response) =
   }
 });
 
-// POST /api/registrants/import/commit { rows } -> applies one batch in one transaction.
+// POST /api/registrants/import/commit { rows } -> saves the whole file (up to 5,000 rows) in ONE
+// transaction: either every row is applied or nothing is (spec 3.8).
 router.post("/registrants/import/commit", async (req: Request, res: Response) => {
   if (!requireAdmin(req, res)) return;
   const rows = rowsFromBody(req, res);
@@ -124,26 +176,25 @@ router.post("/registrants/import/commit", async (req: Request, res: Response) =>
     // One import at a time per conference, so two staff laptops cannot race.
     await client.query(`SELECT pg_advisory_xact_lock(hashtext('registrant-import'), $1)`, [req.conferenceId]);
     const plan = planImport(await loadExisting(client, req.conferenceId), rows);
-    const insertedIds = new Map<number, number>();
+    const insertedIds = await bulkInsertRegistrants(client, req.conferenceId, plan.rows.filter((p) => p.status === "new" && p.row));
+    const updatedIds: number[] = [];
     for (const p of plan.rows) {
-      if (p.status === "new" && p.row) {
-        const created = await insertRegistrant(client, req.conferenceId, p.row, "import");
-        insertedIds.set(p.index, Number(created["id"]));
-        await logRegistrantEvent(client, req.conferenceId, Number(created["id"]), "imported", "admin");
-      } else if (p.status === "update" && p.row && p.matchId) {
+      if (p.status === "update" && p.row && p.matchId) {
         await updateFields(client, req.conferenceId, p.matchId, p.row, p.changes ?? []);
-        await logRegistrantEvent(client, req.conferenceId, p.matchId, "updated_by_import", "admin");
+        updatedIds.push(p.matchId);
       } else if (p.status === "duplicate_in_file" && p.row && p.mergesInto !== undefined) {
         const id = insertedIds.get(p.mergesInto);
         if (id) await updateFields(client, req.conferenceId, id, p.row, p.changes ?? []);
       }
     }
+    await bulkLogEvents(client, req.conferenceId, [...insertedIds.values()], "imported");
+    await bulkLogEvents(client, req.conferenceId, updatedIds, "updated_by_import");
     await client.query("COMMIT");
     res.json(publicPlan(plan));
   } catch (err) {
     if (client) await client.query("ROLLBACK").catch(() => {});
     req.log.error({ err }, "registrant import commit error");
-    res.status(500).json({ error: "Import failed; nothing in this batch was saved" });
+    res.status(500).json({ error: "Import failed; nothing from this file was saved" });
   } finally {
     client?.release();
   }

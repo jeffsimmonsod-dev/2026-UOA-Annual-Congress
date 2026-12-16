@@ -31,8 +31,8 @@ test("300 successful claims from one IP (venue Wi-Fi) all succeed", async () => 
   console.log(`# 300 claims from one IP: all succeeded in ${elapsed} ms`);
 });
 
-test("100 wrong codes from one IP: first 40 fail normally, the rest get 429; other networks are unaffected", async () => {
-  const wrong = Array.from({ length: 100 }, (_, i) => `ZZZZ${String(i).padStart(4, "Z").replace(/[01]/g, "Z")}`);
+test("200 wrong codes from one IP: the first 150 fail normally, the rest get 429; other networks are unaffected", async () => {
+  const wrong = Array.from({ length: 200 }, (_, i) => `ZZZZ${String(i).padStart(4, "Z").replace(/[01]/g, "Z")}`);
   const statuses = [];
   for (let i = 0; i < wrong.length; i += 20) {
     statuses.push(...(await Promise.all(wrong.slice(i, i + 20).map((code) =>
@@ -40,9 +40,9 @@ test("100 wrong codes from one IP: first 40 fail normally, the rest get 429; oth
   }
   const notFound = statuses.filter((s) => s === 404).length;
   const blocked = statuses.filter((s) => s === 429).length;
-  assert.ok(notFound >= 40 && notFound <= 60, `404s: ${notFound}`); // concurrent requests can overshoot the ceiling a little
-  assert.equal(notFound + blocked, 100);
-  assert.ok(blocked >= 40);
+  assert.ok(notFound >= 150 && notFound <= 170, `404s: ${notFound}`); // concurrent requests can overshoot the ceiling a little
+  assert.equal(notFound + blocked, 200);
+  assert.ok(blocked >= 30);
 
   const { rows } = await t.pool.query(`SELECT badge_code FROM conference_registrants WHERE claimed_at IS NULL ORDER BY id LIMIT 2`);
   // Chosen behavior: while the venue IP is over the failure ceiling, a correct

@@ -138,6 +138,9 @@ test("disable, regenerate and log out end sessions on the next call; wrong codes
   assert.equal((await t.api("/exhibitor/me", { headers: ex(a2) })).status, 401);
   assert.equal((await t.api("/exhibitor/login", { method: "POST", body: { code: acme.accessCode } })).status, 401);
   await t.api(`/exhibitors/${acme.exhibitor.id}/enable`, { method: "POST", admin: true });
+  assert.equal((await t.api("/exhibitor/me", { headers: ex(a2) })).status, 401, "disable signed the phone out; enable does not bring it back");
+  const { rows: rev } = await t.pool.query(`SELECT COUNT(*)::int AS open FROM conference_exhibitor_sessions WHERE exhibitor_id = $1 AND revoked_at IS NULL`, [acme.exhibitor.id]);
+  assert.equal(rev[0].open, 0, "every session of the company was revoked on disable");
   const a3 = await login(acme.accessCode);
   const regen = await t.api(`/exhibitors/${acme.exhibitor.id}/regenerate`, { method: "POST", admin: true });
   assert.notEqual(regen.data.accessCode, acme.accessCode);
@@ -152,8 +155,8 @@ test("disable, regenerate and log out end sessions on the next call; wrong codes
 
   const ip = "203.0.113.50";
   const statuses = [];
-  for (let i = 0; i < 25; i++) statuses.push((await t.api("/exhibitor/login", { method: "POST", ip, body: { code: "ZZZZZ-ZZZZZ" } })).status);
-  assert.deepEqual([statuses.filter((s) => s === 401).length, statuses.filter((s) => s === 429).length], [20, 5]);
+  for (let i = 0; i < 65; i++) statuses.push((await t.api("/exhibitor/login", { method: "POST", ip, body: { code: "ZZZZZ-ZZZZZ" } })).status);
+  assert.deepEqual([statuses.filter((s) => s === 401).length, statuses.filter((s) => s === 429).length], [60, 5]);
   assert.equal((await t.api("/exhibitor/login", { method: "POST", ip: "198.51.100.9", body: { code: regen.data.accessCode } })).status, 200);
 });
 
