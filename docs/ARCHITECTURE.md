@@ -43,8 +43,8 @@ artifacts/api-server/
   src/app.ts              Express setup: trust proxy 1, CORS allow-list, X-Conference-Id middleware
   src/index.ts            Startup checks (ADMIN_PIN, PORT)
   src/routes/             admin, booths, community, conferences, health, map-calibrate, photos, push,
-                          qr-codes, storage, voting   (+ session-ratings *(PR #6)*)
-  src/lib/                adminAuth, rateLimit, signedToken, serverSecret, votingConfig, push, cors,
+                          qr-codes, storage, voting, session-ratings *(PR #6)*
+  src/lib/                adminAuth, rateLimit, ratingLimits, signedToken, votingToken, serverSecret, slidesUrl, votingConfig, push, cors,
                           objectStorage/objectAcl, googleDrive, operator-session, ensureConferences
   src/data/uoa2026.ts     Seed data for conference 1
   test/, src/__tests__/   Test suites (see section 11)
@@ -72,14 +72,14 @@ lib/api-spec/openapi.yaml   API contract; codegen with `pnpm --filter @workspace
 | Area | Tables (all `[V]` from code) | Notes |
 | --- | --- | --- |
 | Tenants | `conferences` | name, org, dates, location, theme colors, logo, feature flags (voting/photos/exhibit hall) |
-| Content | `conference_speakers`, `conference_sessions`, `conference_sponsors` | FK `conference_id` -> `conferences(id)` ON DELETE CASCADE; `UNIQUE(conference_id, external_id[, is_para])`. Sessions carry `copeId` (existing) and, *(PR #6)*, `ce_hours` |
+| Content | `conference_speakers`, `conference_sessions`, `conference_sponsors` | FK `conference_id` -> `conferences(id)` ON DELETE CASCADE; `UNIQUE(conference_id, external_id[, is_para])`. Sessions carry `copeId` (existing) and, *(PR #6)*, `ce_hours` and `slides_url` (http/https only) |
 | Legacy content | `congress_sessions` | older table, still referenced in code |
 | Voting | `congress_votes`, `congress_voting_state`, `congress_voting_config` | Votes unique per `(conference_id, device_id)`; `slate_vote` TEXT, `trustee_votes` TEXT[]; state `is_open` per conference; config holds trustee candidates + max picks (UOA seeded: 4 candidates, pick up to 3) |
 | Secrets in DB | `congress_server_secrets` | Stores a generated voting-token signing secret if `VOTE_TOKEN_SECRET` is unset. **Sensitive; treat DB dumps as secret.** |
 | Exhibit hall | `congress_booths`, `congress_booth_visits`, `congress_booth_scan_codes`, `congress_checkin_nonces`, `congress_attendees`, `congress_registration_rate` | Raffle = attendees who visited all booths |
 | Community | `congress_photos`, `congress_photo_likes`, `community_profiles`, `community_discussions`, `community_replies`, `community_photo_comments`, `community_reports`, `community_settings`, `community_admin_actions` | Profiles keyed by `(conference_id, session_token)` |
 | Push | `congress_push_tokens`, `congress_push_tickets`, `congress_push_sends`, `congress_scheduled_announcements` | One token row per conference + token; tickets track delivery receipts |
-| Ratings *(PR #6)* | `conference_session_ratings` | `UNIQUE(conference_id, session_external_id, device_token)` (one rating per device token per session, upsert) |
+| Ratings *(PR #6)* | `conference_session_ratings` | One rating per rater per session (upsert), unique index on `(conference_id, session_external_id, rater_key)`. `rater_key` = HMAC-SHA256(vote-token secret, `rating-rater:<conference>:<token id>`), so it can't be matched to `congress_votes`. Rows without `rater_key` (only possible in a pre-release `device_token` table) are ignored by the summary. |
 
 Object storage (photos, speaker images, logos): Replit Object Storage bucket (`PRIVATE_OBJECT_DIR`, `PUBLIC_OBJECT_SEARCH_PATHS`), plus Google Drive copies of uploaded photos (`drive_file_id`). **[V]** code; the bucket contents are **[X]**.
 
@@ -98,6 +98,7 @@ There are **no attendee accounts.** **[V]**
 Key mechanics **[V]**:
 - Admin PIN: at least 10 characters, not a repeated character or simple sequence. In production the server **refuses to start** if `ADMIN_PIN` is missing; if weak, it starts but all admin routes return 503. Constant-time compare. Five wrong attempts lock that IP for 15 minutes. Lockout and rate limits are **in memory** (per process; reset on restart).
 - Voting: `POST /api/voting/device` issues an HMAC-signed, conference-bound token; one vote per token (DB unique constraint). Legacy raw-deviceId submissions get HTTP 426. Per-IP limits on token issue and submit (defaults 200 on `main`; 500 in PR #6).
+- Ratings *(PR #6)*: the app sends the same signed token in `X-Device-Token`; invalid/missing -> 401 (the app drops it, fetches a new one and retries once). Limits: 60 saves per rater per hour plus a per-IP backstop of 1,500 successful saves per hour. Shared helpers: `lib/votingToken.ts` (token purpose, verify, rater key), `lib/ratingLimits.ts`.
 - Booth check-in: printed QR payload `uoa2026:boothcode:<boothId>:<code>` or live 30-second codes when `BOOTH_REQUIRE_ROTATING_CODE=true`; per-attendee velocity limit.
 - CORS allow-list (Replit/Expo domains + `CORS_ALLOWED_ORIGINS`); native apps send no Origin and are unaffected.
 - `app.set("trust proxy", 1)`: `req.ip` is the address seen by Replit's proxy. Everyone on venue Wi-Fi shares one IP, which is why limits are per-IP ceilings.
