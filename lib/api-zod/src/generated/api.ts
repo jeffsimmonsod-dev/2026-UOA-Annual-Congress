@@ -1533,3 +1533,256 @@ export const MarkBadgesPrintedBody = zod.object({
 export const MarkBadgesPrintedResponse = zod.object({
   marked: zod.number(),
 });
+
+/**
+ * @summary "Is this you?" Returns the name for an unclaimed code. Failed attempts are limited per IP.
+ */
+export const LookupBadgeBody = zod.object({
+  code: zod
+    .string()
+    .describe(
+      "Scanned payload UOA1:<conferenceId>:<CODE> or a typed code (case and dashes ignored)",
+    ),
+});
+
+export const LookupBadgeResponse = zod.object({
+  firstName: zod.string(),
+  lastName: zod.string(),
+});
+
+/**
+ * @summary Claim the badge on this phone; exactly one phone can win
+ */
+export const ClaimBadgeBody = zod.object({
+  code: zod
+    .string()
+    .describe(
+      "Scanned payload UOA1:<conferenceId>:<CODE> or a typed code (case and dashes ignored)",
+    ),
+});
+
+export const ClaimBadgeResponse = zod.object({
+  attendeeToken: zod.string(),
+  me: zod.object({
+    firstName: zod.string(),
+    lastName: zod.string(),
+    credentials: zod.string().nullish(),
+    practice: zod.string().nullish(),
+    city: zod.string().nullish(),
+    state: zod.string().nullish(),
+    email: zod.string().nullish(),
+    phone: zod.string().nullish(),
+    attendeeType: zod.string(),
+    privacyLevel: zod.enum(["hidden", "name", "full"]),
+    privacyConfirmed: zod.boolean().describe("Has seen the consent screen"),
+    badgeCode: zod.string(),
+    qrPayload: zod.string(),
+  }),
+});
+
+export const GetAttendeeMeHeader = zod.object({
+  "X-Attendee-Token": zod
+    .string()
+    .describe(
+      "Signed attendee session from POST \/badges\/claim; stops working when the badge is released, re-issued or voided.",
+    ),
+});
+
+export const GetAttendeeMeResponse = zod.object({
+  firstName: zod.string(),
+  lastName: zod.string(),
+  credentials: zod.string().nullish(),
+  practice: zod.string().nullish(),
+  city: zod.string().nullish(),
+  state: zod.string().nullish(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  attendeeType: zod.string(),
+  privacyLevel: zod.enum(["hidden", "name", "full"]),
+  privacyConfirmed: zod.boolean().describe("Has seen the consent screen"),
+  badgeCode: zod.string(),
+  qrPayload: zod.string(),
+});
+
+export const SetAttendeePrivacyHeader = zod.object({
+  "X-Attendee-Token": zod
+    .string()
+    .describe(
+      "Signed attendee session from POST \/badges\/claim; stops working when the badge is released, re-issued or voided.",
+    ),
+});
+
+export const SetAttendeePrivacyBody = zod.object({
+  level: zod.enum(["hidden", "name", "full"]),
+});
+
+export const SetAttendeePrivacyResponse = zod.object({
+  firstName: zod.string(),
+  lastName: zod.string(),
+  credentials: zod.string().nullish(),
+  practice: zod.string().nullish(),
+  city: zod.string().nullish(),
+  state: zod.string().nullish(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  attendeeType: zod.string(),
+  privacyLevel: zod.enum(["hidden", "name", "full"]),
+  privacyConfirmed: zod.boolean().describe("Has seen the consent screen"),
+  badgeCode: zod.string(),
+  qrPayload: zod.string(),
+});
+
+export const UpdateAttendeeProfileHeader = zod.object({
+  "X-Attendee-Token": zod
+    .string()
+    .describe(
+      "Signed attendee session from POST \/badges\/claim; stops working when the badge is released, re-issued or voided.",
+    ),
+});
+
+export const UpdateAttendeeProfileBody = zod.object({
+  practice: zod.string().nullish(),
+  city: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  email: zod.string().nullish(),
+});
+
+export const UpdateAttendeeProfileResponse = zod.object({
+  firstName: zod.string(),
+  lastName: zod.string(),
+  credentials: zod.string().nullish(),
+  practice: zod.string().nullish(),
+  city: zod.string().nullish(),
+  state: zod.string().nullish(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  attendeeType: zod.string(),
+  privacyLevel: zod.enum(["hidden", "name", "full"]),
+  privacyConfirmed: zod.boolean().describe("Has seen the consent screen"),
+  badgeCode: zod.string(),
+  qrPayload: zod.string(),
+});
+
+/**
+ * @summary Sets Hidden and clears email, phone, practice and city (name stays)
+ */
+export const DeleteMyDetailsHeader = zod.object({
+  "X-Attendee-Token": zod
+    .string()
+    .describe(
+      "Signed attendee session from POST \/badges\/claim; stops working when the badge is released, re-issued or voided.",
+    ),
+});
+
+export const DeleteMyDetailsResponse = zod.object({
+  firstName: zod.string(),
+  lastName: zod.string(),
+  credentials: zod.string().nullish(),
+  practice: zod.string().nullish(),
+  city: zod.string().nullish(),
+  state: zod.string().nullish(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  attendeeType: zod.string(),
+  privacyLevel: zod.enum(["hidden", "name", "full"]),
+  privacyConfirmed: zod.boolean().describe("Has seen the consent screen"),
+  badgeCode: zod.string(),
+  qrPayload: zod.string(),
+});
+
+/**
+ * @summary Claimed attendees at Name only or Full, 50 per page. Limited per session.
+ */
+
+export const GetAttendeeDirectoryQueryParams = zod.object({
+  q: zod.coerce.string().optional(),
+  page: zod.coerce.number().min(1).optional(),
+});
+
+export const GetAttendeeDirectoryHeader = zod.object({
+  "X-Attendee-Token": zod
+    .string()
+    .describe(
+      "Signed attendee session from POST \/badges\/claim; stops working when the badge is released, re-issued or voided.",
+    ),
+});
+
+export const GetAttendeeDirectoryResponse = zod.object({
+  people: zod.array(
+    zod
+      .object({
+        sharing: zod.boolean(),
+        level: zod.enum(["name", "full"]).optional(),
+        firstName: zod.string().optional(),
+        lastName: zod.string().optional(),
+        credentials: zod.string().nullish(),
+        practice: zod.string().nullish(),
+        city: zod.string().nullish(),
+        email: zod.string().nullish(),
+        phone: zod.string().nullish(),
+      })
+      .describe(
+        "Hidden -> {sharing:false}. Name only -> name, credentials, practice, city. Full adds email and phone.",
+      )
+      .and(
+        zod.object({
+          id: zod.number(),
+        }),
+      ),
+  ),
+  page: zod.number(),
+  hasMore: zod.boolean(),
+});
+
+/**
+ * @summary The scanned person's card, filtered by their privacy level
+ */
+export const ScanAttendeeBadgeHeader = zod.object({
+  "X-Attendee-Token": zod
+    .string()
+    .describe(
+      "Signed attendee session from POST \/badges\/claim; stops working when the badge is released, re-issued or voided.",
+    ),
+});
+
+export const ScanAttendeeBadgeBody = zod.object({
+  code: zod
+    .string()
+    .describe(
+      "Scanned payload UOA1:<conferenceId>:<CODE> or a typed code (case and dashes ignored)",
+    ),
+});
+
+export const ScanAttendeeBadgeResponse = zod
+  .object({
+    sharing: zod.boolean(),
+    level: zod.enum(["name", "full"]).optional(),
+    firstName: zod.string().optional(),
+    lastName: zod.string().optional(),
+    credentials: zod.string().nullish(),
+    practice: zod.string().nullish(),
+    city: zod.string().nullish(),
+    email: zod.string().nullish(),
+    phone: zod.string().nullish(),
+  })
+  .describe(
+    "Hidden -> {sharing:false}. Name only -> name, credentials, practice, city. Full adds email and phone.",
+  );
+
+export const GetPeopleWhoScannedMeHeader = zod.object({
+  "X-Attendee-Token": zod
+    .string()
+    .describe(
+      "Signed attendee session from POST \/badges\/claim; stops working when the badge is released, re-issued or voided.",
+    ),
+});
+
+export const GetPeopleWhoScannedMeResponse = zod.object({
+  scans: zod.array(
+    zod.object({
+      kind: zod.string(),
+      name: zod.string(),
+      scannedAt: zod.coerce.date(),
+    }),
+  ),
+});

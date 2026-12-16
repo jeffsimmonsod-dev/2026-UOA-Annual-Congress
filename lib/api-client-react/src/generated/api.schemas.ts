@@ -13,8 +13,23 @@ export const PrivacyLevel = {
   full: "full",
 } as const;
 
+export interface PrivacyLevelInput {
+  level: PrivacyLevel;
+}
+
 export interface BadgeIdsInput {
   ids: number[];
+}
+
+export interface AttendeeProfileInput {
+  /** @nullable */
+  practice?: string | null;
+  /** @nullable */
+  city?: string | null;
+  /** @nullable */
+  phone?: string | null;
+  /** @nullable */
+  email?: string | null;
 }
 
 /**
@@ -180,6 +195,66 @@ export interface BadgePrintItem {
   /** @nullable */
   printedAt?: string | null;
 }
+
+export interface BadgeCodeInput {
+  /** Scanned payload UOA1:<conferenceId>:<CODE> or a typed code (case and dashes ignored) */
+  code: string;
+}
+
+export interface AttendeeMe {
+  firstName: string;
+  lastName: string;
+  /** @nullable */
+  credentials?: string | null;
+  /** @nullable */
+  practice?: string | null;
+  /** @nullable */
+  city?: string | null;
+  /** @nullable */
+  state?: string | null;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  phone?: string | null;
+  attendeeType: string;
+  privacyLevel: PrivacyLevel;
+  /** Has seen the consent screen */
+  privacyConfirmed: boolean;
+  badgeCode: string;
+  qrPayload: string;
+}
+
+export type SharedCardLevel =
+  (typeof SharedCardLevel)[keyof typeof SharedCardLevel];
+
+export const SharedCardLevel = {
+  name: "name",
+  full: "full",
+} as const;
+
+/**
+ * Hidden -> {sharing:false}. Name only -> name, credentials, practice, city. Full adds email and phone.
+ */
+export interface SharedCard {
+  sharing: boolean;
+  level?: SharedCardLevel;
+  firstName?: string;
+  lastName?: string;
+  /** @nullable */
+  credentials?: string | null;
+  /** @nullable */
+  practice?: string | null;
+  /** @nullable */
+  city?: string | null;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  phone?: string | null;
+}
+
+export type DirectoryPerson = SharedCard & {
+  id: number;
+};
 
 export interface CommunityProfileInput {
   sessionToken: string;
@@ -840,6 +915,11 @@ export type CommunitySessionTokenParameter = string;
 
 export type AdminPinParameter = string;
 
+/**
+ * Signed attendee session from POST /badges/claim; stops working when the badge is released, re-issued or voided.
+ */
+export type AttendeeTokenParameter = string;
+
 export type GetConferencePhotoObjectParams = {
   /**
    * @minimum 1
@@ -970,4 +1050,38 @@ export type GetBadgePrintData200 = {
 
 export type MarkBadgesPrinted200 = {
   marked: number;
+};
+
+export type LookupBadge200 = {
+  firstName: string;
+  lastName: string;
+};
+
+export type ClaimBadge200 = {
+  attendeeToken: string;
+  me: AttendeeMe;
+};
+
+export type GetAttendeeDirectoryParams = {
+  q?: string;
+  /**
+   * @minimum 1
+   */
+  page?: number;
+};
+
+export type GetAttendeeDirectory200 = {
+  people: DirectoryPerson[];
+  page: number;
+  hasMore: boolean;
+};
+
+export type GetPeopleWhoScannedMe200ScansItem = {
+  kind: string;
+  name: string;
+  scannedAt: string;
+};
+
+export type GetPeopleWhoScannedMe200 = {
+  scans: GetPeopleWhoScannedMe200ScansItem[];
 };

@@ -30,6 +30,8 @@ tags:
     description: Conference-scoped community features
   - name: badges
     description: "Release 2: registration list, printed badge QR codes, claiming (admin PIN routes)"
+  - name: attendee
+    description: "Release 2: claimed attendee (X-Attendee-Token): privacy level, directory, scans"
 
 paths:
   /storage/uploads/request-url:
@@ -1304,6 +1306,130 @@ paths:
       responses:
         "200": { description: Marked, content: { application/json: { schema: { type: object, required: [marked], properties: { marked: { type: integer } } } } } }
 
+  /badges/lookup:
+    post:
+      operationId: lookupBadge
+      tags: [attendee]
+      summary: '"Is this you?" Returns the name for an unclaimed code. Failed attempts are limited per IP.'
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/BadgeCodeInput" } } } }
+      responses:
+        "200": { description: Found, content: { application/json: { schema: { type: object, required: [firstName, lastName], properties: { firstName: { type: string }, lastName: { type: string } } } } } }
+        "404": { description: Not found (same message whether or not the code exists) }
+        "409": { description: Already claimed }
+        "429": { description: Too many failed attempts from this network }
+
+  /badges/claim:
+    post:
+      operationId: claimBadge
+      tags: [attendee]
+      summary: Claim the badge on this phone; exactly one phone can win
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/BadgeCodeInput" } } } }
+      responses:
+        "200":
+          description: Claimed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [attendeeToken, me]
+                properties: { attendeeToken: { type: string }, me: { $ref: "#/components/schemas/AttendeeMe" } }
+        "404": { description: Not found }
+        "409": { description: Already claimed }
+        "429": { description: Too many failed attempts from this network }
+
+  /attendee/me:
+    get:
+      operationId: getAttendeeMe
+      tags: [attendee]
+      parameters: [{ $ref: "#/components/parameters/AttendeeToken" }]
+      responses:
+        "200": { description: My record, content: { application/json: { schema: { $ref: "#/components/schemas/AttendeeMe" } } } }
+        "401": { description: "No session, or the badge was released, re-issued or voided" }
+
+  /attendee/privacy:
+    put:
+      operationId: setAttendeePrivacy
+      tags: [attendee]
+      parameters: [{ $ref: "#/components/parameters/AttendeeToken" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PrivacyLevelInput" } } }
+      responses:
+        "200": { description: Saved, content: { application/json: { schema: { $ref: "#/components/schemas/AttendeeMe" } } } }
+
+  /attendee/profile:
+    patch:
+      operationId: updateAttendeeProfile
+      tags: [attendee]
+      parameters: [{ $ref: "#/components/parameters/AttendeeToken" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AttendeeProfileInput" } } }
+      responses:
+        "200": { description: Saved, content: { application/json: { schema: { $ref: "#/components/schemas/AttendeeMe" } } } }
+
+  /attendee/delete-details:
+    post:
+      operationId: deleteMyDetails
+      tags: [attendee]
+      summary: Sets Hidden and clears email, phone, practice and city (name stays)
+      parameters: [{ $ref: "#/components/parameters/AttendeeToken" }]
+      responses:
+        "200": { description: Done, content: { application/json: { schema: { $ref: "#/components/schemas/AttendeeMe" } } } }
+
+  /attendee/directory:
+    get:
+      operationId: getAttendeeDirectory
+      tags: [attendee]
+      summary: Claimed attendees at Name only or Full, 50 per page. Limited per session.
+      parameters:
+        - $ref: "#/components/parameters/AttendeeToken"
+        - { name: q, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: Page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [people, page, hasMore]
+                properties:
+                  people: { type: array, items: { $ref: "#/components/schemas/DirectoryPerson" } }
+                  page: { type: integer }
+                  hasMore: { type: boolean }
+
+  /attendee/scan:
+    post:
+      operationId: scanAttendeeBadge
+      tags: [attendee]
+      summary: The scanned person's card, filtered by their privacy level
+      parameters: [{ $ref: "#/components/parameters/AttendeeToken" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/BadgeCodeInput" } } } }
+      responses:
+        "200": { description: Card, content: { application/json: { schema: { $ref: "#/components/schemas/SharedCard" } } } }
+
+  /attendee/scanned-me:
+    get:
+      operationId: getPeopleWhoScannedMe
+      tags: [attendee]
+      parameters: [{ $ref: "#/components/parameters/AttendeeToken" }]
+      responses:
+        "200":
+          description: Scans
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [scans]
+                properties:
+                  scans:
+                    type: array
+                    items:
+                      type: object
+                      required: [kind, name, scannedAt]
+                      properties: { kind: { type: string }, name: { type: string }, scannedAt: { type: string, format: date-time } }
+
 components:
   parameters:
     OperatorSession:
@@ -1322,6 +1448,12 @@ components:
       in: header
       required: true
       schema: { type: string }
+    AttendeeToken:
+      name: X-Attendee-Token
+      in: header
+      required: true
+      description: Signed attendee session from POST /badges/claim; stops working when the badge is released, re-issued or voided.
+      schema: { type: string }
     RegistrantId:
       name: id
       in: path
@@ -1331,10 +1463,21 @@ components:
     PrivacyLevel:
       type: string
       enum: [hidden, name, full]
+    PrivacyLevelInput:
+      type: object
+      required: [level]
+      properties: { level: { $ref: "#/components/schemas/PrivacyLevel" } }
     BadgeIdsInput:
       type: object
       required: [ids]
       properties: { ids: { type: array, items: { type: integer } } }
+    AttendeeProfileInput:
+      type: object
+      properties:
+        practice: { type: ["string", "null"] }
+        city: { type: ["string", "null"] }
+        phone: { type: ["string", "null"] }
+        email: { type: ["string", "null"] }
     RegistrantFields:
       type: object
       description: Only a name is required on import (firstName/lastName, or fullName). Empty cells never wipe stored values.
@@ -1443,6 +1586,48 @@ components:
         code: { type: string }
         qrSvg: { type: string, description: "SVG of the QR for UOA1:<conferenceId>:<CODE>" }
         printedAt: { type: ["string", "null"], format: date-time }
+    BadgeCodeInput:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, description: "Scanned payload UOA1:<conferenceId>:<CODE> or a typed code (case and dashes ignored)" }
+    AttendeeMe:
+      type: object
+      required: [firstName, lastName, attendeeType, privacyLevel, privacyConfirmed, badgeCode, qrPayload]
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        credentials: { type: ["string", "null"] }
+        practice: { type: ["string", "null"] }
+        city: { type: ["string", "null"] }
+        state: { type: ["string", "null"] }
+        email: { type: ["string", "null"] }
+        phone: { type: ["string", "null"] }
+        attendeeType: { type: string }
+        privacyLevel: { $ref: "#/components/schemas/PrivacyLevel" }
+        privacyConfirmed: { type: boolean, description: Has seen the consent screen }
+        badgeCode: { type: string }
+        qrPayload: { type: string }
+    SharedCard:
+      type: object
+      description: "Hidden -> {sharing:false}. Name only -> name, credentials, practice, city. Full adds email and phone."
+      required: [sharing]
+      properties:
+        sharing: { type: boolean }
+        level: { type: string, enum: [name, full] }
+        firstName: { type: string }
+        lastName: { type: string }
+        credentials: { type: ["string", "null"] }
+        practice: { type: ["string", "null"] }
+        city: { type: ["string", "null"] }
+        email: { type: ["string", "null"] }
+        phone: { type: ["string", "null"] }
+    DirectoryPerson:
+      allOf:
+        - $ref: "#/components/schemas/SharedCard"
+        - type: object
+          required: [id]
+          properties: { id: { type: integer } }
     CommunityProfileInput:
       type: object
       required: [sessionToken, name]
