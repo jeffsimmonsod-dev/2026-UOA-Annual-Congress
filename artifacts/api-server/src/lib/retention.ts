@@ -322,7 +322,11 @@ export async function retentionOverview(conferenceId: number, now: Date = new Da
   };
 }
 
-/** Hourly in-process check (on by default; the check is idempotent, so several instances are safe). */
+/**
+ * Hourly in-process check: the scheduler on the always-on Render server (Jarf,
+ * Dec 16, 2026: no outside scheduler). On by default; idempotent, so several
+ * instances are safe.
+ */
 export function startRetentionScheduler(intervalMs = 60 * 60 * 1000): void {
   if ((process.env.RETENTION_SCHEDULER_IN_PROCESS ?? "true").toLowerCase() === "false") return;
   const tick = async () => {
