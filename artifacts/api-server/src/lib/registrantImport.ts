@@ -22,7 +22,8 @@ import {
  * overwritten by an import.
  */
 
-export const IMPORT_BATCH_MAX = 500;
+/** A whole registration file is previewed and saved in one request / one transaction. */
+export const IMPORT_MAX_ROWS = 5000;
 
 export interface ExistingRegistrant {
   id: number;

@@ -5,7 +5,7 @@ import crypto from "crypto";
  *
  * Alphabet has no look-alike characters (no 0/O, 1/I/L): 31 symbols.
  * Codes come from a cryptographic random source; never from a name, email or
- * row number. 8 characters = 31^8, about 8.5 trillion combinations.
+ * row number. 8 characters = 31^8 = 852,891,037,441, about 853 billion combinations.
  */
 export const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 export const BADGE_CODE_LENGTH = 8;
