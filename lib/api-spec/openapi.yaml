@@ -34,6 +34,8 @@ tags:
     description: "Release 2: claimed attendee (X-Attendee-Token): privacy level, directory, scans"
   - name: exhibitors
     description: "Release 2: exhibitor accounts (admin PIN) and lead scanning (X-Exhibitor-Token)"
+  - name: retention
+    description: "Release 2: scheduled data cleanup (approved schedule), preview, pause/resume"
 
 paths:
   /storage/uploads/request-url:
@@ -1577,6 +1579,54 @@ paths:
       responses:
         "200": { description: CSV (spreadsheet-safe), content: { text/csv: { schema: { type: string } } } }
 
+  /retention:
+    get:
+      operationId: getRetentionOverview
+      tags: [retention]
+      summary: Cleanup schedule, status, preview counts and past runs (counts only)
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }]
+      responses:
+        "200": { description: Overview, content: { application/json: { schema: { $ref: "#/components/schemas/RetentionOverview" } } } }
+
+  /retention/pause:
+    post:
+      operationId: pauseRetention
+      tags: [retention]
+      summary: Pause the whole schedule (no ruleId) or one rule
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }]
+      requestBody: { required: false, content: { application/json: { schema: { $ref: "#/components/schemas/RetentionRuleInput" } } } }
+      responses:
+        "200": { description: Overview, content: { application/json: { schema: { $ref: "#/components/schemas/RetentionOverview" } } } }
+
+  /retention/resume:
+    post:
+      operationId: resumeRetention
+      tags: [retention]
+      summary: Resume the whole schedule (no ruleId) or one rule; a rule whose date passed runs at the next check
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }]
+      requestBody: { required: false, content: { application/json: { schema: { $ref: "#/components/schemas/RetentionRuleInput" } } } }
+      responses:
+        "200": { description: Overview, content: { application/json: { schema: { $ref: "#/components/schemas/RetentionOverview" } } } }
+
+  /retention/run:
+    post:
+      operationId: runRetentionRuleManually
+      tags: [retention]
+      summary: Run one rule whose date has come. Requires confirm CLEAR and the admin PIN typed again.
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/RetentionManualRunInput" } } } }
+      responses:
+        "200": { description: Ran (one transaction; audit row with counts only) }
+        "409": { description: "The rule's date has not come yet" }
+
+  /retention/run-scheduled:
+    post:
+      operationId: runScheduledRetention
+      tags: [retention]
+      summary: "Cron entry point: runs every due, unpaused rule once (all events). Header x-cron-secret (PUSH_CRON_SECRET) or admin PIN."
+      responses:
+        "200": { description: What ran }
+
 components:
   parameters:
     OperatorSession:
@@ -1618,6 +1668,48 @@ components:
       required: true
       schema: { type: integer, minimum: 1 }
   schemas:
+    RetentionRuleInput:
+      type: object
+      properties: { ruleId: { type: string } }
+    RetentionManualRunInput:
+      type: object
+      required: [ruleId, confirm, pin]
+      properties:
+        ruleId: { type: string }
+        confirm: { type: string, enum: [CLEAR] }
+        pin: { type: string }
+    RetentionRule:
+      type: object
+      required: [id, title, description, runsAt, status, paused, preview, runs]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description: { type: string }
+        runsAt: { type: string, format: date-time }
+        status: { type: string, enum: [upcoming, due, paused, done] }
+        paused: { type: boolean }
+        preview: { type: object, additionalProperties: { type: integer } }
+        runs:
+          type: array
+          items:
+            type: object
+            required: [trigger, counts, ranAt]
+            properties:
+              trigger: { type: string, enum: [scheduled, manual] }
+              counts: { type: object, additionalProperties: { type: integer } }
+              ranAt: { type: string, format: date-time }
+    RetentionOverview:
+      type: object
+      required: [scheduled, enabled]
+      properties:
+        scheduled: { type: boolean }
+        enabled: { type: boolean }
+        label: { type: string }
+        approvedBy: { type: string }
+        paused: { type: boolean }
+        exhibitorScanningClosesAt: { type: string, format: date-time }
+        exhibitorExportClosesAt: { type: string, format: date-time }
+        rules: { type: array, items: { $ref: "#/components/schemas/RetentionRule" } }
     Exhibitor:
       type: object
       required: [id, companyName, codeHint, leadCount]

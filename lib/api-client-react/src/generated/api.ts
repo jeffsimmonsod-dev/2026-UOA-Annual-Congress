@@ -93,6 +93,9 @@ import type {
   RegistrantImportInput,
   RegistrantImportResult,
   RegistrantPage,
+  RetentionManualRunInput,
+  RetentionOverview,
+  RetentionRuleInput,
   SaveCommunityProfile200,
   Session,
   SessionBulkInput,
@@ -7129,3 +7132,418 @@ export function useExportMyLeads<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Cleanup schedule, status, preview counts and past runs (counts only)
+ */
+export const getGetRetentionOverviewUrl = () => {
+  return `/api/retention`;
+};
+
+export const getRetentionOverview = async (
+  options?: RequestInit,
+): Promise<RetentionOverview> => {
+  return customFetch<RetentionOverview>(getGetRetentionOverviewUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetRetentionOverviewQueryKey = () => {
+  return [`/api/retention`] as const;
+};
+
+export const getGetRetentionOverviewQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRetentionOverview>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getRetentionOverview>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetRetentionOverviewQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getRetentionOverview>>
+  > = ({ signal }) => getRetentionOverview({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getRetentionOverview>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetRetentionOverviewQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRetentionOverview>>
+>;
+export type GetRetentionOverviewQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Cleanup schedule, status, preview counts and past runs (counts only)
+ */
+
+export function useGetRetentionOverview<
+  TData = Awaited<ReturnType<typeof getRetentionOverview>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getRetentionOverview>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetRetentionOverviewQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Pause the whole schedule (no ruleId) or one rule
+ */
+export const getPauseRetentionUrl = () => {
+  return `/api/retention/pause`;
+};
+
+export const pauseRetention = async (
+  retentionRuleInput?: RetentionRuleInput,
+  options?: RequestInit,
+): Promise<RetentionOverview> => {
+  return customFetch<RetentionOverview>(getPauseRetentionUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(retentionRuleInput),
+  });
+};
+
+export const getPauseRetentionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pauseRetention>>,
+    TError,
+    { data: BodyType<RetentionRuleInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pauseRetention>>,
+  TError,
+  { data: BodyType<RetentionRuleInput> },
+  TContext
+> => {
+  const mutationKey = ["pauseRetention"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pauseRetention>>,
+    { data: BodyType<RetentionRuleInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return pauseRetention(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PauseRetentionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pauseRetention>>
+>;
+export type PauseRetentionMutationBody = BodyType<RetentionRuleInput>;
+export type PauseRetentionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Pause the whole schedule (no ruleId) or one rule
+ */
+export const usePauseRetention = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pauseRetention>>,
+    TError,
+    { data: BodyType<RetentionRuleInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof pauseRetention>>,
+  TError,
+  { data: BodyType<RetentionRuleInput> },
+  TContext
+> => {
+  return useMutation(getPauseRetentionMutationOptions(options));
+};
+
+/**
+ * @summary Resume the whole schedule (no ruleId) or one rule; a rule whose date passed runs at the next check
+ */
+export const getResumeRetentionUrl = () => {
+  return `/api/retention/resume`;
+};
+
+export const resumeRetention = async (
+  retentionRuleInput?: RetentionRuleInput,
+  options?: RequestInit,
+): Promise<RetentionOverview> => {
+  return customFetch<RetentionOverview>(getResumeRetentionUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(retentionRuleInput),
+  });
+};
+
+export const getResumeRetentionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resumeRetention>>,
+    TError,
+    { data: BodyType<RetentionRuleInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof resumeRetention>>,
+  TError,
+  { data: BodyType<RetentionRuleInput> },
+  TContext
+> => {
+  const mutationKey = ["resumeRetention"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resumeRetention>>,
+    { data: BodyType<RetentionRuleInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return resumeRetention(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ResumeRetentionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof resumeRetention>>
+>;
+export type ResumeRetentionMutationBody = BodyType<RetentionRuleInput>;
+export type ResumeRetentionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Resume the whole schedule (no ruleId) or one rule; a rule whose date passed runs at the next check
+ */
+export const useResumeRetention = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resumeRetention>>,
+    TError,
+    { data: BodyType<RetentionRuleInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof resumeRetention>>,
+  TError,
+  { data: BodyType<RetentionRuleInput> },
+  TContext
+> => {
+  return useMutation(getResumeRetentionMutationOptions(options));
+};
+
+/**
+ * @summary Run one rule whose date has come. Requires confirm CLEAR and the admin PIN typed again.
+ */
+export const getRunRetentionRuleManuallyUrl = () => {
+  return `/api/retention/run`;
+};
+
+export const runRetentionRuleManually = async (
+  retentionManualRunInput: RetentionManualRunInput,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getRunRetentionRuleManuallyUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(retentionManualRunInput),
+  });
+};
+
+export const getRunRetentionRuleManuallyMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runRetentionRuleManually>>,
+    TError,
+    { data: BodyType<RetentionManualRunInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof runRetentionRuleManually>>,
+  TError,
+  { data: BodyType<RetentionManualRunInput> },
+  TContext
+> => {
+  const mutationKey = ["runRetentionRuleManually"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof runRetentionRuleManually>>,
+    { data: BodyType<RetentionManualRunInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return runRetentionRuleManually(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RunRetentionRuleManuallyMutationResult = NonNullable<
+  Awaited<ReturnType<typeof runRetentionRuleManually>>
+>;
+export type RunRetentionRuleManuallyMutationBody =
+  BodyType<RetentionManualRunInput>;
+export type RunRetentionRuleManuallyMutationError = ErrorType<void>;
+
+/**
+ * @summary Run one rule whose date has come. Requires confirm CLEAR and the admin PIN typed again.
+ */
+export const useRunRetentionRuleManually = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runRetentionRuleManually>>,
+    TError,
+    { data: BodyType<RetentionManualRunInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof runRetentionRuleManually>>,
+  TError,
+  { data: BodyType<RetentionManualRunInput> },
+  TContext
+> => {
+  return useMutation(getRunRetentionRuleManuallyMutationOptions(options));
+};
+
+/**
+ * @summary Cron entry point: runs every due, unpaused rule once (all events). Header x-cron-secret (PUSH_CRON_SECRET) or admin PIN.
+ */
+export const getRunScheduledRetentionUrl = () => {
+  return `/api/retention/run-scheduled`;
+};
+
+export const runScheduledRetention = async (
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getRunScheduledRetentionUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRunScheduledRetentionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runScheduledRetention>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof runScheduledRetention>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["runScheduledRetention"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof runScheduledRetention>>,
+    void
+  > = () => {
+    return runScheduledRetention(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RunScheduledRetentionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof runScheduledRetention>>
+>;
+
+export type RunScheduledRetentionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Cron entry point: runs every due, unpaused rule once (all events). Header x-cron-secret (PUSH_CRON_SECRET) or admin PIN.
+ */
+export const useRunScheduledRetention = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runScheduledRetention>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof runScheduledRetention>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getRunScheduledRetentionMutationOptions(options));
+};
