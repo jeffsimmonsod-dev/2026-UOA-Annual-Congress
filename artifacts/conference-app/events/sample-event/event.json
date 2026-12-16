@@ -4,7 +4,7 @@
   "expoSlug": "sample-event-2027",
   "easProjectId": "",
   "scheme": "sample-event-2027",
-  "serverDomain": "uoa-api.odchief.com",
+  "serverDomain": "expo-conference-hub.replit.app",
   "ios": {
     "bundleIdentifier": "com.example.sampleevent2027",
     "buildNumber": "1",

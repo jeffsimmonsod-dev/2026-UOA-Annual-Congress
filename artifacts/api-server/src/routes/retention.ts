@@ -14,7 +14,8 @@ import { scheduleFor } from "../lib/retentionSchedule";
 /*
  * Admin "Data cleanup" (Release 2 spec section 9): preview, schedule status,
  * pause/resume (all rules or one), optional manual run (type CLEAR + admin
- * PIN), plus the protected scheduled-run endpoint for an outside cron.
+ * PIN), plus a protected "check now" endpoint. The built-in hourly timer is
+ * what runs the schedule.
  */
 const router = Router();
 
@@ -95,8 +96,10 @@ router.post("/retention/run", async (req: Request, res: Response) => {
 });
 
 // POST /api/retention/run-scheduled -> runs every due, unpaused rule once (all events).
-// Call from an outside cron with header x-cron-secret: $PUSH_CRON_SECRET (same secret as
-// scheduled push), or with the admin PIN. Safe to call often.
+// Normally not needed: on the always-on Render server the built-in hourly timer
+// (startRetentionScheduler) is the scheduler (Jarf, Dec 16, 2026; no outside
+// scheduler). Kept for a manual check with the admin PIN, or header
+// x-cron-secret: $PUSH_CRON_SECRET. Safe to call often.
 router.post("/retention/run-scheduled", async (req: Request, res: Response) => {
   const secret = process.env.PUSH_CRON_SECRET;
   const supplied = req.headers["x-cron-secret"];

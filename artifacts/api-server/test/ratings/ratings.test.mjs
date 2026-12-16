@@ -121,10 +121,8 @@ test("room scale: 300 tokens on one IP, 5 ratings each within a minute, all succ
   assert.ok(elapsed < 60_000, `took ${elapsed} ms`);
   const { rows } = await t.pool.query(`SELECT COUNT(*)::int AS n FROM conference_session_ratings WHERE conference_id = 3`);
   assert.equal(rows[0].n, 1500);
-  // The per-IP backstop (1500 saves) is now full: the next save is refused
-  // with the friendly message, and the refusal itself did not save anything.
+  // No per-network cap (Jarf, Dec 16, 2026): more ratings from the same IP still save.
   const extra = await t.rate("s1", await t.token(3), { rating: 1 }, 3);
-  assert.equal(extra.status, 429);
-  assert.match(extra.data.error, /Lots of people are rating right now/);
+  assert.equal(extra.status, 200);
   console.log(`# room-scale: 1500 ratings from 300 tokens on one IP in ${elapsed} ms`);
 });

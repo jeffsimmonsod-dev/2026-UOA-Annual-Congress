@@ -4,11 +4,13 @@ Written 2026-12-16 for PR #6. Labels: **[V]** verified in code or by a check, **
 
 ## In plain words
 
-PR #6's **last commit** ("Point the app at uoa-api.odchief.com") makes the **next** phone build talk to `uoa-api.odchief.com` instead of `expo-conference-hub.replit.app`. Phones cannot be redirected later (over-the-air updates are off), so that build must only be made once the new server is fully working.
+**Decision (Jarf, Dec 16, 2026):** PR #6 keeps the app on `expo-conference-hub.replit.app`. The commit that switched it to `uoa-api.odchief.com` was reverted (with a revert commit). The move to the new server, an always-on Render paid server, is planned as its own change.
 
-**Gate:** run `scripts/check-api-host.sh uoa-api.odchief.com`. It only reads (GET requests and one CORS question). Build only when it prints `RESULT: READY`. If you need to build before that, drop the last commit and keep the Replit address.
+When a later build points the app at the new host, phones cannot be redirected afterwards (over-the-air updates are off), so that build must only be made once the new server is fully working.
 
-**Status on 2026-12-16:** `uoa-api.odchief.com` **did not exist in DNS** (Google DNS answered "no such name"; `odchief.com` itself is served by Cloudflare DNS). **[V]** So: **do not build with the last commit yet.**
+**Gate:** run `scripts/check-api-host.sh <new host>`. It only reads (GET requests and one CORS question). Build only when it prints `RESULT: READY`.
+
+**Status on 2026-12-16:** `uoa-api.odchief.com` **did not exist in DNS** (Google DNS answered "no such name"; `odchief.com` itself is served by Cloudflare DNS). **[V]**
 
 **Old apps:** every phone with 2.0.3 or older calls `expo-conference-hub.replit.app`. Keep the Replit deployment running until the new build is live in both stores and attendees have updated (plan: about late Jan / early Feb 2027). **[A]** for the date.
 
@@ -35,14 +37,15 @@ Items 8 and 9 mean the new server is **not** a drop-in copy today: photos and Dr
 
 1. Stand up the new server with a **copy** of the database; fix items 5-9; run `scripts/check-api-host.sh uoa-api.odchief.com` until READY.
 2. Pick a quiet time (not during the business meeting). Freeze admin edits, take a final database copy, point the new server at it, re-run the check.
-3. Only then build and submit the app from PR #6 with the last commit included.
+3. Only then make the app build that points at the new host, and submit it.
 4. Keep Replit running (same database or kept in sync) until old app versions have aged out.
 5. Retire Replit; remove `.replit`, the Replit sidecar code and `static-build/` in a later cleanup PR.
 
-## What PR #6 changed for this move
+## Where the app's server address lives
 
-- `artifacts/conference-app/eas.json`: `EXPO_PUBLIC_DOMAIN` = `uoa-api.odchief.com` in `production` (inherited by `uoa-2026` and `uoa-2026-apk`), `sample-event` and `sample-event-preview`. **Only in the last commit.**
-- `events/uoa-2026/event.json` and `events/sample-event/event.json`: `serverDomain` (the fallback) = `uoa-api.odchief.com`. **Only in the last commit.**
+PR #6 does not change it (see the decision above). When the app is switched:
+- `artifacts/conference-app/eas.json`: `EXPO_PUBLIC_DOMAIN` (host only, no https://) in `production` (inherited by `uoa-2026` and `uoa-2026-apk`), `sample-event` and `sample-event-preview`.
+- `events/uoa-2026/event.json` and `events/sample-event/event.json`: `serverDomain` (the fallback).
 - No other hard-coded host in `app/admin.tsx`, `app/exhibit-hall.tsx`, `app/voting.tsx`, `services/community.ts`, `services/pushNotifications.ts`, `components/CourseFeedback.tsx`: they all use `conferenceConfig.apiBaseUrl` (built from `EXPO_PUBLIC_DOMAIN` / `serverDomain`). **[V]**
 - `static-build/**` (old committed build output) still contains the Replit host about 140 times; not used by store builds, left unchanged (KNOWN_ISSUES #15).
 - Nothing on the server or in production was changed.
