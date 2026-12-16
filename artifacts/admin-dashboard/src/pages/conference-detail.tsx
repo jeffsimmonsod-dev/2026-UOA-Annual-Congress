@@ -11,6 +11,7 @@ import { SponsorsTab } from "@/components/conference/sponsors-tab";
 import { PushTab } from "@/components/conference/push-tab";
 import { VotingTab } from "@/components/conference/voting-tab";
 import { CommunityTab } from "@/components/conference/community-tab";
+import { BadgesTab } from "@/components/conference/badges-tab";
 
 export default function ConferenceDetail() {
   const { id } = useParams();
@@ -61,7 +62,7 @@ export default function ConferenceDetail() {
 
       <Tabs defaultValue="overview" className="w-full">
         <TabsList className="mb-6 flex w-full justify-start overflow-x-auto bg-transparent h-auto p-0 border-b rounded-none">
-          {['overview', 'speakers', 'sessions', 'sponsors', 'push', 'voting', 'community'].map(tab => (
+          {['overview', 'speakers', 'sessions', 'sponsors', 'push', 'voting', 'community', 'badges'].map(tab => (
             <TabsTrigger 
               key={tab} 
               value={tab} 
@@ -92,6 +93,9 @@ export default function ConferenceDetail() {
         </TabsContent>
         <TabsContent value="community" className="mt-0">
           <CommunityTab conferenceId={conferenceId} />
+        </TabsContent>
+        <TabsContent value="badges" className="mt-0">
+          <BadgesTab conferenceId={conferenceId} />
         </TabsContent>
       </Tabs>
     </div>

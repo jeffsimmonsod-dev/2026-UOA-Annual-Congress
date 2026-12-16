@@ -28,6 +28,7 @@ Labels: **[V]** verified in code/git/tool output (2026-12-02), **[A]** assumed, 
 | 20 | **Exhibitor access codes depend on the server secret** (stored as an HMAC keyed with it). **[V]** | If `VOTE_TOKEN_SECRET` changes, every exhibitor code stops working until staff regenerate it | Same rule as #18: never change the secret during the event; carry it over when moving hosts. |
 | 21 | **The cleanup only runs when the server is awake** (Release 2). **[V]** | On a sleeping/autoscale host a rule runs at the first check after its date, not exactly at 3 a.m. | By design it catches up ("missed dates run on the next check"). For on-time runs, add a daily outside cron to `POST /api/retention/run-scheduled` (see DEPLOYMENT). Backups on the database host keep deleted data until their window passes (Neon: 7 days); the Privacy screen says so. |
 | 22 | **A test or dev server started from a copy of the production database after a cleanup date will run the cleanup on that copy.** **[V]** | Only the copy is affected | Set `RETENTION_TOOL_ENABLED=false` on any non-production server that uses a database copy. |
+| 23 | **Badge sheets must be printed at 100% scale** (Release 2). **[V]** checked in Chrome's PDF output | If the print window is set to "Fit to page", badges come out slightly smaller than the 4 x 3 in holders | The print view tells staff to pick Letter, portrait, scale 100% (Actual size), no headers/footers, and has a one-badge test print. Check the first sheet against a holder. |
 
 ## B. Limitations (by design or accepted)
 
