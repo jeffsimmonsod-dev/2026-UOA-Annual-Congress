@@ -21,7 +21,9 @@ import { exhibitorExportOpen, exhibitorScanningOpen, exportDeadlineLabel } from 
  */
 const router = Router();
 
-const loginFailures = new ClaimFailureLimits(envInt("EXHIBITOR_LOGIN_FAILURES_PER_IP_PER_10_MIN", 20));
+// Generous on purpose (Gerald's review, Dec 16, 2026): a booth hall on one
+// Wi-Fi must not lock itself out. Only wrong codes count.
+const loginFailures = new ClaimFailureLimits(envInt("EXHIBITOR_LOGIN_FAILURES_PER_IP_PER_10_MIN", 60));
 const scanLimiter = new SlidingWindowLimiter(envInt("EXHIBITOR_SCANS_PER_SESSION_PER_HOUR", 300), 60 * 60 * 1000);
 setInterval(() => {
   loginFailures.prune();
@@ -219,20 +221,35 @@ for (const [path, sql] of [
       res.status(400).json({ error: "Invalid id" });
       return;
     }
+    const client = await pool.connect();
     try {
       await ensureExhibitorTables();
-      const { rows } = await pool.query(
+      await client.query("BEGIN");
+      const { rows } = await client.query(
         `UPDATE conference_exhibitors SET ${sql}, updated_at = NOW() WHERE conference_id = $1 AND id = $2 RETURNING *`,
         [req.conferenceId, id],
       );
       if (!rows[0]) {
+        await client.query("ROLLBACK");
         res.status(404).json({ error: "Exhibitor not found" });
         return;
       }
+      if (path.endsWith("/disable")) {
+        // Disabling also signs out every phone of that company for good:
+        // turning the company back on later does not bring old sessions back.
+        await client.query(
+          `UPDATE conference_exhibitor_sessions SET revoked_at = NOW() WHERE exhibitor_id = $1 AND revoked_at IS NULL`,
+          [id],
+        );
+      }
+      await client.query("COMMIT");
       res.json({ exhibitor: exhibitorAdminView(rows[0]) });
     } catch (err) {
+      await client.query("ROLLBACK").catch(() => {});
       req.log.error({ err }, "exhibitor enable/disable error");
       res.status(500).json({ error: "Server error" });
+    } finally {
+      client.release();
     }
   });
 }
