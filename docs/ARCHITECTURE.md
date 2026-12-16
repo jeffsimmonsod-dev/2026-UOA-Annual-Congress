@@ -1,0 +1,150 @@
+# Architecture
+
+Labels: **[V]** verified from code/git/tool output (2026-12-02), **[A]** assumed, **[X]** cannot access. Baseline: `origin/main` `36c7f19`. Changes that exist only in open PR #6 are marked *(PR #6)*.
+
+## 1. Purpose and users
+
+- **Purpose:** one app for an association's annual conference: schedule, speakers, sponsors/exhibitors, venue maps, announcements, community photo feed, exhibit-hall passport/raffle, and business-meeting voting. **[V]** (code)
+- **Intended users:** attendees (optometrists, paraoptometrics, staff) on their own phones; UOA staff/admins (shared admin PIN); the owner. **[V]**/**[A]**
+- **Goals:** a low-friction attendee experience (no login), a sellable white-label template for other conferences, and reliable live voting for ~200 people at the business meeting. **[A]** (owner notes)
+- **Scale assumption:** a few hundred attendees on shared venue Wi-Fi. Max about 200 voters. **[A]** (owner)
+
+## 2. Stack
+
+| Layer | Technology | Evidence |
+| --- | --- | --- |
+| Monorepo | pnpm workspaces, Node 24, TypeScript 5.9, pnpm 10.26.1 | **[V]** `replit.md`, `eas-build.yml`, `pnpm-workspace.yaml` |
+| Phone app | Expo SDK 54, React Native 0.81.5, React 19.1, Expo Router 6, React Compiler, new architecture on | **[V]** `artifacts/conference-app/package.json`, `app.config.ts` |
+| API | Express 5, `pg` pool (max 20), pino logging, esbuild bundle (`dist/index.mjs`) | **[V]** `artifacts/api-server` |
+| Database | PostgreSQL (Replit-provided; `postgresql-16` module in `.replit`) | **[V]** config; hosting details **[X]** |
+| Admin dashboard | React + Vite + Tailwind + shadcn/ui + TanStack Query | **[V]** `artifacts/admin-dashboard` |
+| API contract | OpenAPI (`lib/api-spec/openapi.yaml`) -> Orval -> `lib/api-zod`, `lib/api-client-react` | **[V]** |
+| Push | Expo Push service via `expo-server-sdk` | **[V]** |
+| File storage | Replit Object Storage (Google Cloud Storage via Replit sidecar `127.0.0.1:1106`) and Google Drive copies via `@replit/connectors-sdk` | **[V]** code; bucket/connector config **[X]** |
+| Builds | EAS Build/Submit (project id `78c58011-2ce2-4113-80cc-da38f4de6e59`), GitHub Actions for Android trigger | **[V]** |
+
+## 3. Repository structure and important files
+
+```
+artifacts/conference-app/
+  app/                    Expo Router screens. (tabs)/ = index, schedule, my-schedule, photos(Community), more
+                          Root stack: session/[id], speaker/[id], para, speakers, venue, sponsors, updates, faq,
+                          exhibit-hall, voting, admin, my-notes, my-schedule
+  app.config.ts           Builds Expo config for ONE event chosen by env EVENT (default uoa-2026)
+  eas.json                EAS build/submit profiles (production, uoa-2026, sample-event*, uoa-2026-apk)
+  events/<slug>/          event.json (store identity), index.ts (config+content), content.ts, assets/
+  events/sample-event/    Blank starter; events/types.ts is the contract
+  metro.config.js         Resolves `@event` to the selected event; stubs react-native-worklets on web
+  context/                ConferenceDataContext (live data + bundled fallback), Profile, Schedule, Theme
+  services/               apiFetch (adds X-Conference-Id), community, deviceId, votingToken, pushNotifications
+  components/             SessionCard, ExhibitHallMap, CommunityFeatures, modals ...
+  server/, static-build/  Expo web/static hosting artifacts for Replit (static-build is committed output)
+artifacts/api-server/
+  src/app.ts              Express setup: trust proxy 1, CORS allow-list, X-Conference-Id middleware
+  src/index.ts            Startup checks (ADMIN_PIN, PORT)
+  src/routes/             admin, booths, community, conferences, health, map-calibrate, photos, push,
+                          qr-codes, storage, voting   (+ session-ratings *(PR #6)*)
+  src/lib/                adminAuth, rateLimit, signedToken, serverSecret, votingConfig, push, cors,
+                          objectStorage/objectAcl, googleDrive, operator-session, ensureConferences
+  src/data/uoa2026.ts     Seed data for conference 1
+  test/, src/__tests__/   Test suites (see section 11)
+artifacts/admin-dashboard/  Pages: login, conferences, conference-detail (tabs: overview, speakers, sessions,
+                          sponsors, push, voting, community). PIN kept in sessionStorage.
+lib/db/src/schema/index.ts  PARTIAL Drizzle schema (only conferences + a few tables)
+lib/api-spec/openapi.yaml   API contract; codegen with `pnpm --filter @workspace/api-spec run codegen`
+.replit, .replitignore      Replit run/deploy config (deploymentTarget = autoscale)
+.github/workflows/eas-build.yml  Android build trigger
+```
+
+## 4. Multi-tenancy (conference model)
+
+- One shared API serves many events, keyed by numeric `conference_id`. The phone app sends header `X-Conference-Id` on every call (`services/apiFetch.ts`); middleware in `app.ts` requires it (exempt: `/api/healthz`, `/api/conferences*`, `/api/admin/qr-codes`, `/api/admin/verify`, `/api/push/run-scheduled`, storage routes). **[V]**
+- UOA 2026 is `conferenceId: 1`; the seeded row is created by `ensureConferences`. The API host the app calls is `EXPO_PUBLIC_DOMAIN` (`expo-conference-hub.replit.app` in `eas.json`). **[V]**
+- Each event is a separate store app built from `events/<slug>`; the API and database are shared. **[V]** (`docs/NEW_EVENT.md`)
+- Live content (speakers, sessions, sponsors, config) is edited in the admin dashboard and stored in the database; the app falls back to the bundled `events/<slug>/content.ts` if the API is unreachable. **[V]** (commit `dab6445`, context code)
+
+## 5. Database (PostgreSQL)
+
+**Storage location:** a Postgres database attached to the Replit app, connection string in env `DATABASE_URL`. **[V]** variable name; the host, plan, size and backup settings are **[X]**.
+
+**Schema management:** tables are created/altered at runtime by route modules (`CREATE TABLE IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, and some `DROP CONSTRAINT IF EXISTS`) the first time a route is hit or at startup. There are no migration files. Drizzle (`lib/db`) is partial and **must not be pushed**. **[V]**
+
+| Area | Tables (all `[V]` from code) | Notes |
+| --- | --- | --- |
+| Tenants | `conferences` | name, org, dates, location, theme colors, logo, feature flags (voting/photos/exhibit hall) |
+| Content | `conference_speakers`, `conference_sessions`, `conference_sponsors` | FK `conference_id` -> `conferences(id)` ON DELETE CASCADE; `UNIQUE(conference_id, external_id[, is_para])`. Sessions carry `copeId` (existing) and, *(PR #6)*, `ce_hours` |
+| Legacy content | `congress_sessions` | older table, still referenced in code |
+| Voting | `congress_votes`, `congress_voting_state`, `congress_voting_config` | Votes unique per `(conference_id, device_id)`; `slate_vote` TEXT, `trustee_votes` TEXT[]; state `is_open` per conference; config holds trustee candidates + max picks (UOA seeded: 4 candidates, pick up to 3) |
+| Secrets in DB | `congress_server_secrets` | Stores a generated voting-token signing secret if `VOTE_TOKEN_SECRET` is unset. **Sensitive; treat DB dumps as secret.** |
+| Exhibit hall | `congress_booths`, `congress_booth_visits`, `congress_booth_scan_codes`, `congress_checkin_nonces`, `congress_attendees`, `congress_registration_rate` | Raffle = attendees who visited all booths |
+| Community | `congress_photos`, `congress_photo_likes`, `community_profiles`, `community_discussions`, `community_replies`, `community_photo_comments`, `community_reports`, `community_settings`, `community_admin_actions` | Profiles keyed by `(conference_id, session_token)` |
+| Push | `congress_push_tokens`, `congress_push_tickets`, `congress_push_sends`, `congress_scheduled_announcements` | One token row per conference + token; tickets track delivery receipts |
+| Ratings *(PR #6)* | `conference_session_ratings` | `UNIQUE(conference_id, session_external_id, device_token)` (one rating per device token per session, upsert) |
+
+Object storage (photos, speaker images, logos): Replit Object Storage bucket (`PRIVATE_OBJECT_DIR`, `PUBLIC_OBJECT_SEARCH_PATHS`), plus Google Drive copies of uploaded photos (`drive_file_id`). **[V]** code; the bucket contents are **[X]**.
+
+## 6. Authentication, authorization and roles
+
+There are **no attendee accounts.** **[V]**
+
+| Role | How identified | Capabilities |
+| --- | --- | --- |
+| Attendee | Anonymous. Client `deviceId`; community `session_token`; server-signed voting token | View content, save sessions locally, photos/community, booth check-in, vote once per token |
+| Community participant | Name typed in app + server-issued session token (low friction by design) | Post photos, comments, discussions |
+| Admin / staff | Single shared `ADMIN_PIN` in header `x-admin-pin` (admin dashboard sends `X-Admin-Pin`) | Everything administrative: push, content edit, booths/QR, voting controls, moderation, exports |
+| Named operator | Dashboard login sends PIN + a name; server issues an HMAC-signed operator session (`SESSION_SECRET`) | Same admin power, but community moderation decisions are attributed to the typed name. **Self-identified, not verified.** |
+| Cron caller | `x-cron-secret` = `PUSH_CRON_SECRET` (or admin PIN) | `POST /api/push/run-scheduled` |
+
+Key mechanics **[V]**:
+- Admin PIN: at least 10 characters, not a repeated character or simple sequence. In production the server **refuses to start** if `ADMIN_PIN` is missing; if weak, it starts but all admin routes return 503. Constant-time compare. Five wrong attempts lock that IP for 15 minutes. Lockout and rate limits are **in memory** (per process; reset on restart).
+- Voting: `POST /api/voting/device` issues an HMAC-signed, conference-bound token; one vote per token (DB unique constraint). Legacy raw-deviceId submissions get HTTP 426. Per-IP limits on token issue and submit (defaults 200 on `main`; 500 in PR #6).
+- Booth check-in: printed QR payload `uoa2026:boothcode:<boothId>:<code>` or live 30-second codes when `BOOTH_REQUIRE_ROTATING_CODE=true`; per-attendee velocity limit.
+- CORS allow-list (Replit/Expo domains + `CORS_ALLOWED_ORIGINS`); native apps send no Origin and are unaffected.
+- `app.set("trust proxy", 1)`: `req.ip` is the address seen by Replit's proxy. Everyone on venue Wi-Fi shares one IP, which is why limits are per-IP ceilings.
+
+## 7. API surface (main) **[V]**
+
+All under `/api`. Public: `/healthz`, `/conferences*` (config, speakers, sessions, sponsors), `/booths`, `/attendees/register`, `/booths/checkin(-nonce)`, `/photos*`, `/community/*` (participant routes), `/voting/{state,config,device,status,submit}`, `/push/register`, `/storage/*`. Admin (PIN): `/admin/verify` (login), `/admin/qr-codes`, `/booths/admin*`, `/conferences` POST/PATCH/clone/bulk/logo, `/push/{send,schedule,scheduled,stats,history,check-receipts}`, `/voting/{results,open,close,reset}` + `PUT|DELETE /voting/config`, `/community/admin*`, `/photos/admin`, `/admin/map-calibrate` and related dev-calibration pages. *(PR #6)* adds `/session-ratings/:sessionId` (GET/POST) and `/session-ratings/admin`.
+
+## 8. External services and integrations
+
+| Service | Use | Where configured | Access |
+| --- | --- | --- | --- |
+| Replit | Hosting (autoscale deployment per `.replit`), Postgres, Object Storage, Secrets, dev preview | Replit project | **[X]** |
+| GitHub `jeffsimmonsod-dev/2026-UOA-Annual-Congress` (public) | Source, PRs, Actions; secret `EXPO_TOKEN` exists | GitHub | **[V]** read access via `gh` |
+| Expo / EAS (account `jeffsimmonsod`, slug `conference-app`) | Cloud builds, store submit, push credentials, EAS env vars (`GOOGLE_SERVICES_JSON` file env) | expo.dev | **[X]** (account name **[A]**) |
+| Apple App Store Connect / TestFlight | iOS distribution; live app id `6762055147` | Apple developer account | **[X]** |
+| Google Play Console | Android distribution (package `org.utaheyedoc.congress2026`; internal testing track) | Play account | **[X]** |
+| Firebase (FCM V1) | Android push; project id `conference-app-29ec5` **[A]** | Firebase console + EAS credentials | **[X]** |
+| APNs key | iOS push | EAS credentials | **[X]** |
+| Expo Push API (`exp.host`) | Push delivery | `EXPO_ACCESS_TOKEN` only if "Enhanced push security" is on | **[X]** |
+| Google Drive (via Replit connector) | Copies of uploaded photos | Replit connector | **[X]** |
+| OE Tracker (ARBO) | Launch-only deep link to the store listing *(PR #6)*: iOS id `533351358`, Android `com.saritasa.arbo.oetracker`. No data is exchanged. | In code | **[V]** |
+| Domain | App uses `expo-conference-hub.replit.app`. No custom domain found in repo. | Replit | DNS/custom domain **[X]** |
+
+## 9. Push notifications **[V]**
+
+Devices call `POST /api/push/register` on every launch (token per conference). The app registers the Android channel `default` before the permission prompt and registers in the background with 10 s timeouts. Admin sends use `expo-server-sdk` with high priority; tickets are stored and receipts checked about 15 minutes later (tokens reporting `DeviceNotRegistered` are deleted). Scheduled announcements run via `POST /api/push/run-scheduled` (needs an external scheduler calling it every minute, or `PUSH_SCHEDULER_IN_PROCESS=true` on an always-on single instance; a DB claim prevents double sends). Android push needs `google-services.json` supplied to EAS (not committed) plus an FCM V1 key; iOS needs an APNs key in EAS credentials.
+
+Whether a scheduler is currently configured on Replit is **[X]**.
+
+## 10. Phone app behavior worth knowing **[V]**
+
+- Tabs: Home, Schedule, My Schedule, Community, More, as swipeable top-tabs (material-top-tabs + pager-view) behind a custom bottom bar. Schedule swipes change the day, not the tab. `para`, `speakers`, `venue` are root-stack routes.
+- My Schedule is local (AsyncStorage), no login. Bookmarks whose session IDs no longer exist stay visible (see handoff).
+- Voting screen fetches state/status/config once on open, then submits once; it does not poll.
+- Community session recovery: on 403 "Invalid session token" or 400 "sessionToken required" the app discards its token, makes a new one, re-posts the name and retries once.
+- Admin screen: PIN check with 25 s timeout and "Waking up the server..." after 3 s (autoscale cold start).
+- iPad supported; content capped at 720 px wide on tablets.
+
+## 11. Testing **[V]**
+
+| Command | Needs DB | Covers |
+| --- | --- | --- |
+| `pnpm run typecheck` | no | All packages |
+| `pnpm --filter @workspace/api-server run test:unit` | no | `security.test.ts`, `votingConfig.test.ts` (13 tests passed on PR #6 per its report) |
+| `test:operator-sessions` | no | operator session signing |
+| `test:voting`, `test:push`, `test:community` | **yes, disposable** | Integration suites; they write/delete rows |
+| `.replit` run button | uses `pnpm test:community` workflow | Replit "community-regressions" workflow |
+
+There is **no CI test job** on GitHub: the only workflow starts an Android build. **[V]**
