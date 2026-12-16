@@ -13,4 +13,7 @@ export interface VotingResults {
   totalVotes: number;
   slateResults: VotingResultsSlateResults;
   trusteeResults: VotingResultsTrusteeResults;
+  configured?: boolean;
+  trusteeCandidates?: string[];
+  maxTrusteeSelections?: number;
 }

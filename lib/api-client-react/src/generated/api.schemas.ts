@@ -589,6 +589,39 @@ export interface PushStats {
 
 export interface VotingState {
   isOpen: boolean;
+  /** Whether this conference has a trustee ballot set up */
+  configured?: boolean;
+}
+
+export interface VotingConfig {
+  configured: boolean;
+  trusteeCandidates: string[];
+  maxTrusteeSelections: number;
+}
+
+export interface VotingConfigInput {
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  trusteeCandidates: string[];
+  /** @minimum 1 */
+  maxTrusteeSelections: number;
+  /** Change the candidate list even though votes were already cast */
+  force?: boolean;
+}
+
+export type VotingNotConfiguredCode =
+  (typeof VotingNotConfiguredCode)[keyof typeof VotingNotConfiguredCode];
+
+export const VotingNotConfiguredCode = {
+  voting_not_configured: "voting_not_configured",
+} as const;
+
+export interface VotingNotConfigured {
+  configured?: boolean;
+  code: VotingNotConfiguredCode;
+  error: string;
 }
 
 export type VotingResultsSlateResults = { [key: string]: number };
@@ -600,6 +633,9 @@ export interface VotingResults {
   totalVotes: number;
   slateResults: VotingResultsSlateResults;
   trusteeResults: VotingResultsTrusteeResults;
+  configured?: boolean;
+  trusteeCandidates?: string[];
+  maxTrusteeSelections?: number;
 }
 
 export interface VotingActionResult {

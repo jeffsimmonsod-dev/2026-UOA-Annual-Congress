@@ -564,6 +564,59 @@ export const GetVotingStateHeader = zod.object({
 
 export const GetVotingStateResponse = zod.object({
   isOpen: zod.boolean(),
+  configured: zod
+    .boolean()
+    .optional()
+    .describe("Whether this conference has a trustee ballot set up"),
+});
+
+/**
+ * @summary Get this conference's trustee ballot (candidates and max picks)
+ */
+export const GetVotingConfigHeader = zod.object({
+  "X-Conference-Id": zod.number(),
+});
+
+export const GetVotingConfigResponse = zod.object({
+  configured: zod.boolean(),
+  trusteeCandidates: zod.array(zod.string()),
+  maxTrusteeSelections: zod.number(),
+});
+
+/**
+ * @summary Set this conference's trustee ballot (admin only; refused while voting is open)
+ */
+export const SetVotingConfigHeader = zod.object({
+  "X-Conference-Id": zod.number(),
+  "X-Admin-Pin": zod.string(),
+});
+
+export const setVotingConfigBodyTrusteeCandidatesMax = 50;
+
+export const SetVotingConfigBody = zod.object({
+  trusteeCandidates: zod
+    .array(zod.string())
+    .min(1)
+    .max(setVotingConfigBodyTrusteeCandidatesMax),
+  maxTrusteeSelections: zod.number().min(1),
+  force: zod
+    .boolean()
+    .optional()
+    .describe("Change the candidate list even though votes were already cast"),
+});
+
+export const SetVotingConfigResponse = zod.object({
+  configured: zod.boolean(),
+  trusteeCandidates: zod.array(zod.string()),
+  maxTrusteeSelections: zod.number(),
+});
+
+/**
+ * @summary Remove this conference's ballot (admin only; refused while voting is open)
+ */
+export const DeleteVotingConfigHeader = zod.object({
+  "X-Conference-Id": zod.number(),
+  "X-Admin-Pin": zod.string(),
 });
 
 /**
@@ -579,6 +632,9 @@ export const GetVotingResultsResponse = zod.object({
   totalVotes: zod.number(),
   slateResults: zod.record(zod.string(), zod.number()),
   trusteeResults: zod.record(zod.string(), zod.number()),
+  configured: zod.boolean().optional(),
+  trusteeCandidates: zod.array(zod.string()).optional(),
+  maxTrusteeSelections: zod.number().optional(),
 });
 
 /**

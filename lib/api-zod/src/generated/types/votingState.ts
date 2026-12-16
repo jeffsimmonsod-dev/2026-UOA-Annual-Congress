@@ -8,4 +8,6 @@
 
 export interface VotingState {
   isOpen: boolean;
+  /** Whether this conference has a trustee ballot set up */
+  configured?: boolean;
 }
