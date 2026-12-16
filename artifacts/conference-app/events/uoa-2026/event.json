@@ -4,7 +4,7 @@
   "expoSlug": "conference-app",
   "easProjectId": "78c58011-2ce2-4113-80cc-da38f4de6e59",
   "scheme": "conference-app",
-  "serverDomain": "uoa-api.odchief.com",
+  "serverDomain": "expo-conference-hub.replit.app",
   "ios": {
     "bundleIdentifier": "app.replit.uoaannualcongress2026",
     "buildNumber": "20",
