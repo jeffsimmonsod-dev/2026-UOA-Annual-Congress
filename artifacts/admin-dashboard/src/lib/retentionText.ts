@@ -28,3 +28,8 @@ export function mountainTime(iso: string): string {
     timeZone: "America/Denver", weekday: "short", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
   }) + " Mountain";
 }
+
+/** Calendar date in Mountain Time, e.g. "July 1, 2027". */
+export function mountainDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-US", { timeZone: "America/Denver", month: "long", day: "numeric", year: "numeric" });
+}

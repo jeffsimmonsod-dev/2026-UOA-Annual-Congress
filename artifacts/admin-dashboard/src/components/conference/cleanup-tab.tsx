@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { adminFetch } from "@/lib/adminApi";
-import { countsInWords, mountainTime } from "@/lib/retentionText";
+import { countsInWords, mountainTime, mountainDate } from "@/lib/retentionText";
 import { PauseCircle } from "lucide-react";
 
 /*
@@ -101,6 +101,9 @@ export function CleanupTab({ conferenceId }: { conferenceId: number }) {
               {data.label}. {data.approvedBy}. Each step runs once, by itself, early in the morning (Mountain Time) on its date.
               Exhibitors can save new leads until {data.exhibitorScanningClosesAt ? mountainTime(new Date(Date.parse(data.exhibitorScanningClosesAt) - 60_000).toISOString()) : "-"} and
               export until {data.exhibitorExportClosesAt ? mountainTime(new Date(Date.parse(data.exhibitorExportClosesAt) - 60_000).toISOString()) : "-"}. Voting ballots and Community posts are never touched.
+              {data.dataCreatedBefore && (
+                <> Only data created before {mountainDate(data.dataCreatedBefore)} (Mountain Time) is affected; anything newer, such as next year's list, is left alone.</>
+              )}
             </CardDescription>
           </div>
           {!data.paused && <Button variant="outline" onClick={() => void pause(true)}><PauseCircle className="mr-2 h-4 w-4" />Pause everything</Button>}
