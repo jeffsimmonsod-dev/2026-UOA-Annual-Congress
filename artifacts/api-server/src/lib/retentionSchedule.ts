@@ -10,9 +10,9 @@
  * event, add an entry here (reviewed in a PR); the cleanup runner, the admin
  * preview and the exhibitor gates all read from this one table.
  *
- * Reading of one spec conflict (flagged in the PR): the table says exhibitor
- * access is "disabled June 20" but exhibitors "may export until June 27" and
- * the lead-use agreement promises export until June 27. So: new lead scans
+ * Exhibitor dates (spec conflict resolved by Jarf on Dec 16, 2026): the spec
+ * table said exhibitor access is "disabled June 20" but exhibitors "may export
+ * until June 27", as the lead-use agreement promises. Decided: new lead scans
  * stop after June 20; sign-in and export stay open through June 27; the codes
  * are disabled when the export window closes.
  */
