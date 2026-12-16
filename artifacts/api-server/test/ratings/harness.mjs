@@ -27,7 +27,6 @@ export async function startRatingsServer({ prepare } = {}) {
   process.env.LOG_LEVEL = "silent";
   process.env.NODE_ENV = "production";
   delete process.env.VOTE_TOKEN_SECRET;
-  delete process.env.RATING_SUBMISSIONS_PER_IP_PER_HOUR;
   delete process.env.RATING_SUBMISSIONS_PER_RATER_PER_HOUR;
 
   const adminPool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
