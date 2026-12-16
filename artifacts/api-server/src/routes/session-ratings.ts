@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import { pool } from "../lib/db";
-import { clientIp, requireAdmin } from "../lib/adminAuth";
+import { requireAdmin } from "../lib/adminAuth";
 import { raterKeyFromToken } from "../lib/votingToken";
 import { ratingLimitsFromEnv } from "../lib/ratingLimits";
 
@@ -25,7 +25,6 @@ const COMMENT_MAX = 1000;
 const limits = ratingLimitsFromEnv();
 setInterval(() => limits.prune(), 5 * 60 * 1000).unref();
 
-const BUSY_MESSAGE = "Lots of people are rating right now. Please try again in a few minutes.";
 const RATER_LIMIT_MESSAGE = "You've sent a lot of ratings in the last hour. Please try again later.";
 const INVALID_TOKEN_MESSAGE = "Missing or invalid device token. Please try again.";
 
@@ -217,10 +216,8 @@ router.post("/session-ratings/:sessionId", async (req: Request, res: Response) =
   try {
     const raterKey = await requireRaterKey(req, res);
     if (!raterKey) return;
-    const ip = clientIp(req);
-    const limit = limits.check(req.conferenceId, raterKey, ip);
-    if (limit !== "ok") {
-      res.status(429).json({ error: limit === "ip_limited" ? BUSY_MESSAGE : RATER_LIMIT_MESSAGE });
+    if (limits.check(req.conferenceId, raterKey) !== "ok") {
+      res.status(429).json({ error: RATER_LIMIT_MESSAGE });
       return;
     }
     const rating = parseRating(req.body?.rating);
@@ -249,7 +246,6 @@ router.post("/session-ratings/:sessionId", async (req: Request, res: Response) =
        RETURNING rating, comment`,
       [req.conferenceId, sessionId, raterKey, rating, commentResult.comment],
     );
-    limits.recordSaved(req.conferenceId, ip);
     res.json({ rating: rows[0].rating, comment: rows[0].comment });
   } catch (err) {
     req.log.error({ err }, "session rating save error");
