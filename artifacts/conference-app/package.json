@@ -7,7 +7,8 @@
     "dev": "CI=1 EXPO_TOKEN= EXPO_OFFLINE=1 EXPO_PACKAGER_PROXY_URL=https://$REPLIT_EXPO_DEV_DOMAIN EXPO_PUBLIC_DOMAIN=$REPLIT_DEV_DOMAIN EXPO_PUBLIC_REPL_ID=$REPL_ID REACT_NATIVE_PACKAGER_HOSTNAME=$REPLIT_DEV_DOMAIN pnpm exec expo start --localhost --port $PORT --non-interactive",
     "build": "node scripts/build.js",
     "serve": "node server/serve.js",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:unit": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
@@ -63,6 +64,7 @@
     "expo-file-system": "^19.0.22",
     "expo-notifications": "^0.32.17",
     "expo-sharing": "^14.0.8",
+    "qrcode": "1.5.4",
     "react-native-pager-view": "6.9.1"
   }
 }

@@ -20,6 +20,7 @@ import { useConference } from "@/hooks/useConference";
 import { useTabletLayout } from "@/hooks/useTabletLayout";
 import { useSchedule } from "@/context/ScheduleContext";
 import { useConferenceData } from "@/context/ConferenceDataContext";
+import { useBadge } from "@/context/BadgeContext";
 import { UPDATES } from "@/services/data";
 import type { Session, Sponsor } from "@/types";
 import event from "@event";
@@ -102,6 +103,7 @@ export default function HomeScreen() {
   const colors = useColors();
   const conf = useConference();
   const insets = useSafeAreaInsets();
+  const { loaded: badgeLoaded, badge } = useBadge();
   const { contentStyle } = useTabletLayout();
   const { savedIds } = useSchedule();
   const { docSessions, paraSessions, sponsors } = useConferenceData();
@@ -189,6 +191,29 @@ export default function HomeScreen() {
           </View>
         </View>
       </Pressable>
+
+      {/* ── Claim your badge (Release 2 spec 3.6): until this phone has claimed one ── */}
+      {badgeLoaded && !badge && (
+        <Pressable
+          onPress={() => router.push("/badge/claim")}
+          accessibilityRole="button"
+          accessibilityLabel="Claim your badge. Scan the QR on your printed badge."
+          style={({ pressed }) => [
+            styles.announcementCard,
+            { backgroundColor: colors.primary + "10", borderColor: colors.primary + "35", flexDirection: "row", alignItems: "center", gap: 12 },
+            pressed && { opacity: 0.85 },
+          ]}
+        >
+          <Ionicons name="qr-code-outline" size={26} color={colors.primary} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.announcementTitle, { color: colors.foreground }]}>Claim your badge</Text>
+            <Text style={[styles.announcementBody, { color: colors.mutedForeground }]}>
+              Scan the QR on your printed badge to show your QR, scan other attendees and choose your privacy.
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} />
+        </Pressable>
+      )}
 
       {/* ── Announcement ── */}
       {latestUpdate && (

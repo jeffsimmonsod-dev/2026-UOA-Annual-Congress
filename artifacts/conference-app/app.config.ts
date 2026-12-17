@@ -59,6 +59,11 @@ export default {
       ...(event.ios.buildNumber ? { buildNumber: event.ios.buildNumber } : {}),
       infoPlist: {
         NSCameraUsageDescription: event.ios.cameraUsageDescription,
+        // Community photos come from the photo library only (no camera, no
+        // video). Without this, expo-image-picker's generic default is used.
+        ...(event.ios.photoLibraryUsageDescription
+          ? { NSPhotoLibraryUsageDescription: event.ios.photoLibraryUsageDescription }
+          : {}),
         ITSAppUsesNonExemptEncryption: false,
       },
     },
@@ -75,8 +80,10 @@ export default {
         "RECEIVE_BOOT_COMPLETED",
         "VIBRATE",
         "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
       ],
+      // The app scans QR codes and never records audio or video (Release 2 spec 7:
+      // permission text must be true), so the microphone permission is removed.
+      blockedPermissions: ["android.permission.RECORD_AUDIO"],
     },
     web: {
       favicon: asset(event.images.favicon),
@@ -90,7 +97,16 @@ export default {
       ],
       "expo-font",
       "expo-web-browser",
-      "expo-camera",
+      [
+        "expo-camera",
+        {
+          // Same text as ios.infoPlist above, so the plugin can never replace it
+          // with its generic default. No microphone: the app never records.
+          cameraPermission: event.ios.cameraUsageDescription,
+          microphonePermission: false,
+          recordAudioAndroid: false,
+        },
+      ],
       [
         "expo-notifications",
         {

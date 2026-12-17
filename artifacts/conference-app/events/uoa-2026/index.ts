@@ -1,6 +1,7 @@
 // 2026 UOA Annual Congress: the original app, kept as the complete demo event.
 // Build it with EVENT=uoa-2026 (the default). Store identity is in event.json.
 import type { EventDefinition } from "../types";
+import { PRIVACY_AND_DATA } from "./privacyAndData";
 import app from "./event.json";
 import {
   FAQ,
@@ -102,6 +103,7 @@ const event: EventDefinition = {
     roomColors,
     floorPlans,
     exhibitHall,
+    privacyAndData: PRIVACY_AND_DATA,
     voting: {
       officerSlateDescription:
         "The following officers have been nominated for the 2026–2027 term. No nominations will be accepted from the floor.",

@@ -5,7 +5,7 @@ import {
   type MaterialTopTabNavigationOptions,
 } from "@react-navigation/material-top-tabs";
 import { BlurView } from "expo-blur";
-import { withLayoutContext } from "expo-router";
+import { router, withLayoutContext } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
@@ -21,7 +21,13 @@ import { useColors } from "@/hooks/useColors";
  *
  * Speakers, Venue and Para used to be hidden tabs. They are now regular stack
  * screens (app/speakers.tsx etc.) so a swipe can only ever land on one of the
- * five visible tabs. Their URLs (/speakers, /venue, /para) are unchanged.
+ * visible tabs. Their URLs (/speakers, /venue, /para) are unchanged.
+ *
+ * Release 2 (spec 4.1): Home, Schedule, [round center button], Community,
+ * More. The center button is NOT a pager page: it opens the /connect screen
+ * (my badge, scan someone, privacy) on top of the tabs. The pager keeps four
+ * pages, so swiping still moves between them, and Schedule still swipes days.
+ * My Schedule moved under Schedule's "All sessions | My Schedule" toggle.
  */
 const { Navigator } = createMaterialTopTabNavigator();
 
@@ -42,7 +48,6 @@ type TabIcon = {
 const TAB_ICONS: Record<string, TabIcon> = {
   index: { sf: "house", ionicon: "home-outline" },
   schedule: { sf: "calendar", ionicon: "calendar-outline" },
-  "my-schedule": { sf: "bookmark", ionicon: "bookmark-outline" },
   photos: { sf: "photo.on.rectangle", ionicon: "images-outline" },
   more: { sf: "ellipsis", ionicon: "ellipsis-horizontal" },
 };
@@ -50,6 +55,42 @@ const TAB_ICONS: Record<string, TabIcon> = {
 /** Same height rule as @react-navigation/bottom-tabs, so screen bottom padding still fits. */
 const BAR_CONTENT_HEIGHT = 49;
 const WEB_BAR_HEIGHT = 84;
+
+/** The round center button sits after this tab (Schedule) in the bar. */
+const CENTER_AFTER_ROUTE = "schedule";
+const CENTER_SIZE = 56;
+/** How far the round button rises above the top edge of the bar. */
+const CENTER_RISE = 14;
+const CENTER_BUTTON_LABEL = "My badge, scan, and privacy";
+
+function CenterButton() {
+  const colors = useColors();
+  const isIOS = Platform.OS === "ios";
+  return (
+    <View style={styles.centerSlot}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={CENTER_BUTTON_LABEL}
+        testID="tab-center-button"
+        onPress={() => router.push("/connect")}
+        style={({ pressed }) => [
+          styles.centerButton,
+          {
+            backgroundColor: colors.primary,
+            borderColor: colors.background,
+            opacity: pressed ? 0.85 : 1,
+          },
+        ]}
+      >
+        {isIOS ? (
+          <SymbolView name="qrcode" tintColor="#fff" size={26} />
+        ) : (
+          <Ionicons name="qr-code" size={24} color="#fff" />
+        )}
+      </Pressable>
+    </View>
+  );
+}
 
 function BottomTabBar({ state, descriptors, navigation }: MaterialTopTabBarProps) {
   const colors = useColors();
@@ -77,6 +118,7 @@ function BottomTabBar({ state, descriptors, navigation }: MaterialTopTabBarProps
         <BlurView intensity={100} tint={isDark ? "dark" : "light"} style={StyleSheet.absoluteFill} />
       ) : null}
       {state.routes.map((route, index) => {
+        const center = route.name === CENTER_AFTER_ROUTE ? <CenterButton key="center-button" /> : null;
         const { options } = descriptors[route.key]!;
         const focused = state.index === index;
         const color = focused ? colors.primary : colors.mutedForeground;
@@ -92,7 +134,7 @@ function BottomTabBar({ state, descriptors, navigation }: MaterialTopTabBarProps
         };
         const onLongPress = () => navigation.emit({ type: "tabLongPress", target: route.key });
 
-        return (
+        return [
           <Pressable
             key={route.key}
             accessibilityRole="tab"
@@ -113,8 +155,9 @@ function BottomTabBar({ state, descriptors, navigation }: MaterialTopTabBarProps
             <Text numberOfLines={1} style={[styles.label, { color }]}>
               {label}
             </Text>
-          </Pressable>
-        );
+          </Pressable>,
+          center,
+        ];
       })}
     </View>
   );
@@ -140,7 +183,6 @@ export default function TabLayout() {
       <SwipeTabs.Screen name="index" options={{ title: "Home" }} />
       {/* Swiping on Schedule changes the day instead of the tab (see schedule.tsx). */}
       <SwipeTabs.Screen name="schedule" options={{ title: "Schedule", swipeEnabled: false }} />
-      <SwipeTabs.Screen name="my-schedule" options={{ title: "My Schedule" }} />
       <SwipeTabs.Screen name="photos" options={{ title: "Community" }} />
       <SwipeTabs.Screen name="more" options={{ title: "More" }} />
     </SwipeTabs>
@@ -154,7 +196,27 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     flexDirection: "row",
-    overflow: "hidden",
+    // visible, so the round center button can rise above the bar's top edge
+    overflow: "visible",
+  },
+  centerSlot: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "flex-start",
+  },
+  centerButton: {
+    width: CENTER_SIZE,
+    height: CENTER_SIZE,
+    borderRadius: CENTER_SIZE / 2,
+    marginTop: -CENTER_RISE,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 3,
+    shadowColor: "#000",
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 6,
   },
   item: {
     flex: 1,

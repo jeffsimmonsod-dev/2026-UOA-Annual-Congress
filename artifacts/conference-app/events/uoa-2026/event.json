@@ -1,6 +1,6 @@
 {
   "appName": "2026 UOA Annual Congress",
-  "version": "2.0.4",
+  "version": "2.1.0",
   "expoSlug": "conference-app",
   "easProjectId": "78c58011-2ce2-4113-80cc-da38f4de6e59",
   "scheme": "conference-app",
@@ -8,7 +8,8 @@
   "ios": {
     "bundleIdentifier": "app.replit.uoaannualcongress2026",
     "buildNumber": "20",
-    "cameraUsageDescription": "Used to scan booth QR codes in the exhibit hall"
+    "cameraUsageDescription": "The camera is used only to scan QR codes: exhibit hall booth codes, your own badge, and other attendees' badges. It does not take or save photos.",
+    "photoLibraryUsageDescription": "Used only when you choose a photo from your library to share in Community."
   },
   "android": {
     "package": "org.utaheyedoc.congress2026",
