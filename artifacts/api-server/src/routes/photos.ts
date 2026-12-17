@@ -2,14 +2,16 @@ import { Router, type Request, type Response } from "express";
 import { Readable } from "stream";
 import { randomUUID } from "crypto";
 import multer from "multer";
-import { ObjectStorageService, ObjectNotFoundError, objectStorageClient } from "../lib/objectStorage";
+import { ObjectNotFoundError } from "../lib/objectStorage";
+import { lazyObjectStorage } from "../lib/storageProvider";
 import { uploadPhotoToDrive, deleteDriveFile } from "../lib/googleDrive";
 import { pool } from "../lib/db";
 import { checkAdminPin, clientIp, hasAdminAccess, requireAdmin, sendAdminFailure } from "../lib/adminAuth";
 import { ensureConferencesTable } from "../lib/ensureConferences";
 
 const router = Router();
-const objectStorageService = new ObjectStorageService();
+// Replit Object Storage unless OBJECT_STORAGE_PROVIDER=s3 (Cloudflare R2); same /objects/... paths either way.
+const objectStorageService = lazyObjectStorage();
 
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",

@@ -1,6 +1,11 @@
 // Google Drive integration via Replit Connectors SDK
 // Uploads photos to a "UOA Congress 2026 Photos" folder in the connected Google Drive account
 import { ReplitConnectors, type ProxyOptions } from "@replit/connectors-sdk";
+import { driveMirrorFromEnv } from "./storageConfig";
+
+// DRIVE_MIRROR=off (the new server, decided by Jarf on Dec 16, 2026): no Drive
+// copies; photos stay in storage only. Unset on Replit: unchanged.
+const driveMirrorOff = () => driveMirrorFromEnv() === "off";
 
 const FOLDER_NAME = "UOA Congress 2026 Photos";
 
@@ -54,6 +59,7 @@ export async function uploadPhotoToDrive(
   uploaderName: string,
   caption: string
 ): Promise<{ fileId: string | null; webViewLink: string | null }> {
+  if (driveMirrorOff()) return { fileId: null, webViewLink: null };
   try {
     const folderId = await ensureDriveFolder();
 
@@ -93,6 +99,10 @@ export async function uploadPhotoToDrive(
 }
 
 export async function deleteDriveFile(fileId: string): Promise<void> {
+  // With copies off there is no Drive connection to reach. Copies made earlier
+  // on Replit stay in the Drive folder until someone deletes them there
+  // (docs/MIGRATION_OFF_REPLIT.md).
+  if (driveMirrorOff()) return;
   try {
     await driveRequest(`/drive/v3/files/${encodeURIComponent(fileId)}`, { method: "DELETE" });
   } catch (err) {

@@ -5,7 +5,7 @@ import { pool } from "../lib/db";
 import { logger } from "../lib/logger";
 import { hasAdminAccess, requireAdmin } from "../lib/adminAuth";
 import { ensureConferencesTable } from "../lib/ensureConferences";
-import { ObjectStorageService } from "../lib/objectStorage";
+import { lazyObjectStorage } from "../lib/storageProvider";
 import { parseSlidesUrl } from "../lib/slidesUrl";
 import {
   SEED_SPEAKERS,
@@ -15,7 +15,8 @@ import {
 } from "../data/uoa2026";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
-const objectStorageService = new ObjectStorageService();
+// Replit Object Storage unless OBJECT_STORAGE_PROVIDER=s3 (Cloudflare R2); same /objects/... paths either way.
+const objectStorageService = lazyObjectStorage();
 
 const ALLOWED_IMAGE_MIME = [
   "image/jpeg",
