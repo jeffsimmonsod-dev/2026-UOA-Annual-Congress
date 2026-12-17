@@ -167,6 +167,21 @@ export interface EventContent {
   exhibitHall: ExhibitHallContent | null;
   /** null hides Business Meeting Voting. */
   voting: VotingContent | null;
+  /**
+   * "Privacy and data" screen in More (Release 2 spec 9): the approved
+   * deletion schedule in plain words and the privacy contact. Leave it out
+   * to hide the screen (an event without an approved schedule).
+   */
+  privacyAndData?: PrivacyAndDataContent | null;
+}
+
+export interface PrivacyAndDataContent {
+  contactEmail: string;
+  intro: string;
+  rows: ReadonlyArray<{ what: string; when: string }>;
+  copies: string;
+  backups: string;
+  howToDelete: string;
 }
 
 export interface EventDefinition {

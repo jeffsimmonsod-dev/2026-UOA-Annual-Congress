@@ -64,6 +64,7 @@
     "expo-file-system": "^19.0.22",
     "expo-notifications": "^0.32.17",
     "expo-sharing": "^14.0.8",
+    "qrcode": "1.5.4",
     "react-native-pager-view": "6.9.1"
   }
 }
