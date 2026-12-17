@@ -1,51 +1,133 @@
-# Moving the API off Replit (to `uoa-api.odchief.com`)
+# Moving the server off Replit (to Render + Neon + Cloudflare R2)
 
-Written 2026-12-16 for PR #6. Labels: **[V]** verified in code or by a check, **[A]** assumed, **[X]** cannot see from here (new server, DNS, Replit settings).
+First written 2026-12-16 for PR #6; rewritten 2026-12-16 for the move PR (`feature/move-off-replit`). Labels: **[V]** verified in code or by a test, **[A]** assumed, **[X]** cannot see from here (live servers, DNS, Replit settings).
 
 ## In plain words
 
-**Decision (Jarf, Dec 16, 2026):** PR #6 keeps the app on `expo-conference-hub.replit.app`. The commit that switched it to `uoa-api.odchief.com` was reverted (with a revert commit). The move to the new server, an always-on Render paid server, is planned as its own change.
+- **Where things go:** the server and the admin dashboard move to **one always-on Render web service** ($7/month). The database moves to **Neon** (free plan). Photos move to a **private Cloudflare R2 bucket** (free at this size). Google Drive photo copies stop (Jarf, Dec 16, 2026).
+- **This PR only prepares the code.** It deploys nothing, creates no accounts, copies no data and touches no DNS. With none of the new settings set, the code behaves exactly as it does on Replit today. **[V]** (unit tests: the default storage is the existing Replit class; Drive copies, proxy hops, the dashboard and the push timer keep today's behavior when their settings are unset.)
+- **Phones can't be redirected later** (over-the-air updates are off). A build that points the app at `uoa-api.odchief.com` may only be made once `scripts/check-api-host.sh uoa-api.odchief.com` prints `RESULT: READY`.
+- **Old phones** (2.0.3 and older) keep calling `expo-conference-hub.replit.app`. Keep Replit running until the new build is in both stores and people have updated, **and point Replit at the same database and photo bucket** on switch day (step 7), so old and new phones see the same data.
 
-When a later build points the app at the new host, phones cannot be redirected afterwards (over-the-air updates are off), so that build must only be made once the new server is fully working.
+## What it costs
 
-**Gate:** run `scripts/check-api-host.sh <new host>`. It only reads (GET requests and one CORS question). Build only when it prints `RESULT: READY`.
+| Item | Cost | Notes |
+| --- | --- | --- |
+| Render web service, plan `0.5c-512mb` | $7/month | Always on. Prorated by the second. No Render cron job, database or disk. |
+| Neon Postgres, Free plan | $0 | 0.5 GB storage. About 400 awake hours a month at the smallest size; going over pauses the database until next month. The code changes in this PR let it sleep when nobody uses the app (see "Why the database can sleep"). Before event week, consider Neon's paid plan so a busy week can't run out (Gerald's checklist). **[A]** usage figures |
+| Cloudflare R2 | $0 at our size | 10 GB storage free; no download fees. |
+| Replit | as today | Until old app versions have aged out. |
 
-**Status on 2026-12-16:** `uoa-api.odchief.com` **did not exist in DNS** (Google DNS answered "no such name"; `odchief.com` itself is served by Cloudflare DNS). **[V]**
+## The new settings (names only; values are typed into Render by Jarf)
 
-**Old apps:** every phone with 2.0.3 or older calls `expo-conference-hub.replit.app`. Keep the Replit deployment running until the new build is live in both stores and attendees have updated (plan: about late Jan / early Feb 2027). **[A]** for the date.
+`render.yaml` lists them; secrets are marked `sync: false` and Render asks for them once, when the Blueprint is created.
 
-## What must work on the new host before the app commit may ship
-
-| # | Must be true | How to check | Notes from the code |
+| Setting | On Render | On Replit | What it does |
 | --- | --- | --- | --- |
-| 1 | `https://uoa-api.odchief.com` resolves and has a **valid HTTPS certificate** | `check-api-host.sh` (health check) | Phones refuse invalid certificates. The app adds `https://` itself; the build setting holds only the host name. |
-| 2 | **Same API, same data**: `/api/healthz` is ok; `/api/conferences` lists UOA; `/api/conferences/1/sessions` has the same count as Replit | `check-api-host.sh` | Point the new server at a copy of (or the same) production database. Content edited on Replit after the copy will be missing unless you switch over in one step. |
-| 3 | **Vote/rating token secret carried over** | By hand | Tokens already stored in phones stay valid only if the new server uses the **same** secret. If `VOTE_TOKEN_SECRET` was set on Replit, set the same value on the new server. If it was never set, the secret lives in the database table `congress_server_secrets` (row `vote_token`); the database copy must include that table. If the secret changes, apps quietly fetch new tokens (voting and ratings both retry once), but an attendee who already voted would get a fresh token and could vote again, so **do not change the secret between the start of voting and the end of the meeting.** **[V]** (`lib/serverSecret.ts`) |
-| 4 | **Required env vars** set (names only): `DATABASE_URL`, `PORT`, `NODE_ENV=production`, `ADMIN_PIN`, `SESSION_SECRET`, `PRIVATE_OBJECT_DIR`, `PUBLIC_OBJECT_SEARCH_PATHS`; recommended `VOTE_TOKEN_SECRET`, `PUSH_CRON_SECRET`; vote limits at 500 | By hand | Server refuses to start in production without `ADMIN_PIN`. Full list: `docs/DEPLOYMENT.md` section 3. |
-| 5 | **CORS** allows `https://uoa-api.odchief.com` | `check-api-host.sh` (preflight) | Today the allow-list is built from Replit's `REPLIT_DOMAINS` etc. (`lib/cors.ts`). Those are not set off Replit, so set `CORS_ALLOWED_ORIGINS=https://uoa-api.odchief.com` (plus any other web origin). Native phone apps send no Origin and are not affected; the browser dashboard and Expo web are. |
-| 6 | **Client IP is correct behind the proxy** | By hand (server logs or a test request) | `app.set("trust proxy", 1)` trusts exactly **one** proxy hop. If the new host is, for example, Cloudflare in front of nginx in front of Node, that is two hops and `req.ip` would be a Cloudflare address (unrelated users share limits). If Node faces the internet directly, a client could fake `X-Forwarded-For` and dodge per-IP limits. Either way, set the hop count to match the real setup before going live. Per-IP vote, rating and PIN-lockout limits depend on this. **[V]** (`app.ts`, `lib/adminAuth.ts`) |
-| 7 | **Path routing**: `/api/*` -> Node API (port from `PORT`); `/admin-dashboard/*` -> static files from `artifacts/admin-dashboard/dist/public` with fallback to `index.html` | `check-api-host.sh` (dashboard page) | On Replit this routing is done by Replit's router from `.replit-artifact/artifact.toml`. Build the dashboard with `BASE_PATH=/admin-dashboard/`. The new host needs its own reverse proxy rules. |
-| 8 | **Photos/images (Object Storage)** work | By hand: upload a test image in a **test** conference, view it, delete it | `lib/objectStorage.ts` talks to Replit's local sidecar (`127.0.0.1:1106`) for credentials and signed URLs. **That does not exist off Replit**: uploads, image serving and photo deletes will fail until this is replaced (e.g. a Google Cloud Storage service account or another bucket). This is a code change, not done in PR #6. Existing images must also be copied out of the Replit bucket. **[V]** |
-| 9 | **Google Drive photo copies** | By hand | `lib/googleDrive.ts` uses `@replit/connectors-sdk` (Replit's Google Drive connector). Off Replit it will fail; needs replacing (service account / OAuth) or turning off. Code change, not done in PR #6. **[V]** |
-| 10 | **Scheduled push** runs | By hand | Replit has no built-in cron here either: an external scheduler must call `POST /api/push/run-scheduled` with `x-cron-secret`, or set `PUSH_SCHEDULER_IN_PROCESS=true` on a single always-on instance. |
-| 11 | **Database backups** on the new host | By hand | Confirm automatic backups and a tested restore before event week. Dumps contain `congress_server_secrets`: keep them private. |
-| 12 | **Always-on** during event week | By hand | In-memory rate limits and lockouts are per process; run one instance, or accept per-instance limits. |
+| `DATABASE_URL` | Neon **direct** connection string (secret) | unchanged | See "Which Neon connection string". |
+| `ADMIN_PIN` | same PIN as Replit (secret) | unchanged | |
+| `SESSION_SECRET` | generated by Render | unchanged | Signs admin operator sessions; a new value only signs operators out. |
+| `VOTE_TOKEN_SECRET` | **only if Replit has it**, same value (secret) | unchanged | Look in Replit Secrets for the *name*. If it's not there, the secret is in the database table `congress_server_secrets`, which the database copy brings along. Never change it between the start of voting and the end of the meeting. **[V]** (`lib/serverSecret.ts`) |
+| `EXPO_ACCESS_TOKEN` | **only if Replit has it**, same value (secret) | unchanged | Only used if Expo's "enhanced push security" is on. |
+| `OBJECT_STORAGE_PROVIDER` | `s3` | unset | Photos in R2 instead of Replit Object Storage. |
+| `S3_ENDPOINT` | `https://<account-id>.r2.cloudflarestorage.com` (typed in) | unset | |
+| `S3_BUCKET` | `uoa-congress-photos` | unset | Private bucket. |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | R2 API token, Object Read & Write on that bucket only (secrets) | unset | |
+| `S3_REGION` | `auto` | unset | |
+| `DRIVE_MIRROR` | `off` | unset | No Google Drive copies. |
+| `SERVE_ADMIN_DASHBOARD` | `true` | unset | The API server also serves `/admin-dashboard/`. |
+| `PUSH_SCHEDULER_IN_PROCESS` | `quiet` | unset | Built-in timer for scheduled announcements that lets Neon sleep. No cron job. |
+| `TRUST_PROXY_HOPS` | `2` (confirm, see step 4) | unset (= 1) | How many proxies to skip when reading a visitor's address. |
+| `CORS_ALLOWED_ORIGINS` | `https://uoa-api.odchief.com,https://uoa-congress-api.onrender.com` | unchanged | Browser pages allowed to call the API. Phones don't need it. |
+| `NODE_VERSION`, `NODE_ENV` | `24`, `production` | unchanged | Node 22 support ends April 2027, before the congress. Tested on Node 24. |
 
-Items 8 and 9 mean the new server is **not** a drop-in copy today: photos and Drive copies need code work first (or can be accepted as not working). Decide that before switching.
+Optional, normally unset: `S3_KEY_PREFIX`, `ADMIN_DASHBOARD_DIR`, `MAP_ASSETS_DIR`, `PUSH_SCHEDULER_SAFETY_CHECK_MINUTES` (`docs/DEPLOYMENT.md` section 3).
 
-## Switch-over order (suggested)
+## Steps, in order
 
-1. Stand up the new server with a **copy** of the database; fix items 5-9; run `scripts/check-api-host.sh uoa-api.odchief.com` until READY.
-2. Pick a quiet time (not during the business meeting). Freeze admin edits, take a final database copy, point the new server at it, re-run the check.
-3. Only then make the app build that points at the new host, and submit it.
-4. Keep Replit running (same database or kept in sync) until old app versions have aged out.
-5. Retire Replit; remove `.replit`, the Replit sidecar code and `static-build/` in a later cleanup PR.
+Who: Jarf does the clicking (accounts are his). Gerald reviews each step. Nothing here is done by an AI assistant with real secrets.
+
+### 1. Accounts (Gerald's `JARF-SIGNUP-CHECKLIST.md`)
+Render account; Neon project in **AWS US West 2 (Oregon)** with the **same or a newer PostgreSQL version** than Replit's (the copy script checks this); R2 bucket `uoa-congress-photos` (private) and an API token limited to it.
+In Neon, set the compute size to a fixed **0.25** (no autoscaling up) so the free hours last.
+
+### 2. Create the Render service
+Render > New > Blueprint > this repository. Render reads `render.yaml` and asks for each secret once. Leave "auto deploy" off (it is off in the file): deploys happen only when Jarf presses **Manual Deploy**, never during the business meeting.
+Until this PR is merged, the service can be pointed at the PR branch on its Settings page for a trial; set it back to `main` afterwards.
+
+### 3. Copy the database (first copy, for testing)
+On a Mac with the PostgreSQL client tools (`brew install libpq && brew link --force libpq`):
+```
+scripts/copy-db-to-neon.sh          # dry run: shows what would be copied, changes nothing
+scripts/copy-db-to-neon.sh --go     # copy, then compare every table
+```
+It asks for the old (Replit) and new (Neon **direct**) connection strings with hidden typing and never prints them. It refuses to copy into a database that already has tables, restores in one transaction, then compares every table's row count and contents and every id counter. **[V]** (tested between two throwaway databases: copy matched; a second copy was refused; one changed row was caught.)
+A full copy is required, not an empty database: some live tables and columns were created by an older tool and are not created by the server itself (KNOWN_ISSUES #25). **[V]**
+
+### 4. Copy the photos (first copy) and confirm addresses
+In the **Replit workspace Shell** (Replit's storage can only be reached from inside Replit), with the R2 settings set for that one shell (`S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`; the secret is asked for, hidden):
+```
+node artifacts/api-server/scripts/copy-photos-to-r2.mjs          # dry run
+node artifacts/api-server/scripts/copy-photos-to-r2.mjs --go     # copy what's missing, then verify
+```
+It only reads Replit's storage, copies `uploads/` files to the same paths in R2, never deletes or overwrites anything in R2, and can be run again to top up. **[V]** (tested bucket to bucket; the Replit-reading part reuses the server's own Replit storage code and could not be run here **[X]**.)
+Paths in the database (`/objects/uploads/<id>`) stay the same, so nothing in the database changes. Drive copies made earlier stay in the Google Drive folder "UOA Congress 2026 Photos"; delete them there by hand once you no longer want them.
+
+Then open `https://uoa-congress-api.onrender.com/api/admin/client-address`, type the admin PIN, and compare the shown address with your own (search "what is my IP" on the same device). The right `TRUST_PROXY_HOPS` is the **smallest** number whose row shows your address; change it on Render if the current row doesn't match. Render's documentation doesn't say how many proxies sit in front of a service; forum reports say 2 or 3. **[X]** until checked.
+
+### 5. Check the new server
+```
+scripts/check-api-host.sh uoa-congress-api.onrender.com
+```
+It only reads. It now **compares content** with Replit (conference settings, sessions, speakers, sponsors and one community photo, byte for byte), checks the light health check, the dashboard page, a dashboard program file and a deep link, and CORS. It **fails** if Replit can't be read (use `--no-compare` only once Replit is switched off on purpose). **[V]** (rehearsed with two local servers: one changed field gave NOT READY; identical copies gave READY; old server down gave NOT READY; a missing photo gave NOT READY.)
+By hand: sign in to the dashboard with the PIN, upload a photo in a **test** conference, view it, delete it.
+
+### 6. Switch the address
+In Render > Settings > Custom Domains, add `uoa-api.odchief.com`; in Cloudflare DNS add the record Render shows (DNS only, not proxied, unless Gerald says otherwise). Wait for the certificate, then:
+```
+scripts/check-api-host.sh uoa-api.odchief.com
+```
+
+### 7. Switch day: final copy, one set of data
+Pick a quiet time (not during the business meeting). Freeze admin edits. Then:
+1. Final database copy: recreate the Neon database (the script never overwrites), run `copy-db-to-neon.sh --go`.
+2. Photo top-up: `copy-photos-to-r2.mjs --go`.
+3. **Point Replit at the same data** (recommended): in Replit Secrets set `DATABASE_URL` to the Neon string, `OBJECT_STORAGE_PROVIDER=s3` with the same `S3_*` values, and `DRIVE_MIRROR=off`; republish. From then on old phones (Replit) and new phones (Render) read and write one database and one bucket. Scheduled announcements are claimed in the database first, so two servers never send one twice. **[V]** (existing push tests + the new quiet-timer test)
+   If Replit's scheduled push is driven by a cron job every minute, turn that off (Render's timer does it) so it doesn't keep Neon awake.
+4. Re-run `check-api-host.sh uoa-api.odchief.com` until READY.
+5. Only then make the app build that points at `uoa-api.odchief.com`, and submit it.
+
+### 8. Later
+When old versions have aged out: turn Replit off, run the check with `--no-compare`, and remove `.replit`, the Replit sidecar code and `static-build/` in a separate cleanup PR.
+
+## Why the database can sleep (and why it matters)
+
+Neon's free plan sleeps the database after 5 minutes without queries and includes about 400 awake hours a month at the smallest size; going over pauses it until next month. **[A]** (Neon's pricing pages, Dec 2026)
+Two things would have kept it awake all month (about 730 hours) and taken the app down mid-month:
+- Render's health check runs every few seconds. `/api/healthz` queries the database, so Render uses the new **`/api/livez`**, which doesn't. `/api/healthz` still checks the database for people and scripts. **[V]**
+- The push timer queried every 30 seconds. **`PUSH_SCHEDULER_IN_PROCESS=quiet`** only queries right after start, at the next announcement or receipt time, right after an announcement is scheduled, cancelled or sent on this server, and otherwise once an hour. **[V]** (`test/push`: no database use between those times; still sends exactly once.)
+- **Follow-up for Release 2:** the data-cleanup timer (PR #11) checks every hour. That is about 2 awake hours a day; fine within the free hours, but it could be made quiet the same way when both PRs meet.
+During the congress the app is busy and the database stays awake anyway (expected).
+
+A small edge: if a deploy restarts the server in the exact second a scheduled announcement is being sent, that announcement could be sent again 10 minutes later. Don't deploy at the minute an announcement is due. **[V]** (`lib/push.ts` claim timeout)
+
+## Which Neon connection string
+
+Use the **direct** string (host without `-pooler`) for `DATABASE_URL`. The app is one long-running server with a small connection pool (pg default 10), and it takes a session-level lock at startup while seeding (`routes/conferences.ts`, conference-1 seed), which doesn't work reliably through Neon's pooled (PgBouncer) address. **[V]** (code) The copy script also needs the direct string.
+Keep `sslmode=require` as Neon gives it: the database driver already checks Neon's certificate fully with that setting **[V]**; it may log a notice suggesting `sslmode=verify-full`, which is equivalent today and can be used instead.
+
+## What stays the same, and known gaps
+
+- Image addresses in the database and in old phones don't change (`/api/storage/objects/uploads/<id>`). **[V]**
+- Conference logos and speaker photos uploaded in the dashboard are stored fine, but the image route only serves community photos, so those uploads don't display. This is the same on Replit today, not new (KNOWN_ISSUES #26). **[V]**
+- The unused `routes/storage.ts` (not mounted) still uses Replit's storage class directly; it can't run on either host. **[V]**
+- `map-calibrate` images now load from the repo on any host (Replit's paths are tried first). **[V]**
 
 ## Where the app's server address lives
 
-PR #6 does not change it (see the decision above). When the app is switched:
+PR #6 does not change it. When the app is switched:
 - `artifacts/conference-app/eas.json`: `EXPO_PUBLIC_DOMAIN` (host only, no https://) in `production` (inherited by `uoa-2026` and `uoa-2026-apk`), `sample-event` and `sample-event-preview`.
 - `events/uoa-2026/event.json` and `events/sample-event/event.json`: `serverDomain` (the fallback).
-- No other hard-coded host in `app/admin.tsx`, `app/exhibit-hall.tsx`, `app/voting.tsx`, `services/community.ts`, `services/pushNotifications.ts`, `components/CourseFeedback.tsx`: they all use `conferenceConfig.apiBaseUrl` (built from `EXPO_PUBLIC_DOMAIN` / `serverDomain`). **[V]**
-- `static-build/**` (old committed build output) still contains the Replit host about 140 times; not used by store builds, left unchanged (KNOWN_ISSUES #15).
-- Nothing on the server or in production was changed.
+- No other hard-coded host in the app code; everything uses `conferenceConfig.apiBaseUrl`. **[V]**
+- `static-build/**` (old committed build output) still contains the Replit host; not used by store builds, left unchanged (KNOWN_ISSUES #15).
+- This PR changes nothing under `artifacts/conference-app/`, so merging it starts **no** paid build. **[V]**
