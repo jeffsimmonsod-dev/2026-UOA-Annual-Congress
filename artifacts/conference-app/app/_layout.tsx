@@ -19,6 +19,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { PreviewSafeArea } from "@/components/PreviewSafeArea";
 import OnboardingModal from "@/components/OnboardingModal";
 import NotificationPromptModal from "@/components/NotificationPromptModal";
+import { BadgeProvider } from "@/context/BadgeContext";
 import { ConferenceDataProvider } from "@/context/ConferenceDataContext";
 import { ProfileProvider } from "@/context/ProfileContext";
 import { ScheduleProvider } from "@/context/ScheduleContext";
@@ -60,6 +61,9 @@ function RootLayoutNav() {
       <Stack.Screen name="admin" options={{ title: "Send Announcement" }} />
       {/* Opened by the round center button in the bottom bar (Release 2). */}
       <Stack.Screen name="connect" options={{ title: "My badge", presentation: "modal" }} />
+      <Stack.Screen name="badge/claim" options={{ title: "Claim your badge" }} />
+      <Stack.Screen name="badge/my-qr" options={{ title: "My QR" }} />
+      <Stack.Screen name="badge/privacy" options={{ title: "Privacy" }} />
     </Stack>
   );
 }
@@ -94,6 +98,7 @@ export default function RootLayout() {
             <ConferenceDataProvider>
             <ProfileProvider>
               <ScheduleProvider>
+                <BadgeProvider>
                 <GestureHandlerRootView style={{ flex: 1 }}>
                   <KeyboardProvider>
                     <RootLayoutNav />
@@ -101,6 +106,7 @@ export default function RootLayout() {
                     {Platform.OS !== "web" && <NotificationPromptModal />}
                   </KeyboardProvider>
                 </GestureHandlerRootView>
+                </BadgeProvider>
               </ScheduleProvider>
             </ProfileProvider>
           </ConferenceDataProvider>
