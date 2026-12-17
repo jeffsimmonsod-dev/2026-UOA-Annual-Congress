@@ -20,7 +20,10 @@
  * - Replit's storage is only READ. Nothing there is changed or deleted.
  * - Nothing in R2 is ever deleted or overwritten: a file already in R2 with
  *   the same size and fingerprint is skipped; one that differs is reported and
- *   left alone.
+ *   left alone. Every write also carries "If-None-Match: *", so R2 itself
+ *   refuses it if a file appeared at that path after the check (e.g. a photo
+ *   uploaded through the new server at that moment); that is then reported
+ *   like any other existing file.
  * - Safe to run again: it only copies what is still missing (e.g. a final
  *   top-up right before the switch).
  *
@@ -31,6 +34,7 @@
 
 import { createHash } from "node:crypto";
 import { createInterface } from "node:readline";
+import { pathToFileURL } from "node:url";
 import { HeadObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
 const MODE = process.argv.includes("--go") ? "copy" : process.argv.includes("--verify") ? "verify" : "dry-run";
@@ -63,6 +67,50 @@ function s3Client({ endpoint, accessKeyId, secretAccessKey, region }) {
 }
 
 const etagHex = (etag) => (etag ?? "").replace(/"/g, "").toLowerCase();
+
+/** Size and md5 of an object in the target bucket, or null if it isn't there. */
+export async function headTarget(target, bucket, key) {
+  try {
+    const h = await target.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+    return { size: Number(h.ContentLength), md5hex: etagHex(h.ETag).includes("-") ? null : etagHex(h.ETag) };
+  } catch (err) {
+    if (err?.name === "NotFound" || err?.$metadata?.httpStatusCode === 404) return null;
+    throw err;
+  }
+}
+
+/** Same file? Size must match; md5 too when both sides know it. */
+export const sameFile = (src, dst) => Boolean(dst) && dst.size === src.size && (!src.md5hex || !dst.md5hex || src.md5hex === dst.md5hex);
+
+const preconditionFailed = (err) => err?.name === "PreconditionFailed" || err?.$metadata?.httpStatusCode === 412;
+
+/**
+ * Copies one source file to `key` unless something is already there.
+ * Returns "skipped" (same file already there), "conflict" (a different file
+ * is there; left alone) or "copied". Never overwrites: the write is
+ * conditional (If-None-Match: *), so a file that appears between the check
+ * and the write makes R2 refuse the write (412) instead of replacing it.
+ */
+export async function copyOne(target, bucket, key, file) {
+  const existing = await headTarget(target, bucket, key);
+  if (sameFile(file, existing)) return "skipped";
+  if (existing) return "conflict";
+  const { bytes, contentType } = await file.read();
+  const md5 = createHash("md5").update(bytes).digest("hex");
+  if (file.md5hex && md5 !== file.md5hex) throw new Error(`Read of ${file.rel} came back damaged (fingerprint mismatch). Nothing more copied; run again.`);
+  try {
+    await target.send(new PutObjectCommand({
+      Bucket: bucket, Key: key, Body: bytes, ContentLength: bytes.length,
+      ContentType: contentType || file.contentType || "application/octet-stream",
+      IfNoneMatch: "*",
+    }));
+  } catch (err) {
+    if (!preconditionFailed(err)) throw err;
+    // Someone else wrote this path after our check. Keep theirs; say whether it's the same file.
+    return sameFile(file, await headTarget(target, bucket, key)) ? "skipped" : "conflict";
+  }
+  return "copied";
+}
 
 /** Lists source files under uploads/ as { rel, size, md5hex|null, contentType|null, read() }. */
 async function openSource() {
@@ -145,35 +193,27 @@ async function main() {
   console.log(`From: ${source.label} (read only)  ->  To: R2 bucket ${bucket}`);
   console.log(`Files under uploads/: ${source.files.length} (${(totalBytes / 1048576).toFixed(1)} MB)`);
 
-  const head = async (key) => {
-    try {
-      const h = await target.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
-      return { size: Number(h.ContentLength), md5hex: etagHex(h.ETag).includes("-") ? null : etagHex(h.ETag) };
-    } catch (err) {
-      if (err?.name === "NotFound" || err?.$metadata?.httpStatusCode === 404) return null;
-      throw err;
-    }
-  };
-  const same = (src, dst) => dst && dst.size === src.size && (!src.md5hex || !dst.md5hex || src.md5hex === dst.md5hex);
+  const head = (key) => headTarget(target, bucket, key);
+  const same = sameFile;
 
   let copied = 0, skipped = 0, conflicts = 0, toCopy = 0;
   if (MODE !== "verify") {
     for (const f of source.files) {
       const key = `${tPrefix}${f.rel}`;
-      const existing = await head(key);
-      if (same(f, existing)) { skipped++; continue; }
-      if (existing) { conflicts++; console.log(`CONFLICT  ${f.rel}: already in R2 with different content; left alone`); continue; }
-      toCopy++;
-      if (MODE === "dry-run") continue;
-      const { bytes, contentType } = await f.read();
-      const md5 = createHash("md5").update(bytes).digest("hex");
-      if (f.md5hex && md5 !== f.md5hex) throw new Error(`Read of ${f.rel} came back damaged (fingerprint mismatch). Nothing more copied; run again.`);
-      await target.send(new PutObjectCommand({
-        Bucket: bucket, Key: key, Body: bytes, ContentLength: bytes.length,
-        ContentType: contentType || f.contentType || "application/octet-stream",
-      }));
-      copied++;
-      if (copied % 50 === 0) console.log(`  ...${copied} copied`);
+      if (MODE === "dry-run") {
+        const existing = await head(key);
+        if (same(f, existing)) skipped++;
+        else if (existing) { conflicts++; console.log(`CONFLICT  ${f.rel}: already in R2 with different content; left alone`); }
+        else toCopy++;
+        continue;
+      }
+      const result = await copyOne(target, bucket, key, f);
+      if (result === "skipped") skipped++;
+      else if (result === "conflict") { conflicts++; console.log(`CONFLICT  ${f.rel}: already in R2 with different content; left alone`); }
+      else {
+        copied++;
+        if (copied % 50 === 0) console.log(`  ...${copied} copied`);
+      }
     }
   }
   if (MODE === "dry-run") {
@@ -195,7 +235,10 @@ async function main() {
   return bad || conflicts ? 1 : 0;
 }
 
-main().then((code) => process.exit(code), (err) => {
-  console.error(`Stopped: ${err.message}`);
-  process.exit(1);
-});
+// Run only when started as a program (the tests import copyOne instead).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().then((code) => process.exit(code), (err) => {
+    console.error(`Stopped: ${err.message}`);
+    process.exit(1);
+  });
+}
