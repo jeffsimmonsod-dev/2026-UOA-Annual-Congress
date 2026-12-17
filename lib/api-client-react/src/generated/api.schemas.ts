@@ -5,6 +5,524 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface RetentionRuleInput {
+  ruleId?: string;
+}
+
+export type RetentionManualRunInputConfirm =
+  (typeof RetentionManualRunInputConfirm)[keyof typeof RetentionManualRunInputConfirm];
+
+export const RetentionManualRunInputConfirm = {
+  CLEAR: "CLEAR",
+} as const;
+
+export interface RetentionManualRunInput {
+  ruleId: string;
+  confirm: RetentionManualRunInputConfirm;
+  pin: string;
+}
+
+export type RetentionRuleStatus =
+  (typeof RetentionRuleStatus)[keyof typeof RetentionRuleStatus];
+
+export const RetentionRuleStatus = {
+  upcoming: "upcoming",
+  due: "due",
+  paused: "paused",
+  done: "done",
+} as const;
+
+export type RetentionRulePreview = { [key: string]: number };
+
+export type RetentionRuleRunsItemTrigger =
+  (typeof RetentionRuleRunsItemTrigger)[keyof typeof RetentionRuleRunsItemTrigger];
+
+export const RetentionRuleRunsItemTrigger = {
+  scheduled: "scheduled",
+  manual: "manual",
+} as const;
+
+export type RetentionRuleRunsItemCounts = { [key: string]: number };
+
+export type RetentionRuleRunsItem = {
+  trigger: RetentionRuleRunsItemTrigger;
+  counts: RetentionRuleRunsItemCounts;
+  ranAt: string;
+};
+
+export interface RetentionRule {
+  id: string;
+  title: string;
+  description: string;
+  runsAt: string;
+  status: RetentionRuleStatus;
+  paused: boolean;
+  preview: RetentionRulePreview;
+  runs: RetentionRuleRunsItem[];
+}
+
+export interface RetentionOverview {
+  scheduled: boolean;
+  enabled: boolean;
+  label?: string;
+  approvedBy?: string;
+  paused?: boolean;
+  exhibitorScanningClosesAt?: string;
+  exhibitorExportClosesAt?: string;
+  /** Every rule touches only rows created before this time, so a reused conference id keeps the next year's data. */
+  dataCreatedBefore?: string;
+  rules?: RetentionRule[];
+}
+
+export interface Exhibitor {
+  id: number;
+  companyName: string;
+  /** @nullable */
+  boothId?: number | null;
+  /** @nullable */
+  contactEmail?: string | null;
+  /** Last 3 characters of the current code */
+  codeHint: string;
+  /** @nullable */
+  disabledAt?: string | null;
+  /** @nullable */
+  agreementVersion?: string | null;
+  /** @nullable */
+  agreementAcceptedAt?: string | null;
+  leadCount: number;
+  createdAt?: string;
+}
+
+export interface ExhibitorList {
+  exhibitors: Exhibitor[];
+}
+
+export interface ExhibitorEnvelope {
+  exhibitor: Exhibitor;
+}
+
+export interface ExhibitorWithCode {
+  exhibitor: Exhibitor;
+  /** XXXXX-XXXXX, shown once */
+  accessCode: string;
+}
+
+export interface ExhibitorInput {
+  companyName?: string;
+  /** @nullable */
+  boothId?: number | null;
+  /** @nullable */
+  contactEmail?: string | null;
+}
+
+export type ExhibitorScanTotalsPerExhibitorItem = {
+  id: number;
+  companyName: string;
+  leads: number;
+  fullProfileLeads: number;
+};
+
+export interface ExhibitorScanTotals {
+  totalLeads: number;
+  attendeesScannedByExhibitors: number;
+  perExhibitor: ExhibitorScanTotalsPerExhibitorItem[];
+}
+
+export interface ExhibitorLoginInput {
+  code: string;
+}
+
+export interface ExhibitorLoginResult {
+  exhibitorToken: string;
+  companyName: string;
+  agreementAccepted: boolean;
+  agreementVersion: string;
+  /** @nullable */
+  exportDeadline?: string | null;
+}
+
+export interface ExhibitorMe {
+  companyName: string;
+  agreementAccepted: boolean;
+  /** @nullable */
+  agreementAcceptedAt?: string | null;
+  agreementVersion: string;
+  scanningOpen: boolean;
+  /** @nullable */
+  exportDeadline?: string | null;
+}
+
+export type LeadAgreementItemsItem = {
+  heading: string;
+  text: string;
+};
+
+export interface LeadAgreement {
+  version: string;
+  title: string;
+  subtitle: string;
+  intro: string;
+  items: LeadAgreementItemsItem[];
+  checkboxLabel: string;
+}
+
+export interface LeadAgreementAcceptInput {
+  version: string;
+  agreed: boolean;
+}
+
+export type LeadPrivacyLevelAtScan =
+  (typeof LeadPrivacyLevelAtScan)[keyof typeof LeadPrivacyLevelAtScan];
+
+export const LeadPrivacyLevelAtScan = {
+  name: "name",
+  full: "full",
+} as const;
+
+/**
+ * @nullable
+ */
+export type LeadRating = (typeof LeadRating)[keyof typeof LeadRating] | null;
+
+export const LeadRating = {
+  hot: "hot",
+  warm: "warm",
+  cold: "cold",
+} as const;
+
+export interface Lead {
+  id: number;
+  firstName: string;
+  lastName: string;
+  /** @nullable */
+  credentials?: string | null;
+  /** @nullable */
+  practice?: string | null;
+  /** @nullable */
+  city?: string | null;
+  /**
+   * Only when the attendee chose Full profile
+   * @nullable
+   */
+  email?: string | null;
+  /**
+   * Only when the attendee chose Full profile
+   * @nullable
+   */
+  phone?: string | null;
+  privacyLevelAtScan: LeadPrivacyLevelAtScan;
+  /** @nullable */
+  note?: string | null;
+  /** @nullable */
+  rating?: LeadRating;
+  scannedAt: string;
+  updatedAt?: string;
+}
+
+export interface LeadList {
+  leads: Lead[];
+  agreement: LeadAgreement;
+}
+
+/**
+ * @nullable
+ */
+export type LeadScanInputRating =
+  | (typeof LeadScanInputRating)[keyof typeof LeadScanInputRating]
+  | null;
+
+export const LeadScanInputRating = {
+  hot: "hot",
+  warm: "warm",
+  cold: "cold",
+} as const;
+
+export interface LeadScanInput {
+  /** UOA1:<conferenceId>:<CODE> or a typed badge code */
+  code: string;
+  /** @nullable */
+  note?: string | null;
+  /** @nullable */
+  rating?: LeadScanInputRating;
+}
+
+export type SharedCardLevel =
+  (typeof SharedCardLevel)[keyof typeof SharedCardLevel];
+
+export const SharedCardLevel = {
+  name: "name",
+  full: "full",
+} as const;
+
+/**
+ * Hidden -> {sharing:false}. Name only -> name, credentials, practice, city. Full adds email and phone.
+ */
+export interface SharedCard {
+  sharing: boolean;
+  level?: SharedCardLevel;
+  firstName?: string;
+  lastName?: string;
+  /** @nullable */
+  credentials?: string | null;
+  /** @nullable */
+  practice?: string | null;
+  /** @nullable */
+  city?: string | null;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  phone?: string | null;
+}
+
+export interface LeadScanResult {
+  saved: boolean;
+  card: SharedCard;
+  lead?: Lead;
+}
+
+/**
+ * @nullable
+ */
+export type LeadUpdateInputRating =
+  | (typeof LeadUpdateInputRating)[keyof typeof LeadUpdateInputRating]
+  | null;
+
+export const LeadUpdateInputRating = {
+  hot: "hot",
+  warm: "warm",
+  cold: "cold",
+} as const;
+
+export interface LeadUpdateInput {
+  /** @nullable */
+  note?: string | null;
+  /** @nullable */
+  rating?: LeadUpdateInputRating;
+}
+
+export type PrivacyLevel = (typeof PrivacyLevel)[keyof typeof PrivacyLevel];
+
+export const PrivacyLevel = {
+  hidden: "hidden",
+  name: "name",
+  full: "full",
+} as const;
+
+export interface PrivacyLevelInput {
+  level: PrivacyLevel;
+}
+
+export interface BadgeIdsInput {
+  ids: number[];
+}
+
+export interface AttendeeProfileInput {
+  /** @nullable */
+  practice?: string | null;
+  /** @nullable */
+  city?: string | null;
+  /** @nullable */
+  phone?: string | null;
+  /** @nullable */
+  email?: string | null;
+}
+
+/**
+ * Only a name is required on import (firstName/lastName, or fullName). Empty cells never wipe stored values.
+ */
+export interface RegistrantFields {
+  firstName?: string;
+  lastName?: string;
+  fullName?: string;
+  /** @nullable */
+  credentials?: string | null;
+  /** @nullable */
+  practice?: string | null;
+  /** @nullable */
+  city?: string | null;
+  /** @nullable */
+  state?: string | null;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  phone?: string | null;
+  /** @nullable */
+  attendeeType?: string | null;
+}
+
+export type RegistrantAddInput = RegistrantFields & {
+  /** Add even if someone with the same name exists */
+  force?: boolean;
+};
+
+export interface RegistrantImportInput {
+  /**
+   * @minItems 1
+   * @maxItems 5000
+   */
+  rows: RegistrantFields[];
+}
+
+export type RegistrantImportRowStatus =
+  (typeof RegistrantImportRowStatus)[keyof typeof RegistrantImportRowStatus];
+
+export const RegistrantImportRowStatus = {
+  new: "new",
+  update: "update",
+  unchanged: "unchanged",
+  skipped: "skipped",
+  duplicate_in_file: "duplicate_in_file",
+} as const;
+
+export interface RegistrantImportRow {
+  index: number;
+  status: RegistrantImportRowStatus;
+  matchKey?: string;
+  error?: string;
+  matchId?: number;
+  changes?: string[];
+  possibleDuplicateOf?: number[];
+  possibleDuplicateRows?: number[];
+  mergesInto?: number;
+}
+
+export type RegistrantImportResultCounts = {
+  total: number;
+  new: number;
+  update: number;
+  unchanged: number;
+  skipped: number;
+  duplicate_in_file: number;
+  possibleDuplicates: number;
+};
+
+export interface RegistrantImportResult {
+  counts: RegistrantImportResultCounts;
+  rows: RegistrantImportRow[];
+}
+
+export type RegistrantSource =
+  (typeof RegistrantSource)[keyof typeof RegistrantSource];
+
+export const RegistrantSource = {
+  import: "import",
+  late_add: "late_add",
+} as const;
+
+export interface Registrant {
+  id: number;
+  firstName: string;
+  lastName: string;
+  /** @nullable */
+  credentials?: string | null;
+  /** @nullable */
+  practice?: string | null;
+  /** @nullable */
+  city?: string | null;
+  /** @nullable */
+  state?: string | null;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  phone?: string | null;
+  attendeeType: string;
+  source: RegistrantSource;
+  privacyLevel: PrivacyLevel;
+  /** XXXX-XXXX (admin only) */
+  badgeCode: string;
+  /** @nullable */
+  claimedAt?: string | null;
+  /** @nullable */
+  printedAt?: string | null;
+  /** @nullable */
+  voidedAt?: string | null;
+  /** @nullable */
+  detailsDeletedAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type RegistrantPageCounts = {
+  total: number;
+  unprinted: number;
+  claimed: number;
+  voided: number;
+};
+
+export interface RegistrantPage {
+  people: Registrant[];
+  page: number;
+  pageSize: number;
+  totalMatching: number;
+  counts: RegistrantPageCounts;
+}
+
+export type BadgePrintInputFilter =
+  (typeof BadgePrintInputFilter)[keyof typeof BadgePrintInputFilter];
+
+export const BadgePrintInputFilter = {
+  unprinted: "unprinted",
+  all: "all",
+  type: "type",
+  ids: "ids",
+} as const;
+
+export interface BadgePrintInput {
+  filter?: BadgePrintInputFilter;
+  type?: string;
+  ids?: number[];
+}
+
+export interface BadgePrintItem {
+  id: number;
+  firstName: string;
+  lastName: string;
+  /** @nullable */
+  credentials?: string | null;
+  /** @nullable */
+  practice?: string | null;
+  /** @nullable */
+  city?: string | null;
+  attendeeType: string;
+  code: string;
+  /** SVG of the QR for UOA1:<conferenceId>:<CODE> */
+  qrSvg: string;
+  /** @nullable */
+  printedAt?: string | null;
+}
+
+export interface BadgeCodeInput {
+  /** Scanned payload UOA1:<conferenceId>:<CODE> or a typed code (case and dashes ignored) */
+  code: string;
+}
+
+export interface AttendeeMe {
+  firstName: string;
+  lastName: string;
+  /** @nullable */
+  credentials?: string | null;
+  /** @nullable */
+  practice?: string | null;
+  /** @nullable */
+  city?: string | null;
+  /** @nullable */
+  state?: string | null;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  phone?: string | null;
+  attendeeType: string;
+  privacyLevel: PrivacyLevel;
+  /** Has seen the consent screen */
+  privacyConfirmed: boolean;
+  badgeCode: string;
+  qrPayload: string;
+}
+
+export type DirectoryPerson = SharedCard & {
+  id: number;
+};
+
 export interface CommunityProfileInput {
   sessionToken: string;
   /**
@@ -664,6 +1182,16 @@ export type CommunitySessionTokenParameter = string;
 
 export type AdminPinParameter = string;
 
+/**
+ * Signed attendee session from POST /badges/claim; stops working when the badge is released, re-issued or voided.
+ */
+export type AttendeeTokenParameter = string;
+
+/**
+ * Signed exhibitor session from POST /exhibitor/login (4 days; ends when the code is disabled or regenerated).
+ */
+export type ExhibitorTokenParameter = string;
+
 export type GetConferencePhotoObjectParams = {
   /**
    * @minimum 1
@@ -750,4 +1278,82 @@ export type ListCommunityAdminActionsParams = {
 export type UpdateCommunitySettings200 = {
   /** @nullable */
   cutoffAt: string | null;
+};
+
+export type ListRegistrantsParams = {
+  q?: string;
+  status?: ListRegistrantsStatus;
+  type?: string;
+  /**
+   * @minimum 1
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  pageSize?: number;
+};
+
+export type ListRegistrantsStatus =
+  (typeof ListRegistrantsStatus)[keyof typeof ListRegistrantsStatus];
+
+export const ListRegistrantsStatus = {
+  all: "all",
+  unprinted: "unprinted",
+  claimed: "claimed",
+  unclaimed: "unclaimed",
+  voided: "voided",
+} as const;
+
+export type ListRegistrantEvents200EventsItem = {
+  event: string;
+  actor: string;
+  createdAt: string;
+};
+
+export type ListRegistrantEvents200 = {
+  events: ListRegistrantEvents200EventsItem[];
+};
+
+export type GetBadgePrintData200 = {
+  badges: BadgePrintItem[];
+};
+
+export type MarkBadgesPrinted200 = {
+  marked: number;
+};
+
+export type LookupBadge200 = {
+  firstName: string;
+  lastName: string;
+};
+
+export type ClaimBadge200 = {
+  attendeeToken: string;
+  me: AttendeeMe;
+};
+
+export type GetAttendeeDirectoryParams = {
+  q?: string;
+  /**
+   * @minimum 1
+   */
+  page?: number;
+};
+
+export type GetAttendeeDirectory200 = {
+  people: DirectoryPerson[];
+  page: number;
+  hasMore: boolean;
+};
+
+export type GetPeopleWhoScannedMe200ScansItem = {
+  kind: string;
+  name: string;
+  scannedAt: string;
+};
+
+export type GetPeopleWhoScannedMe200 = {
+  scans: GetPeopleWhoScannedMe200ScansItem[];
 };

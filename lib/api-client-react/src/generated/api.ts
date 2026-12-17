@@ -19,7 +19,13 @@ import type {
 import type {
   AdminPinInput,
   AdminVerifyResult,
+  AttendeeMe,
+  AttendeeProfileInput,
+  BadgeCodeInput,
+  BadgeIdsInput,
+  BadgePrintInput,
   BulkImportResult,
+  ClaimBadge200,
   CommunityAdminActionPage,
   CommunityAdminData,
   CommunityDeleteInput,
@@ -44,24 +50,58 @@ import type {
   CreateCommunityDiscussion201,
   CreateCommunityReply201,
   CreatePhotoComment201,
+  ExhibitorEnvelope,
+  ExhibitorInput,
+  ExhibitorList,
+  ExhibitorLoginInput,
+  ExhibitorLoginResult,
+  ExhibitorMe,
+  ExhibitorScanTotals,
+  ExhibitorWithCode,
+  GetAttendeeDirectory200,
+  GetAttendeeDirectoryParams,
+  GetBadgePrintData200,
   GetCommunityDiscussion200,
   GetCommunityDiscussionParams,
   GetCommunityLeaderboardParams,
   GetConferencePhotoObjectParams,
+  GetPeopleWhoScannedMe200,
   HealthStatus,
+  Lead,
+  LeadAgreement,
+  LeadAgreementAcceptInput,
+  LeadList,
+  LeadScanInput,
+  LeadScanResult,
+  LeadUpdateInput,
   ListCommunityAdminActionsParams,
   ListCommunityDiscussions200,
   ListCommunityDiscussionsParams,
   ListPhotoComments200,
   ListPhotoCommentsParams,
+  ListRegistrantEvents200,
+  ListRegistrantsParams,
+  LookupBadge200,
+  MarkBadgesPrinted200,
+  PrivacyLevelInput,
   PushNotificationInput,
   PushSendResult,
   PushStats,
+  Registrant,
+  RegistrantAddInput,
+  RegistrantFields,
+  RegistrantImportInput,
+  RegistrantImportResult,
+  RegistrantPage,
+  RetentionManualRunInput,
+  RetentionOverview,
+  RetentionRuleInput,
   SaveCommunityProfile200,
   Session,
   SessionBulkInput,
   SessionList,
   SessionUpdate,
+  SharedCard,
   Speaker,
   SpeakerBulkInput,
   SpeakerList,
@@ -3952,4 +3992,3558 @@ export const useUpdateCommunitySettings = <
   TContext
 > => {
   return useMutation(getUpdateCommunitySettingsMutationOptions(options));
+};
+
+/**
+ * @summary Show what importing this whole file would do (writes nothing). Up to 5,000 rows in one call (3 MB body limit on this route).
+ */
+export const getPreviewRegistrantImportUrl = () => {
+  return `/api/registrants/import/preview`;
+};
+
+export const previewRegistrantImport = async (
+  registrantImportInput: RegistrantImportInput,
+  options?: RequestInit,
+): Promise<RegistrantImportResult> => {
+  return customFetch<RegistrantImportResult>(getPreviewRegistrantImportUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(registrantImportInput),
+  });
+};
+
+export const getPreviewRegistrantImportMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewRegistrantImport>>,
+    TError,
+    { data: BodyType<RegistrantImportInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof previewRegistrantImport>>,
+  TError,
+  { data: BodyType<RegistrantImportInput> },
+  TContext
+> => {
+  const mutationKey = ["previewRegistrantImport"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof previewRegistrantImport>>,
+    { data: BodyType<RegistrantImportInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return previewRegistrantImport(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PreviewRegistrantImportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof previewRegistrantImport>>
+>;
+export type PreviewRegistrantImportMutationBody =
+  BodyType<RegistrantImportInput>;
+export type PreviewRegistrantImportMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Show what importing this whole file would do (writes nothing). Up to 5,000 rows in one call (3 MB body limit on this route).
+ */
+export const usePreviewRegistrantImport = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewRegistrantImport>>,
+    TError,
+    { data: BodyType<RegistrantImportInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof previewRegistrantImport>>,
+  TError,
+  { data: BodyType<RegistrantImportInput> },
+  TContext
+> => {
+  return useMutation(getPreviewRegistrantImportMutationOptions(options));
+};
+
+/**
+ * @summary Save the whole file (up to 5,000 rows) in one transaction. Re-imports never change codes or delete anyone.
+ */
+export const getCommitRegistrantImportUrl = () => {
+  return `/api/registrants/import/commit`;
+};
+
+export const commitRegistrantImport = async (
+  registrantImportInput: RegistrantImportInput,
+  options?: RequestInit,
+): Promise<RegistrantImportResult> => {
+  return customFetch<RegistrantImportResult>(getCommitRegistrantImportUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(registrantImportInput),
+  });
+};
+
+export const getCommitRegistrantImportMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof commitRegistrantImport>>,
+    TError,
+    { data: BodyType<RegistrantImportInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof commitRegistrantImport>>,
+  TError,
+  { data: BodyType<RegistrantImportInput> },
+  TContext
+> => {
+  const mutationKey = ["commitRegistrantImport"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof commitRegistrantImport>>,
+    { data: BodyType<RegistrantImportInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return commitRegistrantImport(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CommitRegistrantImportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof commitRegistrantImport>>
+>;
+export type CommitRegistrantImportMutationBody =
+  BodyType<RegistrantImportInput>;
+export type CommitRegistrantImportMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Save the whole file (up to 5,000 rows) in one transaction. Re-imports never change codes or delete anyone.
+ */
+export const useCommitRegistrantImport = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof commitRegistrantImport>>,
+    TError,
+    { data: BodyType<RegistrantImportInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof commitRegistrantImport>>,
+  TError,
+  { data: BodyType<RegistrantImportInput> },
+  TContext
+> => {
+  return useMutation(getCommitRegistrantImportMutationOptions(options));
+};
+
+export const getListRegistrantsUrl = (params?: ListRegistrantsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/registrants?${stringifiedParams}`
+    : `/api/registrants`;
+};
+
+export const listRegistrants = async (
+  params?: ListRegistrantsParams,
+  options?: RequestInit,
+): Promise<RegistrantPage> => {
+  return customFetch<RegistrantPage>(getListRegistrantsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListRegistrantsQueryKey = (params?: ListRegistrantsParams) => {
+  return [`/api/registrants`, ...(params ? [params] : [])] as const;
+};
+
+export const getListRegistrantsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listRegistrants>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListRegistrantsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listRegistrants>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListRegistrantsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listRegistrants>>> = ({
+    signal,
+  }) => listRegistrants(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listRegistrants>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListRegistrantsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listRegistrants>>
+>;
+export type ListRegistrantsQueryError = ErrorType<unknown>;
+
+export function useListRegistrants<
+  TData = Awaited<ReturnType<typeof listRegistrants>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListRegistrantsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listRegistrants>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListRegistrantsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Add one person at the desk. 409 with code possible_duplicate unless force is true.
+ */
+export const getAddRegistrantUrl = () => {
+  return `/api/registrants`;
+};
+
+export const addRegistrant = async (
+  registrantAddInput: RegistrantAddInput,
+  options?: RequestInit,
+): Promise<Registrant> => {
+  return customFetch<Registrant>(getAddRegistrantUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(registrantAddInput),
+  });
+};
+
+export const getAddRegistrantMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addRegistrant>>,
+    TError,
+    { data: BodyType<RegistrantAddInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addRegistrant>>,
+  TError,
+  { data: BodyType<RegistrantAddInput> },
+  TContext
+> => {
+  const mutationKey = ["addRegistrant"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addRegistrant>>,
+    { data: BodyType<RegistrantAddInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return addRegistrant(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddRegistrantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof addRegistrant>>
+>;
+export type AddRegistrantMutationBody = BodyType<RegistrantAddInput>;
+export type AddRegistrantMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Add one person at the desk. 409 with code possible_duplicate unless force is true.
+ */
+export const useAddRegistrant = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addRegistrant>>,
+    TError,
+    { data: BodyType<RegistrantAddInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof addRegistrant>>,
+  TError,
+  { data: BodyType<RegistrantAddInput> },
+  TContext
+> => {
+  return useMutation(getAddRegistrantMutationOptions(options));
+};
+
+export const getUpdateRegistrantUrl = (id: number) => {
+  return `/api/registrants/${id}`;
+};
+
+export const updateRegistrant = async (
+  id: number,
+  registrantFields: RegistrantFields,
+  options?: RequestInit,
+): Promise<Registrant> => {
+  return customFetch<Registrant>(getUpdateRegistrantUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(registrantFields),
+  });
+};
+
+export const getUpdateRegistrantMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateRegistrant>>,
+    TError,
+    { id: number; data: BodyType<RegistrantFields> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateRegistrant>>,
+  TError,
+  { id: number; data: BodyType<RegistrantFields> },
+  TContext
+> => {
+  const mutationKey = ["updateRegistrant"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateRegistrant>>,
+    { id: number; data: BodyType<RegistrantFields> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateRegistrant(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateRegistrantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateRegistrant>>
+>;
+export type UpdateRegistrantMutationBody = BodyType<RegistrantFields>;
+export type UpdateRegistrantMutationError = ErrorType<unknown>;
+
+export const useUpdateRegistrant = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateRegistrant>>,
+    TError,
+    { id: number; data: BodyType<RegistrantFields> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateRegistrant>>,
+  TError,
+  { id: number; data: BodyType<RegistrantFields> },
+  TContext
+> => {
+  return useMutation(getUpdateRegistrantMutationOptions(options));
+};
+
+/**
+ * @summary Hide this person everywhere and end any phone session (row kept)
+ */
+export const getVoidRegistrantUrl = (id: number) => {
+  return `/api/registrants/${id}/void`;
+};
+
+export const voidRegistrant = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Registrant> => {
+  return customFetch<Registrant>(getVoidRegistrantUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getVoidRegistrantMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof voidRegistrant>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof voidRegistrant>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["voidRegistrant"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof voidRegistrant>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return voidRegistrant(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VoidRegistrantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof voidRegistrant>>
+>;
+
+export type VoidRegistrantMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Hide this person everywhere and end any phone session (row kept)
+ */
+export const useVoidRegistrant = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof voidRegistrant>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof voidRegistrant>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getVoidRegistrantMutationOptions(options));
+};
+
+export const getRestoreRegistrantUrl = (id: number) => {
+  return `/api/registrants/${id}/restore`;
+};
+
+export const restoreRegistrant = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Registrant> => {
+  return customFetch<Registrant>(getRestoreRegistrantUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRestoreRegistrantMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restoreRegistrant>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof restoreRegistrant>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["restoreRegistrant"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof restoreRegistrant>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return restoreRegistrant(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RestoreRegistrantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof restoreRegistrant>>
+>;
+
+export type RestoreRegistrantMutationError = ErrorType<unknown>;
+
+export const useRestoreRegistrant = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restoreRegistrant>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof restoreRegistrant>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getRestoreRegistrantMutationOptions(options));
+};
+
+/**
+ * @summary Release the claim so the person can claim on a new phone; the old phone loses access
+ */
+export const getReleaseRegistrantClaimUrl = (id: number) => {
+  return `/api/registrants/${id}/release`;
+};
+
+export const releaseRegistrantClaim = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Registrant> => {
+  return customFetch<Registrant>(getReleaseRegistrantClaimUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getReleaseRegistrantClaimMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof releaseRegistrantClaim>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof releaseRegistrantClaim>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["releaseRegistrantClaim"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof releaseRegistrantClaim>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return releaseRegistrantClaim(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReleaseRegistrantClaimMutationResult = NonNullable<
+  Awaited<ReturnType<typeof releaseRegistrantClaim>>
+>;
+
+export type ReleaseRegistrantClaimMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Release the claim so the person can claim on a new phone; the old phone loses access
+ */
+export const useReleaseRegistrantClaim = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof releaseRegistrantClaim>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof releaseRegistrantClaim>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getReleaseRegistrantClaimMutationOptions(options));
+};
+
+/**
+ * @summary New code for a lost or photographed badge (old code stops working, claim released, reprint needed)
+ */
+export const getIssueNewBadgeCodeUrl = (id: number) => {
+  return `/api/registrants/${id}/new-code`;
+};
+
+export const issueNewBadgeCode = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Registrant> => {
+  return customFetch<Registrant>(getIssueNewBadgeCodeUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getIssueNewBadgeCodeMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof issueNewBadgeCode>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof issueNewBadgeCode>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["issueNewBadgeCode"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof issueNewBadgeCode>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return issueNewBadgeCode(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type IssueNewBadgeCodeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof issueNewBadgeCode>>
+>;
+
+export type IssueNewBadgeCodeMutationError = ErrorType<unknown>;
+
+/**
+ * @summary New code for a lost or photographed badge (old code stops working, claim released, reprint needed)
+ */
+export const useIssueNewBadgeCode = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof issueNewBadgeCode>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof issueNewBadgeCode>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getIssueNewBadgeCodeMutationOptions(options));
+};
+
+export const getListRegistrantEventsUrl = (id: number) => {
+  return `/api/registrants/${id}/events`;
+};
+
+export const listRegistrantEvents = async (
+  id: number,
+  options?: RequestInit,
+): Promise<ListRegistrantEvents200> => {
+  return customFetch<ListRegistrantEvents200>(getListRegistrantEventsUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListRegistrantEventsQueryKey = (id: number) => {
+  return [`/api/registrants/${id}/events`] as const;
+};
+
+export const getListRegistrantEventsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listRegistrantEvents>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listRegistrantEvents>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListRegistrantEventsQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listRegistrantEvents>>
+  > = ({ signal }) => listRegistrantEvents(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listRegistrantEvents>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListRegistrantEventsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listRegistrantEvents>>
+>;
+export type ListRegistrantEventsQueryError = ErrorType<unknown>;
+
+export function useListRegistrantEvents<
+  TData = Awaited<ReturnType<typeof listRegistrantEvents>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listRegistrantEvents>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListRegistrantEventsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary CSV of the list with claim status (no badge codes; spreadsheet-safe)
+ */
+export const getExportRegistrantsUrl = () => {
+  return `/api/registrants/export`;
+};
+
+export const exportRegistrants = async (
+  options?: RequestInit,
+): Promise<string> => {
+  return customFetch<string>(getExportRegistrantsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getExportRegistrantsQueryKey = () => {
+  return [`/api/registrants/export`] as const;
+};
+
+export const getExportRegistrantsQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportRegistrants>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof exportRegistrants>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getExportRegistrantsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof exportRegistrants>>
+  > = ({ signal }) => exportRegistrants({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportRegistrants>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ExportRegistrantsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof exportRegistrants>>
+>;
+export type ExportRegistrantsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary CSV of the list with claim status (no badge codes; spreadsheet-safe)
+ */
+
+export function useExportRegistrants<
+  TData = Awaited<ReturnType<typeof exportRegistrants>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof exportRegistrants>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getExportRegistrantsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Badge data with a server-made QR SVG (error correction M). At most 600 per call.
+ */
+export const getGetBadgePrintDataUrl = () => {
+  return `/api/registrants/print`;
+};
+
+export const getBadgePrintData = async (
+  badgePrintInput: BadgePrintInput,
+  options?: RequestInit,
+): Promise<GetBadgePrintData200> => {
+  return customFetch<GetBadgePrintData200>(getGetBadgePrintDataUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(badgePrintInput),
+  });
+};
+
+export const getGetBadgePrintDataMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getBadgePrintData>>,
+    TError,
+    { data: BodyType<BadgePrintInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof getBadgePrintData>>,
+  TError,
+  { data: BodyType<BadgePrintInput> },
+  TContext
+> => {
+  const mutationKey = ["getBadgePrintData"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof getBadgePrintData>>,
+    { data: BodyType<BadgePrintInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return getBadgePrintData(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GetBadgePrintDataMutationResult = NonNullable<
+  Awaited<ReturnType<typeof getBadgePrintData>>
+>;
+export type GetBadgePrintDataMutationBody = BodyType<BadgePrintInput>;
+export type GetBadgePrintDataMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Badge data with a server-made QR SVG (error correction M). At most 600 per call.
+ */
+export const useGetBadgePrintData = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getBadgePrintData>>,
+    TError,
+    { data: BodyType<BadgePrintInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof getBadgePrintData>>,
+  TError,
+  { data: BodyType<BadgePrintInput> },
+  TContext
+> => {
+  return useMutation(getGetBadgePrintDataMutationOptions(options));
+};
+
+/**
+ * @summary Call only after staff confirm "Printed OK"
+ */
+export const getMarkBadgesPrintedUrl = () => {
+  return `/api/registrants/mark-printed`;
+};
+
+export const markBadgesPrinted = async (
+  badgeIdsInput: BadgeIdsInput,
+  options?: RequestInit,
+): Promise<MarkBadgesPrinted200> => {
+  return customFetch<MarkBadgesPrinted200>(getMarkBadgesPrintedUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(badgeIdsInput),
+  });
+};
+
+export const getMarkBadgesPrintedMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markBadgesPrinted>>,
+    TError,
+    { data: BodyType<BadgeIdsInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof markBadgesPrinted>>,
+  TError,
+  { data: BodyType<BadgeIdsInput> },
+  TContext
+> => {
+  const mutationKey = ["markBadgesPrinted"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof markBadgesPrinted>>,
+    { data: BodyType<BadgeIdsInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return markBadgesPrinted(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MarkBadgesPrintedMutationResult = NonNullable<
+  Awaited<ReturnType<typeof markBadgesPrinted>>
+>;
+export type MarkBadgesPrintedMutationBody = BodyType<BadgeIdsInput>;
+export type MarkBadgesPrintedMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Call only after staff confirm "Printed OK"
+ */
+export const useMarkBadgesPrinted = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markBadgesPrinted>>,
+    TError,
+    { data: BodyType<BadgeIdsInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof markBadgesPrinted>>,
+  TError,
+  { data: BodyType<BadgeIdsInput> },
+  TContext
+> => {
+  return useMutation(getMarkBadgesPrintedMutationOptions(options));
+};
+
+/**
+ * @summary "Is this you?" Returns the name for an unclaimed code. Failed attempts are limited per IP.
+ */
+export const getLookupBadgeUrl = () => {
+  return `/api/badges/lookup`;
+};
+
+export const lookupBadge = async (
+  badgeCodeInput: BadgeCodeInput,
+  options?: RequestInit,
+): Promise<LookupBadge200> => {
+  return customFetch<LookupBadge200>(getLookupBadgeUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(badgeCodeInput),
+  });
+};
+
+export const getLookupBadgeMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof lookupBadge>>,
+    TError,
+    { data: BodyType<BadgeCodeInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof lookupBadge>>,
+  TError,
+  { data: BodyType<BadgeCodeInput> },
+  TContext
+> => {
+  const mutationKey = ["lookupBadge"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof lookupBadge>>,
+    { data: BodyType<BadgeCodeInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return lookupBadge(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LookupBadgeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof lookupBadge>>
+>;
+export type LookupBadgeMutationBody = BodyType<BadgeCodeInput>;
+export type LookupBadgeMutationError = ErrorType<void>;
+
+/**
+ * @summary "Is this you?" Returns the name for an unclaimed code. Failed attempts are limited per IP.
+ */
+export const useLookupBadge = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof lookupBadge>>,
+    TError,
+    { data: BodyType<BadgeCodeInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof lookupBadge>>,
+  TError,
+  { data: BodyType<BadgeCodeInput> },
+  TContext
+> => {
+  return useMutation(getLookupBadgeMutationOptions(options));
+};
+
+/**
+ * @summary Claim the badge on this phone; exactly one phone can win
+ */
+export const getClaimBadgeUrl = () => {
+  return `/api/badges/claim`;
+};
+
+export const claimBadge = async (
+  badgeCodeInput: BadgeCodeInput,
+  options?: RequestInit,
+): Promise<ClaimBadge200> => {
+  return customFetch<ClaimBadge200>(getClaimBadgeUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(badgeCodeInput),
+  });
+};
+
+export const getClaimBadgeMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof claimBadge>>,
+    TError,
+    { data: BodyType<BadgeCodeInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof claimBadge>>,
+  TError,
+  { data: BodyType<BadgeCodeInput> },
+  TContext
+> => {
+  const mutationKey = ["claimBadge"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof claimBadge>>,
+    { data: BodyType<BadgeCodeInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return claimBadge(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ClaimBadgeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof claimBadge>>
+>;
+export type ClaimBadgeMutationBody = BodyType<BadgeCodeInput>;
+export type ClaimBadgeMutationError = ErrorType<void>;
+
+/**
+ * @summary Claim the badge on this phone; exactly one phone can win
+ */
+export const useClaimBadge = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof claimBadge>>,
+    TError,
+    { data: BodyType<BadgeCodeInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof claimBadge>>,
+  TError,
+  { data: BodyType<BadgeCodeInput> },
+  TContext
+> => {
+  return useMutation(getClaimBadgeMutationOptions(options));
+};
+
+export const getGetAttendeeMeUrl = () => {
+  return `/api/attendee/me`;
+};
+
+export const getAttendeeMe = async (
+  options?: RequestInit,
+): Promise<AttendeeMe> => {
+  return customFetch<AttendeeMe>(getGetAttendeeMeUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAttendeeMeQueryKey = () => {
+  return [`/api/attendee/me`] as const;
+};
+
+export const getGetAttendeeMeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAttendeeMe>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAttendeeMe>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAttendeeMeQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAttendeeMe>>> = ({
+    signal,
+  }) => getAttendeeMe({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAttendeeMe>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAttendeeMeQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAttendeeMe>>
+>;
+export type GetAttendeeMeQueryError = ErrorType<void>;
+
+export function useGetAttendeeMe<
+  TData = Awaited<ReturnType<typeof getAttendeeMe>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAttendeeMe>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAttendeeMeQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getSetAttendeePrivacyUrl = () => {
+  return `/api/attendee/privacy`;
+};
+
+export const setAttendeePrivacy = async (
+  privacyLevelInput: PrivacyLevelInput,
+  options?: RequestInit,
+): Promise<AttendeeMe> => {
+  return customFetch<AttendeeMe>(getSetAttendeePrivacyUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(privacyLevelInput),
+  });
+};
+
+export const getSetAttendeePrivacyMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setAttendeePrivacy>>,
+    TError,
+    { data: BodyType<PrivacyLevelInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setAttendeePrivacy>>,
+  TError,
+  { data: BodyType<PrivacyLevelInput> },
+  TContext
+> => {
+  const mutationKey = ["setAttendeePrivacy"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setAttendeePrivacy>>,
+    { data: BodyType<PrivacyLevelInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setAttendeePrivacy(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetAttendeePrivacyMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setAttendeePrivacy>>
+>;
+export type SetAttendeePrivacyMutationBody = BodyType<PrivacyLevelInput>;
+export type SetAttendeePrivacyMutationError = ErrorType<unknown>;
+
+export const useSetAttendeePrivacy = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setAttendeePrivacy>>,
+    TError,
+    { data: BodyType<PrivacyLevelInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setAttendeePrivacy>>,
+  TError,
+  { data: BodyType<PrivacyLevelInput> },
+  TContext
+> => {
+  return useMutation(getSetAttendeePrivacyMutationOptions(options));
+};
+
+export const getUpdateAttendeeProfileUrl = () => {
+  return `/api/attendee/profile`;
+};
+
+export const updateAttendeeProfile = async (
+  attendeeProfileInput: AttendeeProfileInput,
+  options?: RequestInit,
+): Promise<AttendeeMe> => {
+  return customFetch<AttendeeMe>(getUpdateAttendeeProfileUrl(), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(attendeeProfileInput),
+  });
+};
+
+export const getUpdateAttendeeProfileMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAttendeeProfile>>,
+    TError,
+    { data: BodyType<AttendeeProfileInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateAttendeeProfile>>,
+  TError,
+  { data: BodyType<AttendeeProfileInput> },
+  TContext
+> => {
+  const mutationKey = ["updateAttendeeProfile"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateAttendeeProfile>>,
+    { data: BodyType<AttendeeProfileInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateAttendeeProfile(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateAttendeeProfileMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateAttendeeProfile>>
+>;
+export type UpdateAttendeeProfileMutationBody = BodyType<AttendeeProfileInput>;
+export type UpdateAttendeeProfileMutationError = ErrorType<unknown>;
+
+export const useUpdateAttendeeProfile = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAttendeeProfile>>,
+    TError,
+    { data: BodyType<AttendeeProfileInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateAttendeeProfile>>,
+  TError,
+  { data: BodyType<AttendeeProfileInput> },
+  TContext
+> => {
+  return useMutation(getUpdateAttendeeProfileMutationOptions(options));
+};
+
+/**
+ * @summary Sets Hidden and clears email, phone, practice and city (name stays)
+ */
+export const getDeleteMyDetailsUrl = () => {
+  return `/api/attendee/delete-details`;
+};
+
+export const deleteMyDetails = async (
+  options?: RequestInit,
+): Promise<AttendeeMe> => {
+  return customFetch<AttendeeMe>(getDeleteMyDetailsUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getDeleteMyDetailsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteMyDetails>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteMyDetails>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["deleteMyDetails"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteMyDetails>>,
+    void
+  > = () => {
+    return deleteMyDetails(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteMyDetailsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteMyDetails>>
+>;
+
+export type DeleteMyDetailsMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Sets Hidden and clears email, phone, practice and city (name stays)
+ */
+export const useDeleteMyDetails = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteMyDetails>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteMyDetails>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getDeleteMyDetailsMutationOptions(options));
+};
+
+/**
+ * @summary Claimed attendees at Name only or Full, 50 per page. Limited per session.
+ */
+export const getGetAttendeeDirectoryUrl = (
+  params?: GetAttendeeDirectoryParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/attendee/directory?${stringifiedParams}`
+    : `/api/attendee/directory`;
+};
+
+export const getAttendeeDirectory = async (
+  params?: GetAttendeeDirectoryParams,
+  options?: RequestInit,
+): Promise<GetAttendeeDirectory200> => {
+  return customFetch<GetAttendeeDirectory200>(
+    getGetAttendeeDirectoryUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetAttendeeDirectoryQueryKey = (
+  params?: GetAttendeeDirectoryParams,
+) => {
+  return [`/api/attendee/directory`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetAttendeeDirectoryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAttendeeDirectory>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetAttendeeDirectoryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAttendeeDirectory>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAttendeeDirectoryQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAttendeeDirectory>>
+  > = ({ signal }) =>
+    getAttendeeDirectory(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAttendeeDirectory>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAttendeeDirectoryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAttendeeDirectory>>
+>;
+export type GetAttendeeDirectoryQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Claimed attendees at Name only or Full, 50 per page. Limited per session.
+ */
+
+export function useGetAttendeeDirectory<
+  TData = Awaited<ReturnType<typeof getAttendeeDirectory>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetAttendeeDirectoryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAttendeeDirectory>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAttendeeDirectoryQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary The scanned person's card, filtered by their privacy level
+ */
+export const getScanAttendeeBadgeUrl = () => {
+  return `/api/attendee/scan`;
+};
+
+export const scanAttendeeBadge = async (
+  badgeCodeInput: BadgeCodeInput,
+  options?: RequestInit,
+): Promise<SharedCard> => {
+  return customFetch<SharedCard>(getScanAttendeeBadgeUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(badgeCodeInput),
+  });
+};
+
+export const getScanAttendeeBadgeMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof scanAttendeeBadge>>,
+    TError,
+    { data: BodyType<BadgeCodeInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof scanAttendeeBadge>>,
+  TError,
+  { data: BodyType<BadgeCodeInput> },
+  TContext
+> => {
+  const mutationKey = ["scanAttendeeBadge"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof scanAttendeeBadge>>,
+    { data: BodyType<BadgeCodeInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return scanAttendeeBadge(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ScanAttendeeBadgeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof scanAttendeeBadge>>
+>;
+export type ScanAttendeeBadgeMutationBody = BodyType<BadgeCodeInput>;
+export type ScanAttendeeBadgeMutationError = ErrorType<unknown>;
+
+/**
+ * @summary The scanned person's card, filtered by their privacy level
+ */
+export const useScanAttendeeBadge = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof scanAttendeeBadge>>,
+    TError,
+    { data: BodyType<BadgeCodeInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof scanAttendeeBadge>>,
+  TError,
+  { data: BodyType<BadgeCodeInput> },
+  TContext
+> => {
+  return useMutation(getScanAttendeeBadgeMutationOptions(options));
+};
+
+export const getGetPeopleWhoScannedMeUrl = () => {
+  return `/api/attendee/scanned-me`;
+};
+
+export const getPeopleWhoScannedMe = async (
+  options?: RequestInit,
+): Promise<GetPeopleWhoScannedMe200> => {
+  return customFetch<GetPeopleWhoScannedMe200>(getGetPeopleWhoScannedMeUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetPeopleWhoScannedMeQueryKey = () => {
+  return [`/api/attendee/scanned-me`] as const;
+};
+
+export const getGetPeopleWhoScannedMeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPeopleWhoScannedMe>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getPeopleWhoScannedMe>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPeopleWhoScannedMeQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getPeopleWhoScannedMe>>
+  > = ({ signal }) => getPeopleWhoScannedMe({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPeopleWhoScannedMe>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetPeopleWhoScannedMeQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPeopleWhoScannedMe>>
+>;
+export type GetPeopleWhoScannedMeQueryError = ErrorType<unknown>;
+
+export function useGetPeopleWhoScannedMe<
+  TData = Awaited<ReturnType<typeof getPeopleWhoScannedMe>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getPeopleWhoScannedMe>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetPeopleWhoScannedMeQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getListExhibitorsUrl = () => {
+  return `/api/exhibitors`;
+};
+
+export const listExhibitors = async (
+  options?: RequestInit,
+): Promise<ExhibitorList> => {
+  return customFetch<ExhibitorList>(getListExhibitorsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListExhibitorsQueryKey = () => {
+  return [`/api/exhibitors`] as const;
+};
+
+export const getListExhibitorsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listExhibitors>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listExhibitors>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListExhibitorsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listExhibitors>>> = ({
+    signal,
+  }) => listExhibitors({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listExhibitors>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListExhibitorsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listExhibitors>>
+>;
+export type ListExhibitorsQueryError = ErrorType<unknown>;
+
+export function useListExhibitors<
+  TData = Awaited<ReturnType<typeof listExhibitors>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listExhibitors>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListExhibitorsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create an account. The access code is returned only in this response.
+ */
+export const getCreateExhibitorUrl = () => {
+  return `/api/exhibitors`;
+};
+
+export const createExhibitor = async (
+  exhibitorInput: ExhibitorInput,
+  options?: RequestInit,
+): Promise<ExhibitorWithCode> => {
+  return customFetch<ExhibitorWithCode>(getCreateExhibitorUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(exhibitorInput),
+  });
+};
+
+export const getCreateExhibitorMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createExhibitor>>,
+    TError,
+    { data: BodyType<ExhibitorInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createExhibitor>>,
+  TError,
+  { data: BodyType<ExhibitorInput> },
+  TContext
+> => {
+  const mutationKey = ["createExhibitor"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createExhibitor>>,
+    { data: BodyType<ExhibitorInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createExhibitor(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateExhibitorMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createExhibitor>>
+>;
+export type CreateExhibitorMutationBody = BodyType<ExhibitorInput>;
+export type CreateExhibitorMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create an account. The access code is returned only in this response.
+ */
+export const useCreateExhibitor = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createExhibitor>>,
+    TError,
+    { data: BodyType<ExhibitorInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createExhibitor>>,
+  TError,
+  { data: BodyType<ExhibitorInput> },
+  TContext
+> => {
+  return useMutation(getCreateExhibitorMutationOptions(options));
+};
+
+/**
+ * @summary Sponsor reporting, counts only
+ */
+export const getGetExhibitorScanTotalsUrl = () => {
+  return `/api/exhibitors/scan-totals`;
+};
+
+export const getExhibitorScanTotals = async (
+  options?: RequestInit,
+): Promise<ExhibitorScanTotals> => {
+  return customFetch<ExhibitorScanTotals>(getGetExhibitorScanTotalsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetExhibitorScanTotalsQueryKey = () => {
+  return [`/api/exhibitors/scan-totals`] as const;
+};
+
+export const getGetExhibitorScanTotalsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getExhibitorScanTotals>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getExhibitorScanTotals>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetExhibitorScanTotalsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getExhibitorScanTotals>>
+  > = ({ signal }) => getExhibitorScanTotals({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getExhibitorScanTotals>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetExhibitorScanTotalsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getExhibitorScanTotals>>
+>;
+export type GetExhibitorScanTotalsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Sponsor reporting, counts only
+ */
+
+export function useGetExhibitorScanTotals<
+  TData = Awaited<ReturnType<typeof getExhibitorScanTotals>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getExhibitorScanTotals>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetExhibitorScanTotalsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getUpdateExhibitorUrl = (id: number) => {
+  return `/api/exhibitors/${id}`;
+};
+
+export const updateExhibitor = async (
+  id: number,
+  exhibitorInput: ExhibitorInput,
+  options?: RequestInit,
+): Promise<ExhibitorEnvelope> => {
+  return customFetch<ExhibitorEnvelope>(getUpdateExhibitorUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(exhibitorInput),
+  });
+};
+
+export const getUpdateExhibitorMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateExhibitor>>,
+    TError,
+    { id: number; data: BodyType<ExhibitorInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateExhibitor>>,
+  TError,
+  { id: number; data: BodyType<ExhibitorInput> },
+  TContext
+> => {
+  const mutationKey = ["updateExhibitor"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateExhibitor>>,
+    { id: number; data: BodyType<ExhibitorInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateExhibitor(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateExhibitorMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateExhibitor>>
+>;
+export type UpdateExhibitorMutationBody = BodyType<ExhibitorInput>;
+export type UpdateExhibitorMutationError = ErrorType<unknown>;
+
+export const useUpdateExhibitor = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateExhibitor>>,
+    TError,
+    { id: number; data: BodyType<ExhibitorInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateExhibitor>>,
+  TError,
+  { id: number; data: BodyType<ExhibitorInput> },
+  TContext
+> => {
+  return useMutation(getUpdateExhibitorMutationOptions(options));
+};
+
+/**
+ * @summary New access code (returned once); the old code and all signed-in phones stop working
+ */
+export const getRegenerateExhibitorCodeUrl = (id: number) => {
+  return `/api/exhibitors/${id}/regenerate`;
+};
+
+export const regenerateExhibitorCode = async (
+  id: number,
+  options?: RequestInit,
+): Promise<ExhibitorWithCode> => {
+  return customFetch<ExhibitorWithCode>(getRegenerateExhibitorCodeUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRegenerateExhibitorCodeMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof regenerateExhibitorCode>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof regenerateExhibitorCode>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["regenerateExhibitorCode"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof regenerateExhibitorCode>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return regenerateExhibitorCode(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RegenerateExhibitorCodeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof regenerateExhibitorCode>>
+>;
+
+export type RegenerateExhibitorCodeMutationError = ErrorType<unknown>;
+
+/**
+ * @summary New access code (returned once); the old code and all signed-in phones stop working
+ */
+export const useRegenerateExhibitorCode = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof regenerateExhibitorCode>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof regenerateExhibitorCode>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getRegenerateExhibitorCodeMutationOptions(options));
+};
+
+export const getDisableExhibitorUrl = (id: number) => {
+  return `/api/exhibitors/${id}/disable`;
+};
+
+export const disableExhibitor = async (
+  id: number,
+  options?: RequestInit,
+): Promise<ExhibitorEnvelope> => {
+  return customFetch<ExhibitorEnvelope>(getDisableExhibitorUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getDisableExhibitorMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof disableExhibitor>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof disableExhibitor>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["disableExhibitor"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof disableExhibitor>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return disableExhibitor(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DisableExhibitorMutationResult = NonNullable<
+  Awaited<ReturnType<typeof disableExhibitor>>
+>;
+
+export type DisableExhibitorMutationError = ErrorType<unknown>;
+
+export const useDisableExhibitor = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof disableExhibitor>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof disableExhibitor>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDisableExhibitorMutationOptions(options));
+};
+
+export const getEnableExhibitorUrl = (id: number) => {
+  return `/api/exhibitors/${id}/enable`;
+};
+
+export const enableExhibitor = async (
+  id: number,
+  options?: RequestInit,
+): Promise<ExhibitorEnvelope> => {
+  return customFetch<ExhibitorEnvelope>(getEnableExhibitorUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getEnableExhibitorMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof enableExhibitor>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof enableExhibitor>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["enableExhibitor"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof enableExhibitor>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return enableExhibitor(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type EnableExhibitorMutationResult = NonNullable<
+  Awaited<ReturnType<typeof enableExhibitor>>
+>;
+
+export type EnableExhibitorMutationError = ErrorType<unknown>;
+
+export const useEnableExhibitor = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof enableExhibitor>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof enableExhibitor>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getEnableExhibitorMutationOptions(options));
+};
+
+export const getAdminExportExhibitorLeadsUrl = (id: number) => {
+  return `/api/exhibitors/${id}/leads/export`;
+};
+
+export const adminExportExhibitorLeads = async (
+  id: number,
+  options?: RequestInit,
+): Promise<string> => {
+  return customFetch<string>(getAdminExportExhibitorLeadsUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getAdminExportExhibitorLeadsQueryKey = (id: number) => {
+  return [`/api/exhibitors/${id}/leads/export`] as const;
+};
+
+export const getAdminExportExhibitorLeadsQueryOptions = <
+  TData = Awaited<ReturnType<typeof adminExportExhibitorLeads>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof adminExportExhibitorLeads>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getAdminExportExhibitorLeadsQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof adminExportExhibitorLeads>>
+  > = ({ signal }) =>
+    adminExportExhibitorLeads(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof adminExportExhibitorLeads>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type AdminExportExhibitorLeadsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof adminExportExhibitorLeads>>
+>;
+export type AdminExportExhibitorLeadsQueryError = ErrorType<unknown>;
+
+export function useAdminExportExhibitorLeads<
+  TData = Awaited<ReturnType<typeof adminExportExhibitorLeads>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof adminExportExhibitorLeads>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getAdminExportExhibitorLeadsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Exhibitor Lead-Use Agreement text and version (SPEC 6.5)
+ */
+export const getGetLeadAgreementUrl = () => {
+  return `/api/exhibitor/agreement`;
+};
+
+export const getLeadAgreement = async (
+  options?: RequestInit,
+): Promise<LeadAgreement> => {
+  return customFetch<LeadAgreement>(getGetLeadAgreementUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetLeadAgreementQueryKey = () => {
+  return [`/api/exhibitor/agreement`] as const;
+};
+
+export const getGetLeadAgreementQueryOptions = <
+  TData = Awaited<ReturnType<typeof getLeadAgreement>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getLeadAgreement>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetLeadAgreementQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getLeadAgreement>>
+  > = ({ signal }) => getLeadAgreement({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getLeadAgreement>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetLeadAgreementQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getLeadAgreement>>
+>;
+export type GetLeadAgreementQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Exhibitor Lead-Use Agreement text and version (SPEC 6.5)
+ */
+
+export function useGetLeadAgreement<
+  TData = Awaited<ReturnType<typeof getLeadAgreement>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getLeadAgreement>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetLeadAgreementQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Sign in with the company access code; failed codes are limited per IP
+ */
+export const getExhibitorLoginUrl = () => {
+  return `/api/exhibitor/login`;
+};
+
+export const exhibitorLogin = async (
+  exhibitorLoginInput: ExhibitorLoginInput,
+  options?: RequestInit,
+): Promise<ExhibitorLoginResult> => {
+  return customFetch<ExhibitorLoginResult>(getExhibitorLoginUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(exhibitorLoginInput),
+  });
+};
+
+export const getExhibitorLoginMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof exhibitorLogin>>,
+    TError,
+    { data: BodyType<ExhibitorLoginInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof exhibitorLogin>>,
+  TError,
+  { data: BodyType<ExhibitorLoginInput> },
+  TContext
+> => {
+  const mutationKey = ["exhibitorLogin"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof exhibitorLogin>>,
+    { data: BodyType<ExhibitorLoginInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return exhibitorLogin(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ExhibitorLoginMutationResult = NonNullable<
+  Awaited<ReturnType<typeof exhibitorLogin>>
+>;
+export type ExhibitorLoginMutationBody = BodyType<ExhibitorLoginInput>;
+export type ExhibitorLoginMutationError = ErrorType<void>;
+
+/**
+ * @summary Sign in with the company access code; failed codes are limited per IP
+ */
+export const useExhibitorLogin = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof exhibitorLogin>>,
+    TError,
+    { data: BodyType<ExhibitorLoginInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof exhibitorLogin>>,
+  TError,
+  { data: BodyType<ExhibitorLoginInput> },
+  TContext
+> => {
+  return useMutation(getExhibitorLoginMutationOptions(options));
+};
+
+export const getExhibitorLogoutUrl = () => {
+  return `/api/exhibitor/logout`;
+};
+
+export const exhibitorLogout = async (options?: RequestInit): Promise<void> => {
+  return customFetch<void>(getExhibitorLogoutUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getExhibitorLogoutMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof exhibitorLogout>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof exhibitorLogout>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["exhibitorLogout"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof exhibitorLogout>>,
+    void
+  > = () => {
+    return exhibitorLogout(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ExhibitorLogoutMutationResult = NonNullable<
+  Awaited<ReturnType<typeof exhibitorLogout>>
+>;
+
+export type ExhibitorLogoutMutationError = ErrorType<unknown>;
+
+export const useExhibitorLogout = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof exhibitorLogout>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof exhibitorLogout>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getExhibitorLogoutMutationOptions(options));
+};
+
+export const getGetExhibitorMeUrl = () => {
+  return `/api/exhibitor/me`;
+};
+
+export const getExhibitorMe = async (
+  options?: RequestInit,
+): Promise<ExhibitorMe> => {
+  return customFetch<ExhibitorMe>(getGetExhibitorMeUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetExhibitorMeQueryKey = () => {
+  return [`/api/exhibitor/me`] as const;
+};
+
+export const getGetExhibitorMeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getExhibitorMe>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getExhibitorMe>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetExhibitorMeQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getExhibitorMe>>> = ({
+    signal,
+  }) => getExhibitorMe({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getExhibitorMe>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetExhibitorMeQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getExhibitorMe>>
+>;
+export type GetExhibitorMeQueryError = ErrorType<unknown>;
+
+export function useGetExhibitorMe<
+  TData = Awaited<ReturnType<typeof getExhibitorMe>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getExhibitorMe>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetExhibitorMeQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getAcceptLeadAgreementUrl = () => {
+  return `/api/exhibitor/agreement/accept`;
+};
+
+export const acceptLeadAgreement = async (
+  leadAgreementAcceptInput: LeadAgreementAcceptInput,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getAcceptLeadAgreementUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(leadAgreementAcceptInput),
+  });
+};
+
+export const getAcceptLeadAgreementMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof acceptLeadAgreement>>,
+    TError,
+    { data: BodyType<LeadAgreementAcceptInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof acceptLeadAgreement>>,
+  TError,
+  { data: BodyType<LeadAgreementAcceptInput> },
+  TContext
+> => {
+  const mutationKey = ["acceptLeadAgreement"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof acceptLeadAgreement>>,
+    { data: BodyType<LeadAgreementAcceptInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return acceptLeadAgreement(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AcceptLeadAgreementMutationResult = NonNullable<
+  Awaited<ReturnType<typeof acceptLeadAgreement>>
+>;
+export type AcceptLeadAgreementMutationBody =
+  BodyType<LeadAgreementAcceptInput>;
+export type AcceptLeadAgreementMutationError = ErrorType<unknown>;
+
+export const useAcceptLeadAgreement = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof acceptLeadAgreement>>,
+    TError,
+    { data: BodyType<LeadAgreementAcceptInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof acceptLeadAgreement>>,
+  TError,
+  { data: BodyType<LeadAgreementAcceptInput> },
+  TContext
+> => {
+  return useMutation(getAcceptLeadAgreementMutationOptions(options));
+};
+
+export const getListMyLeadsUrl = () => {
+  return `/api/exhibitor/leads`;
+};
+
+export const listMyLeads = async (options?: RequestInit): Promise<LeadList> => {
+  return customFetch<LeadList>(getListMyLeadsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListMyLeadsQueryKey = () => {
+  return [`/api/exhibitor/leads`] as const;
+};
+
+export const getListMyLeadsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listMyLeads>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listMyLeads>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListMyLeadsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyLeads>>> = ({
+    signal,
+  }) => listMyLeads({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listMyLeads>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListMyLeadsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listMyLeads>>
+>;
+export type ListMyLeadsQueryError = ErrorType<unknown>;
+
+export function useListMyLeads<
+  TData = Awaited<ReturnType<typeof listMyLeads>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listMyLeads>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListMyLeadsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Scan and save a lead. The attendee privacy level is applied now; Hidden saves nothing.
+ */
+export const getScanLeadUrl = () => {
+  return `/api/exhibitor/leads`;
+};
+
+export const scanLead = async (
+  leadScanInput: LeadScanInput,
+  options?: RequestInit,
+): Promise<LeadScanResult> => {
+  return customFetch<LeadScanResult>(getScanLeadUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(leadScanInput),
+  });
+};
+
+export const getScanLeadMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof scanLead>>,
+    TError,
+    { data: BodyType<LeadScanInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof scanLead>>,
+  TError,
+  { data: BodyType<LeadScanInput> },
+  TContext
+> => {
+  const mutationKey = ["scanLead"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof scanLead>>,
+    { data: BodyType<LeadScanInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return scanLead(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ScanLeadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof scanLead>>
+>;
+export type ScanLeadMutationBody = BodyType<LeadScanInput>;
+export type ScanLeadMutationError = ErrorType<void>;
+
+/**
+ * @summary Scan and save a lead. The attendee privacy level is applied now; Hidden saves nothing.
+ */
+export const useScanLead = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof scanLead>>,
+    TError,
+    { data: BodyType<LeadScanInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof scanLead>>,
+  TError,
+  { data: BodyType<LeadScanInput> },
+  TContext
+> => {
+  return useMutation(getScanLeadMutationOptions(options));
+};
+
+export const getUpdateMyLeadUrl = (id: number) => {
+  return `/api/exhibitor/leads/${id}`;
+};
+
+export const updateMyLead = async (
+  id: number,
+  leadUpdateInput: LeadUpdateInput,
+  options?: RequestInit,
+): Promise<Lead> => {
+  return customFetch<Lead>(getUpdateMyLeadUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(leadUpdateInput),
+  });
+};
+
+export const getUpdateMyLeadMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMyLead>>,
+    TError,
+    { id: number; data: BodyType<LeadUpdateInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateMyLead>>,
+  TError,
+  { id: number; data: BodyType<LeadUpdateInput> },
+  TContext
+> => {
+  const mutationKey = ["updateMyLead"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateMyLead>>,
+    { id: number; data: BodyType<LeadUpdateInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateMyLead(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateMyLeadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateMyLead>>
+>;
+export type UpdateMyLeadMutationBody = BodyType<LeadUpdateInput>;
+export type UpdateMyLeadMutationError = ErrorType<unknown>;
+
+export const useUpdateMyLead = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMyLead>>,
+    TError,
+    { id: number; data: BodyType<LeadUpdateInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateMyLead>>,
+  TError,
+  { id: number; data: BodyType<LeadUpdateInput> },
+  TContext
+> => {
+  return useMutation(getUpdateMyLeadMutationOptions(options));
+};
+
+export const getExportMyLeadsUrl = () => {
+  return `/api/exhibitor/leads/export`;
+};
+
+export const exportMyLeads = async (options?: RequestInit): Promise<string> => {
+  return customFetch<string>(getExportMyLeadsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getExportMyLeadsQueryKey = () => {
+  return [`/api/exhibitor/leads/export`] as const;
+};
+
+export const getExportMyLeadsQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportMyLeads>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof exportMyLeads>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getExportMyLeadsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof exportMyLeads>>> = ({
+    signal,
+  }) => exportMyLeads({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportMyLeads>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ExportMyLeadsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof exportMyLeads>>
+>;
+export type ExportMyLeadsQueryError = ErrorType<unknown>;
+
+export function useExportMyLeads<
+  TData = Awaited<ReturnType<typeof exportMyLeads>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof exportMyLeads>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getExportMyLeadsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Cleanup schedule, status, preview counts and past runs (counts only)
+ */
+export const getGetRetentionOverviewUrl = () => {
+  return `/api/retention`;
+};
+
+export const getRetentionOverview = async (
+  options?: RequestInit,
+): Promise<RetentionOverview> => {
+  return customFetch<RetentionOverview>(getGetRetentionOverviewUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetRetentionOverviewQueryKey = () => {
+  return [`/api/retention`] as const;
+};
+
+export const getGetRetentionOverviewQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRetentionOverview>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getRetentionOverview>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetRetentionOverviewQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getRetentionOverview>>
+  > = ({ signal }) => getRetentionOverview({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getRetentionOverview>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetRetentionOverviewQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRetentionOverview>>
+>;
+export type GetRetentionOverviewQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Cleanup schedule, status, preview counts and past runs (counts only)
+ */
+
+export function useGetRetentionOverview<
+  TData = Awaited<ReturnType<typeof getRetentionOverview>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getRetentionOverview>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetRetentionOverviewQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Pause the whole schedule (no ruleId) or one rule
+ */
+export const getPauseRetentionUrl = () => {
+  return `/api/retention/pause`;
+};
+
+export const pauseRetention = async (
+  retentionRuleInput?: RetentionRuleInput,
+  options?: RequestInit,
+): Promise<RetentionOverview> => {
+  return customFetch<RetentionOverview>(getPauseRetentionUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(retentionRuleInput),
+  });
+};
+
+export const getPauseRetentionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pauseRetention>>,
+    TError,
+    { data: BodyType<RetentionRuleInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pauseRetention>>,
+  TError,
+  { data: BodyType<RetentionRuleInput> },
+  TContext
+> => {
+  const mutationKey = ["pauseRetention"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pauseRetention>>,
+    { data: BodyType<RetentionRuleInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return pauseRetention(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PauseRetentionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pauseRetention>>
+>;
+export type PauseRetentionMutationBody = BodyType<RetentionRuleInput>;
+export type PauseRetentionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Pause the whole schedule (no ruleId) or one rule
+ */
+export const usePauseRetention = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pauseRetention>>,
+    TError,
+    { data: BodyType<RetentionRuleInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof pauseRetention>>,
+  TError,
+  { data: BodyType<RetentionRuleInput> },
+  TContext
+> => {
+  return useMutation(getPauseRetentionMutationOptions(options));
+};
+
+/**
+ * @summary Resume the whole schedule (no ruleId) or one rule; a rule whose date passed runs at the next check
+ */
+export const getResumeRetentionUrl = () => {
+  return `/api/retention/resume`;
+};
+
+export const resumeRetention = async (
+  retentionRuleInput?: RetentionRuleInput,
+  options?: RequestInit,
+): Promise<RetentionOverview> => {
+  return customFetch<RetentionOverview>(getResumeRetentionUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(retentionRuleInput),
+  });
+};
+
+export const getResumeRetentionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resumeRetention>>,
+    TError,
+    { data: BodyType<RetentionRuleInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof resumeRetention>>,
+  TError,
+  { data: BodyType<RetentionRuleInput> },
+  TContext
+> => {
+  const mutationKey = ["resumeRetention"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resumeRetention>>,
+    { data: BodyType<RetentionRuleInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return resumeRetention(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ResumeRetentionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof resumeRetention>>
+>;
+export type ResumeRetentionMutationBody = BodyType<RetentionRuleInput>;
+export type ResumeRetentionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Resume the whole schedule (no ruleId) or one rule; a rule whose date passed runs at the next check
+ */
+export const useResumeRetention = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resumeRetention>>,
+    TError,
+    { data: BodyType<RetentionRuleInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof resumeRetention>>,
+  TError,
+  { data: BodyType<RetentionRuleInput> },
+  TContext
+> => {
+  return useMutation(getResumeRetentionMutationOptions(options));
+};
+
+/**
+ * @summary Run one rule whose date has come. Requires confirm CLEAR and the admin PIN typed again.
+ */
+export const getRunRetentionRuleManuallyUrl = () => {
+  return `/api/retention/run`;
+};
+
+export const runRetentionRuleManually = async (
+  retentionManualRunInput: RetentionManualRunInput,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getRunRetentionRuleManuallyUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(retentionManualRunInput),
+  });
+};
+
+export const getRunRetentionRuleManuallyMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runRetentionRuleManually>>,
+    TError,
+    { data: BodyType<RetentionManualRunInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof runRetentionRuleManually>>,
+  TError,
+  { data: BodyType<RetentionManualRunInput> },
+  TContext
+> => {
+  const mutationKey = ["runRetentionRuleManually"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof runRetentionRuleManually>>,
+    { data: BodyType<RetentionManualRunInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return runRetentionRuleManually(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RunRetentionRuleManuallyMutationResult = NonNullable<
+  Awaited<ReturnType<typeof runRetentionRuleManually>>
+>;
+export type RunRetentionRuleManuallyMutationBody =
+  BodyType<RetentionManualRunInput>;
+export type RunRetentionRuleManuallyMutationError = ErrorType<void>;
+
+/**
+ * @summary Run one rule whose date has come. Requires confirm CLEAR and the admin PIN typed again.
+ */
+export const useRunRetentionRuleManually = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runRetentionRuleManually>>,
+    TError,
+    { data: BodyType<RetentionManualRunInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof runRetentionRuleManually>>,
+  TError,
+  { data: BodyType<RetentionManualRunInput> },
+  TContext
+> => {
+  return useMutation(getRunRetentionRuleManuallyMutationOptions(options));
+};
+
+/**
+ * @summary Cron entry point: runs every due, unpaused rule once (all events). Header x-cron-secret (PUSH_CRON_SECRET) or admin PIN.
+ */
+export const getRunScheduledRetentionUrl = () => {
+  return `/api/retention/run-scheduled`;
+};
+
+export const runScheduledRetention = async (
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getRunScheduledRetentionUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRunScheduledRetentionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runScheduledRetention>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof runScheduledRetention>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["runScheduledRetention"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof runScheduledRetention>>,
+    void
+  > = () => {
+    return runScheduledRetention(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RunScheduledRetentionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof runScheduledRetention>>
+>;
+
+export type RunScheduledRetentionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Cron entry point: runs every due, unpaused rule once (all events). Header x-cron-secret (PUSH_CRON_SECRET) or admin PIN.
+ */
+export const useRunScheduledRetention = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runScheduledRetention>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof runScheduledRetention>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getRunScheduledRetentionMutationOptions(options));
 };

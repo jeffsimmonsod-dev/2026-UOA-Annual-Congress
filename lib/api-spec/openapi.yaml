@@ -28,6 +28,14 @@ tags:
     description: Object storage operations
   - name: community
     description: Conference-scoped community features
+  - name: badges
+    description: "Release 2: registration list, printed badge QR codes, claiming (admin PIN routes)"
+  - name: attendee
+    description: "Release 2: claimed attendee (X-Attendee-Token): privacy level, directory, scans"
+  - name: exhibitors
+    description: "Release 2: exhibitor accounts (admin PIN) and lead scanning (X-Exhibitor-Token)"
+  - name: retention
+    description: "Release 2: scheduled data cleanup (approved schedule), preview, pause/resume"
 
 paths:
   /storage/uploads/request-url:
@@ -1157,6 +1165,468 @@ paths:
                 properties:
                   cutoffAt: { type: [string, "null"], format: date-time }
 
+  /registrants/import/preview:
+    post:
+      operationId: previewRegistrantImport
+      tags: [badges]
+      summary: Show what importing this whole file would do (writes nothing). Up to 5,000 rows in one call (3 MB body limit on this route).
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/RegistrantImportInput" } } } }
+      responses:
+        "200": { description: Plan, content: { application/json: { schema: { $ref: "#/components/schemas/RegistrantImportResult" } } } }
+
+  /registrants/import/commit:
+    post:
+      operationId: commitRegistrantImport
+      tags: [badges]
+      summary: Save the whole file (up to 5,000 rows) in one transaction. Re-imports never change codes or delete anyone.
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/RegistrantImportInput" } } } }
+      responses:
+        "200": { description: What was applied, content: { application/json: { schema: { $ref: "#/components/schemas/RegistrantImportResult" } } } }
+
+  /registrants:
+    get:
+      operationId: listRegistrants
+      tags: [badges]
+      parameters:
+        - $ref: "#/components/parameters/AdminPin"
+        - { name: q, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [all, unprinted, claimed, unclaimed, voided] } }
+        - { name: type, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        "200": { description: People, content: { application/json: { schema: { $ref: "#/components/schemas/RegistrantPage" } } } }
+    post:
+      operationId: addRegistrant
+      tags: [badges]
+      summary: Add one person at the desk. 409 with code possible_duplicate unless force is true.
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/RegistrantAddInput" } } } }
+      responses:
+        "201": { description: Added, content: { application/json: { schema: { $ref: "#/components/schemas/Registrant" } } } }
+
+  /registrants/{id}:
+    patch:
+      operationId: updateRegistrant
+      tags: [badges]
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }, { $ref: "#/components/parameters/RegistrantId" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/RegistrantFields" } } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Registrant" } } } }
+
+  /registrants/{id}/void:
+    post:
+      operationId: voidRegistrant
+      tags: [badges]
+      summary: Hide this person everywhere and end any phone session (row kept)
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }, { $ref: "#/components/parameters/RegistrantId" }]
+      responses:
+        "200": { description: Voided, content: { application/json: { schema: { $ref: "#/components/schemas/Registrant" } } } }
+
+  /registrants/{id}/restore:
+    post:
+      operationId: restoreRegistrant
+      tags: [badges]
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }, { $ref: "#/components/parameters/RegistrantId" }]
+      responses:
+        "200": { description: Restored, content: { application/json: { schema: { $ref: "#/components/schemas/Registrant" } } } }
+
+  /registrants/{id}/release:
+    post:
+      operationId: releaseRegistrantClaim
+      tags: [badges]
+      summary: Release the claim so the person can claim on a new phone; the old phone loses access
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }, { $ref: "#/components/parameters/RegistrantId" }]
+      responses:
+        "200": { description: Released, content: { application/json: { schema: { $ref: "#/components/schemas/Registrant" } } } }
+
+  /registrants/{id}/new-code:
+    post:
+      operationId: issueNewBadgeCode
+      tags: [badges]
+      summary: New code for a lost or photographed badge (old code stops working, claim released, reprint needed)
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }, { $ref: "#/components/parameters/RegistrantId" }]
+      responses:
+        "200": { description: New code, content: { application/json: { schema: { $ref: "#/components/schemas/Registrant" } } } }
+
+  /registrants/{id}/events:
+    get:
+      operationId: listRegistrantEvents
+      tags: [badges]
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }, { $ref: "#/components/parameters/RegistrantId" }]
+      responses:
+        "200":
+          description: History
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events]
+                properties:
+                  events:
+                    type: array
+                    items:
+                      type: object
+                      required: [event, actor, createdAt]
+                      properties: { event: { type: string }, actor: { type: string }, createdAt: { type: string, format: date-time } }
+
+  /registrants/export:
+    get:
+      operationId: exportRegistrants
+      tags: [badges]
+      summary: CSV of the list with claim status (no badge codes; spreadsheet-safe)
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }]
+      responses:
+        "200": { description: CSV file, content: { text/csv: { schema: { type: string } } } }
+
+  /registrants/print:
+    post:
+      operationId: getBadgePrintData
+      tags: [badges]
+      summary: Badge data with a server-made QR SVG (error correction M). At most 600 per call.
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/BadgePrintInput" } } } }
+      responses:
+        "200":
+          description: Badges
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [badges]
+                properties: { badges: { type: array, items: { $ref: "#/components/schemas/BadgePrintItem" } } }
+
+  /registrants/mark-printed:
+    post:
+      operationId: markBadgesPrinted
+      tags: [badges]
+      summary: Call only after staff confirm "Printed OK"
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/BadgeIdsInput" } } }
+      responses:
+        "200": { description: Marked, content: { application/json: { schema: { type: object, required: [marked], properties: { marked: { type: integer } } } } } }
+
+  /badges/lookup:
+    post:
+      operationId: lookupBadge
+      tags: [attendee]
+      summary: '"Is this you?" Returns the name for an unclaimed code. Failed attempts are limited per IP.'
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/BadgeCodeInput" } } } }
+      responses:
+        "200": { description: Found, content: { application/json: { schema: { type: object, required: [firstName, lastName], properties: { firstName: { type: string }, lastName: { type: string } } } } } }
+        "404": { description: Not found (same message whether or not the code exists) }
+        "409": { description: Already claimed }
+        "429": { description: Too many failed attempts from this network }
+
+  /badges/claim:
+    post:
+      operationId: claimBadge
+      tags: [attendee]
+      summary: Claim the badge on this phone; exactly one phone can win
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/BadgeCodeInput" } } } }
+      responses:
+        "200":
+          description: Claimed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [attendeeToken, me]
+                properties: { attendeeToken: { type: string }, me: { $ref: "#/components/schemas/AttendeeMe" } }
+        "404": { description: Not found }
+        "409": { description: Already claimed }
+        "429": { description: Too many failed attempts from this network }
+
+  /attendee/me:
+    get:
+      operationId: getAttendeeMe
+      tags: [attendee]
+      parameters: [{ $ref: "#/components/parameters/AttendeeToken" }]
+      responses:
+        "200": { description: My record, content: { application/json: { schema: { $ref: "#/components/schemas/AttendeeMe" } } } }
+        "401": { description: "No session, or the badge was released, re-issued or voided" }
+
+  /attendee/privacy:
+    put:
+      operationId: setAttendeePrivacy
+      tags: [attendee]
+      parameters: [{ $ref: "#/components/parameters/AttendeeToken" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PrivacyLevelInput" } } }
+      responses:
+        "200": { description: Saved, content: { application/json: { schema: { $ref: "#/components/schemas/AttendeeMe" } } } }
+
+  /attendee/profile:
+    patch:
+      operationId: updateAttendeeProfile
+      tags: [attendee]
+      parameters: [{ $ref: "#/components/parameters/AttendeeToken" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AttendeeProfileInput" } } }
+      responses:
+        "200": { description: Saved, content: { application/json: { schema: { $ref: "#/components/schemas/AttendeeMe" } } } }
+
+  /attendee/delete-details:
+    post:
+      operationId: deleteMyDetails
+      tags: [attendee]
+      summary: Sets Hidden and clears email, phone, practice and city (name stays)
+      parameters: [{ $ref: "#/components/parameters/AttendeeToken" }]
+      responses:
+        "200": { description: Done, content: { application/json: { schema: { $ref: "#/components/schemas/AttendeeMe" } } } }
+
+  /attendee/directory:
+    get:
+      operationId: getAttendeeDirectory
+      tags: [attendee]
+      summary: Claimed attendees at Name only or Full, 50 per page. Limited per session.
+      parameters:
+        - $ref: "#/components/parameters/AttendeeToken"
+        - { name: q, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: Page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [people, page, hasMore]
+                properties:
+                  people: { type: array, items: { $ref: "#/components/schemas/DirectoryPerson" } }
+                  page: { type: integer }
+                  hasMore: { type: boolean }
+
+  /attendee/scan:
+    post:
+      operationId: scanAttendeeBadge
+      tags: [attendee]
+      summary: The scanned person's card, filtered by their privacy level
+      parameters: [{ $ref: "#/components/parameters/AttendeeToken" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/BadgeCodeInput" } } } }
+      responses:
+        "200": { description: Card, content: { application/json: { schema: { $ref: "#/components/schemas/SharedCard" } } } }
+
+  /attendee/scanned-me:
+    get:
+      operationId: getPeopleWhoScannedMe
+      tags: [attendee]
+      parameters: [{ $ref: "#/components/parameters/AttendeeToken" }]
+      responses:
+        "200":
+          description: Scans
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [scans]
+                properties:
+                  scans:
+                    type: array
+                    items:
+                      type: object
+                      required: [kind, name, scannedAt]
+                      properties: { kind: { type: string }, name: { type: string }, scannedAt: { type: string, format: date-time } }
+
+  /exhibitors:
+    get:
+      operationId: listExhibitors
+      tags: [exhibitors]
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }]
+      responses:
+        "200": { description: Accounts with lead counts, content: { application/json: { schema: { $ref: "#/components/schemas/ExhibitorList" } } } }
+    post:
+      operationId: createExhibitor
+      tags: [exhibitors]
+      summary: Create an account. The access code is returned only in this response.
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ExhibitorInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/ExhibitorWithCode" } } } }
+
+  /exhibitors/scan-totals:
+    get:
+      operationId: getExhibitorScanTotals
+      tags: [exhibitors]
+      summary: Sponsor reporting, counts only
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }]
+      responses:
+        "200": { description: Totals, content: { application/json: { schema: { $ref: "#/components/schemas/ExhibitorScanTotals" } } } }
+
+  /exhibitors/{id}:
+    patch:
+      operationId: updateExhibitor
+      tags: [exhibitors]
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }, { $ref: "#/components/parameters/ExhibitorIdPath" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ExhibitorInput" } } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/ExhibitorEnvelope" } } } }
+
+  /exhibitors/{id}/regenerate:
+    post:
+      operationId: regenerateExhibitorCode
+      tags: [exhibitors]
+      summary: New access code (returned once); the old code and all signed-in phones stop working
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }, { $ref: "#/components/parameters/ExhibitorIdPath" }]
+      responses:
+        "200": { description: New code, content: { application/json: { schema: { $ref: "#/components/schemas/ExhibitorWithCode" } } } }
+
+  /exhibitors/{id}/disable:
+    post:
+      operationId: disableExhibitor
+      tags: [exhibitors]
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }, { $ref: "#/components/parameters/ExhibitorIdPath" }]
+      responses:
+        "200": { description: Disabled, content: { application/json: { schema: { $ref: "#/components/schemas/ExhibitorEnvelope" } } } }
+
+  /exhibitors/{id}/enable:
+    post:
+      operationId: enableExhibitor
+      tags: [exhibitors]
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }, { $ref: "#/components/parameters/ExhibitorIdPath" }]
+      responses:
+        "200": { description: Enabled, content: { application/json: { schema: { $ref: "#/components/schemas/ExhibitorEnvelope" } } } }
+
+  /exhibitors/{id}/leads/export:
+    get:
+      operationId: adminExportExhibitorLeads
+      tags: [exhibitors]
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }, { $ref: "#/components/parameters/ExhibitorIdPath" }]
+      responses:
+        "200": { description: CSV (spreadsheet-safe), content: { text/csv: { schema: { type: string } } } }
+
+  /exhibitor/agreement:
+    get:
+      operationId: getLeadAgreement
+      tags: [exhibitors]
+      summary: Exhibitor Lead-Use Agreement text and version (SPEC 6.5)
+      responses:
+        "200": { description: Agreement, content: { application/json: { schema: { $ref: "#/components/schemas/LeadAgreement" } } } }
+
+  /exhibitor/login:
+    post:
+      operationId: exhibitorLogin
+      tags: [exhibitors]
+      summary: Sign in with the company access code; failed codes are limited per IP
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ExhibitorLoginInput" } } } }
+      responses:
+        "200": { description: Signed in (session valid 4 days), content: { application/json: { schema: { $ref: "#/components/schemas/ExhibitorLoginResult" } } } }
+        "401": { description: Wrong or disabled code }
+        "429": { description: Too many wrong codes from this network }
+
+  /exhibitor/logout:
+    post:
+      operationId: exhibitorLogout
+      tags: [exhibitors]
+      parameters: [{ $ref: "#/components/parameters/ExhibitorToken" }]
+      responses:
+        "200": { description: Signed out }
+
+  /exhibitor/me:
+    get:
+      operationId: getExhibitorMe
+      tags: [exhibitors]
+      parameters: [{ $ref: "#/components/parameters/ExhibitorToken" }]
+      responses:
+        "200": { description: Account status, content: { application/json: { schema: { $ref: "#/components/schemas/ExhibitorMe" } } } }
+
+  /exhibitor/agreement/accept:
+    post:
+      operationId: acceptLeadAgreement
+      tags: [exhibitors]
+      parameters: [{ $ref: "#/components/parameters/ExhibitorToken" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/LeadAgreementAcceptInput" } } } }
+      responses:
+        "200": { description: Accepted (time and version stored) }
+
+  /exhibitor/leads:
+    get:
+      operationId: listMyLeads
+      tags: [exhibitors]
+      parameters: [{ $ref: "#/components/parameters/ExhibitorToken" }]
+      responses:
+        "200": { description: This exhibitor's leads, content: { application/json: { schema: { $ref: "#/components/schemas/LeadList" } } } }
+    post:
+      operationId: scanLead
+      tags: [exhibitors]
+      summary: "Scan and save a lead. The attendee privacy level is applied now; Hidden saves nothing."
+      parameters: [{ $ref: "#/components/parameters/ExhibitorToken" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/LeadScanInput" } } } }
+      responses:
+        "200": { description: Result, content: { application/json: { schema: { $ref: "#/components/schemas/LeadScanResult" } } } }
+        "403": { description: "Agreement not accepted, or scanning has closed" }
+
+  /exhibitor/leads/{id}:
+    patch:
+      operationId: updateMyLead
+      tags: [exhibitors]
+      parameters: [{ $ref: "#/components/parameters/ExhibitorToken" }, { $ref: "#/components/parameters/ExhibitorIdPath" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/LeadUpdateInput" } } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Lead" } } } }
+
+  /exhibitor/leads/export:
+    get:
+      operationId: exportMyLeads
+      tags: [exhibitors]
+      parameters: [{ $ref: "#/components/parameters/ExhibitorToken" }]
+      responses:
+        "200": { description: CSV (spreadsheet-safe), content: { text/csv: { schema: { type: string } } } }
+
+  /retention:
+    get:
+      operationId: getRetentionOverview
+      tags: [retention]
+      summary: Cleanup schedule, status, preview counts and past runs (counts only)
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }]
+      responses:
+        "200": { description: Overview, content: { application/json: { schema: { $ref: "#/components/schemas/RetentionOverview" } } } }
+
+  /retention/pause:
+    post:
+      operationId: pauseRetention
+      tags: [retention]
+      summary: Pause the whole schedule (no ruleId) or one rule
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }]
+      requestBody: { required: false, content: { application/json: { schema: { $ref: "#/components/schemas/RetentionRuleInput" } } } }
+      responses:
+        "200": { description: Overview, content: { application/json: { schema: { $ref: "#/components/schemas/RetentionOverview" } } } }
+
+  /retention/resume:
+    post:
+      operationId: resumeRetention
+      tags: [retention]
+      summary: Resume the whole schedule (no ruleId) or one rule; a rule whose date passed runs at the next check
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }]
+      requestBody: { required: false, content: { application/json: { schema: { $ref: "#/components/schemas/RetentionRuleInput" } } } }
+      responses:
+        "200": { description: Overview, content: { application/json: { schema: { $ref: "#/components/schemas/RetentionOverview" } } } }
+
+  /retention/run:
+    post:
+      operationId: runRetentionRuleManually
+      tags: [retention]
+      summary: Run one rule whose date has come. Requires confirm CLEAR and the admin PIN typed again.
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/RetentionManualRunInput" } } } }
+      responses:
+        "200": { description: Ran (one transaction; audit row with counts only) }
+        "409": { description: "The rule's date has not come yet" }
+
+  /retention/run-scheduled:
+    post:
+      operationId: runScheduledRetention
+      tags: [retention]
+      summary: "Cron entry point: runs every due, unpaused rule once (all events). Header x-cron-secret (PUSH_CRON_SECRET) or admin PIN."
+      responses:
+        "200": { description: What ran }
+
 components:
   parameters:
     OperatorSession:
@@ -1175,7 +1645,370 @@ components:
       in: header
       required: true
       schema: { type: string }
+    AttendeeToken:
+      name: X-Attendee-Token
+      in: header
+      required: true
+      description: Signed attendee session from POST /badges/claim; stops working when the badge is released, re-issued or voided.
+      schema: { type: string }
+    ExhibitorToken:
+      name: X-Exhibitor-Token
+      in: header
+      required: true
+      description: Signed exhibitor session from POST /exhibitor/login (4 days; ends when the code is disabled or regenerated).
+      schema: { type: string }
+    ExhibitorIdPath:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+    RegistrantId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
   schemas:
+    RetentionRuleInput:
+      type: object
+      properties: { ruleId: { type: string } }
+    RetentionManualRunInput:
+      type: object
+      required: [ruleId, confirm, pin]
+      properties:
+        ruleId: { type: string }
+        confirm: { type: string, enum: [CLEAR] }
+        pin: { type: string }
+    RetentionRule:
+      type: object
+      required: [id, title, description, runsAt, status, paused, preview, runs]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description: { type: string }
+        runsAt: { type: string, format: date-time }
+        status: { type: string, enum: [upcoming, due, paused, done] }
+        paused: { type: boolean }
+        preview: { type: object, additionalProperties: { type: integer } }
+        runs:
+          type: array
+          items:
+            type: object
+            required: [trigger, counts, ranAt]
+            properties:
+              trigger: { type: string, enum: [scheduled, manual] }
+              counts: { type: object, additionalProperties: { type: integer } }
+              ranAt: { type: string, format: date-time }
+    RetentionOverview:
+      type: object
+      required: [scheduled, enabled]
+      properties:
+        scheduled: { type: boolean }
+        enabled: { type: boolean }
+        label: { type: string }
+        approvedBy: { type: string }
+        paused: { type: boolean }
+        exhibitorScanningClosesAt: { type: string, format: date-time }
+        exhibitorExportClosesAt: { type: string, format: date-time }
+        dataCreatedBefore: { type: string, format: date-time, description: "Every rule touches only rows created before this time, so a reused conference id keeps the next year's data." }
+        rules: { type: array, items: { $ref: "#/components/schemas/RetentionRule" } }
+    Exhibitor:
+      type: object
+      required: [id, companyName, codeHint, leadCount]
+      properties:
+        id: { type: integer }
+        companyName: { type: string }
+        boothId: { type: ["integer", "null"] }
+        contactEmail: { type: ["string", "null"] }
+        codeHint: { type: string, description: Last 3 characters of the current code }
+        disabledAt: { type: ["string", "null"], format: date-time }
+        agreementVersion: { type: ["string", "null"] }
+        agreementAcceptedAt: { type: ["string", "null"], format: date-time }
+        leadCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+    ExhibitorList:
+      type: object
+      required: [exhibitors]
+      properties: { exhibitors: { type: array, items: { $ref: "#/components/schemas/Exhibitor" } } }
+    ExhibitorEnvelope:
+      type: object
+      required: [exhibitor]
+      properties: { exhibitor: { $ref: "#/components/schemas/Exhibitor" } }
+    ExhibitorWithCode:
+      type: object
+      required: [exhibitor, accessCode]
+      properties:
+        exhibitor: { $ref: "#/components/schemas/Exhibitor" }
+        accessCode: { type: string, description: "XXXXX-XXXXX, shown once" }
+    ExhibitorInput:
+      type: object
+      properties:
+        companyName: { type: string }
+        boothId: { type: ["integer", "null"] }
+        contactEmail: { type: ["string", "null"] }
+    ExhibitorScanTotals:
+      type: object
+      required: [totalLeads, attendeesScannedByExhibitors, perExhibitor]
+      properties:
+        totalLeads: { type: integer }
+        attendeesScannedByExhibitors: { type: integer }
+        perExhibitor:
+          type: array
+          items:
+            type: object
+            required: [id, companyName, leads, fullProfileLeads]
+            properties: { id: { type: integer }, companyName: { type: string }, leads: { type: integer }, fullProfileLeads: { type: integer } }
+    ExhibitorLoginInput:
+      type: object
+      required: [code]
+      properties: { code: { type: string } }
+    ExhibitorLoginResult:
+      type: object
+      required: [exhibitorToken, companyName, agreementAccepted, agreementVersion]
+      properties:
+        exhibitorToken: { type: string }
+        companyName: { type: string }
+        agreementAccepted: { type: boolean }
+        agreementVersion: { type: string }
+        exportDeadline: { type: ["string", "null"] }
+    ExhibitorMe:
+      type: object
+      required: [companyName, agreementAccepted, agreementVersion, scanningOpen]
+      properties:
+        companyName: { type: string }
+        agreementAccepted: { type: boolean }
+        agreementAcceptedAt: { type: ["string", "null"], format: date-time }
+        agreementVersion: { type: string }
+        scanningOpen: { type: boolean }
+        exportDeadline: { type: ["string", "null"] }
+    LeadAgreement:
+      type: object
+      required: [version, title, subtitle, intro, items, checkboxLabel]
+      properties:
+        version: { type: string }
+        title: { type: string }
+        subtitle: { type: string }
+        intro: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            required: [heading, text]
+            properties: { heading: { type: string }, text: { type: string } }
+        checkboxLabel: { type: string }
+    LeadAgreementAcceptInput:
+      type: object
+      required: [version, agreed]
+      properties: { version: { type: string }, agreed: { type: boolean } }
+    Lead:
+      type: object
+      required: [id, firstName, lastName, privacyLevelAtScan, scannedAt]
+      properties:
+        id: { type: integer }
+        firstName: { type: string }
+        lastName: { type: string }
+        credentials: { type: ["string", "null"] }
+        practice: { type: ["string", "null"] }
+        city: { type: ["string", "null"] }
+        email: { type: ["string", "null"], description: Only when the attendee chose Full profile }
+        phone: { type: ["string", "null"], description: Only when the attendee chose Full profile }
+        privacyLevelAtScan: { type: string, enum: [name, full] }
+        note: { type: ["string", "null"] }
+        rating: { type: ["string", "null"], enum: [hot, warm, cold, null] }
+        scannedAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    LeadList:
+      type: object
+      required: [leads, agreement]
+      properties:
+        leads: { type: array, items: { $ref: "#/components/schemas/Lead" } }
+        agreement: { $ref: "#/components/schemas/LeadAgreement" }
+    LeadScanInput:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, description: "UOA1:<conferenceId>:<CODE> or a typed badge code" }
+        note: { type: ["string", "null"] }
+        rating: { type: ["string", "null"], enum: [hot, warm, cold, null] }
+    LeadScanResult:
+      type: object
+      required: [saved, card]
+      properties:
+        saved: { type: boolean }
+        card: { $ref: "#/components/schemas/SharedCard" }
+        lead: { $ref: "#/components/schemas/Lead" }
+    LeadUpdateInput:
+      type: object
+      properties:
+        note: { type: ["string", "null"] }
+        rating: { type: ["string", "null"], enum: [hot, warm, cold, null] }
+    PrivacyLevel:
+      type: string
+      enum: [hidden, name, full]
+    PrivacyLevelInput:
+      type: object
+      required: [level]
+      properties: { level: { $ref: "#/components/schemas/PrivacyLevel" } }
+    BadgeIdsInput:
+      type: object
+      required: [ids]
+      properties: { ids: { type: array, items: { type: integer } } }
+    AttendeeProfileInput:
+      type: object
+      properties:
+        practice: { type: ["string", "null"] }
+        city: { type: ["string", "null"] }
+        phone: { type: ["string", "null"] }
+        email: { type: ["string", "null"] }
+    RegistrantFields:
+      type: object
+      description: Only a name is required on import (firstName/lastName, or fullName). Empty cells never wipe stored values.
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        fullName: { type: string }
+        credentials: { type: ["string", "null"] }
+        practice: { type: ["string", "null"] }
+        city: { type: ["string", "null"] }
+        state: { type: ["string", "null"] }
+        email: { type: ["string", "null"] }
+        phone: { type: ["string", "null"] }
+        attendeeType: { type: ["string", "null"] }
+    RegistrantAddInput:
+      allOf:
+        - $ref: "#/components/schemas/RegistrantFields"
+        - type: object
+          properties: { force: { type: boolean, description: Add even if someone with the same name exists } }
+    RegistrantImportInput:
+      type: object
+      required: [rows]
+      properties:
+        rows: { type: array, minItems: 1, maxItems: 5000, items: { $ref: "#/components/schemas/RegistrantFields" } }
+    RegistrantImportRow:
+      type: object
+      required: [index, status]
+      properties:
+        index: { type: integer }
+        status: { type: string, enum: [new, update, unchanged, skipped, duplicate_in_file] }
+        matchKey: { type: string }
+        error: { type: string }
+        matchId: { type: integer }
+        changes: { type: array, items: { type: string } }
+        possibleDuplicateOf: { type: array, items: { type: integer } }
+        possibleDuplicateRows: { type: array, items: { type: integer } }
+        mergesInto: { type: integer }
+    RegistrantImportResult:
+      type: object
+      required: [counts, rows]
+      properties:
+        counts:
+          type: object
+          required: [total, new, update, unchanged, skipped, duplicate_in_file, possibleDuplicates]
+          properties:
+            total: { type: integer }
+            new: { type: integer }
+            update: { type: integer }
+            unchanged: { type: integer }
+            skipped: { type: integer }
+            duplicate_in_file: { type: integer }
+            possibleDuplicates: { type: integer }
+        rows: { type: array, items: { $ref: "#/components/schemas/RegistrantImportRow" } }
+    Registrant:
+      type: object
+      required: [id, firstName, lastName, attendeeType, source, privacyLevel, badgeCode]
+      properties:
+        id: { type: integer }
+        firstName: { type: string }
+        lastName: { type: string }
+        credentials: { type: ["string", "null"] }
+        practice: { type: ["string", "null"] }
+        city: { type: ["string", "null"] }
+        state: { type: ["string", "null"] }
+        email: { type: ["string", "null"] }
+        phone: { type: ["string", "null"] }
+        attendeeType: { type: string }
+        source: { type: string, enum: [import, late_add] }
+        privacyLevel: { $ref: "#/components/schemas/PrivacyLevel" }
+        badgeCode: { type: string, description: "XXXX-XXXX (admin only)" }
+        claimedAt: { type: ["string", "null"], format: date-time }
+        printedAt: { type: ["string", "null"], format: date-time }
+        voidedAt: { type: ["string", "null"], format: date-time }
+        detailsDeletedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    RegistrantPage:
+      type: object
+      required: [people, page, pageSize, totalMatching, counts]
+      properties:
+        people: { type: array, items: { $ref: "#/components/schemas/Registrant" } }
+        page: { type: integer }
+        pageSize: { type: integer }
+        totalMatching: { type: integer }
+        counts:
+          type: object
+          required: [total, unprinted, claimed, voided]
+          properties: { total: { type: integer }, unprinted: { type: integer }, claimed: { type: integer }, voided: { type: integer } }
+    BadgePrintInput:
+      type: object
+      properties:
+        filter: { type: string, enum: [unprinted, all, type, ids] }
+        type: { type: string }
+        ids: { type: array, items: { type: integer } }
+    BadgePrintItem:
+      type: object
+      required: [id, firstName, lastName, attendeeType, code, qrSvg]
+      properties:
+        id: { type: integer }
+        firstName: { type: string }
+        lastName: { type: string }
+        credentials: { type: ["string", "null"] }
+        practice: { type: ["string", "null"] }
+        city: { type: ["string", "null"] }
+        attendeeType: { type: string }
+        code: { type: string }
+        qrSvg: { type: string, description: "SVG of the QR for UOA1:<conferenceId>:<CODE>" }
+        printedAt: { type: ["string", "null"], format: date-time }
+    BadgeCodeInput:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, description: "Scanned payload UOA1:<conferenceId>:<CODE> or a typed code (case and dashes ignored)" }
+    AttendeeMe:
+      type: object
+      required: [firstName, lastName, attendeeType, privacyLevel, privacyConfirmed, badgeCode, qrPayload]
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        credentials: { type: ["string", "null"] }
+        practice: { type: ["string", "null"] }
+        city: { type: ["string", "null"] }
+        state: { type: ["string", "null"] }
+        email: { type: ["string", "null"] }
+        phone: { type: ["string", "null"] }
+        attendeeType: { type: string }
+        privacyLevel: { $ref: "#/components/schemas/PrivacyLevel" }
+        privacyConfirmed: { type: boolean, description: Has seen the consent screen }
+        badgeCode: { type: string }
+        qrPayload: { type: string }
+    SharedCard:
+      type: object
+      description: "Hidden -> {sharing:false}. Name only -> name, credentials, practice, city. Full adds email and phone."
+      required: [sharing]
+      properties:
+        sharing: { type: boolean }
+        level: { type: string, enum: [name, full] }
+        firstName: { type: string }
+        lastName: { type: string }
+        credentials: { type: ["string", "null"] }
+        practice: { type: ["string", "null"] }
+        city: { type: ["string", "null"] }
+        email: { type: ["string", "null"] }
+        phone: { type: ["string", "null"] }
+    DirectoryPerson:
+      allOf:
+        - $ref: "#/components/schemas/SharedCard"
+        - type: object
+          required: [id]
+          properties: { id: { type: integer } }
     CommunityProfileInput:
       type: object
       required: [sessionToken, name]

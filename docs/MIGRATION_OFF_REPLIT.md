@@ -67,6 +67,7 @@ scripts/copy-db-to-neon.sh --go     # copy, then compare every table
 ```
 It asks for the old (Replit) and new (Neon **direct**) connection strings with hidden typing and never prints them; only the `postgresql://...` form is accepted (the `host=... password=...` form is refused because database tools can echo it in errors). It refuses to copy into a database that has anything in it (tables, views, sequences, functions, custom types or extra schemas), restores in one transaction, then compares every table's row count and contents and every id counter. **[V]** (tested between throwaway databases: copy matched; a second copy was refused; one changed row was caught; a target holding only a view, a sequence, a function, a type or a schema was refused; the `host=...` form was refused without showing the password.)
 Database dumps and backups never belong in the repo: `*.dump`, `*.sql.gz` and `backups/` are in `.gitignore`.
+**Trial copies after June 28, 2027:** a server started on a copy of the live database runs any cleanup whose date has passed on that copy (KNOWN_ISSUES #22). For a trial service, set `RETENTION_TOOL_ENABLED=false` until it becomes the real server.
 A full copy is required, not an empty database: some live tables and columns were created by an older tool and are not created by the server itself (KNOWN_ISSUES #25). **[V]**
 
 ### 4. Copy the photos (first copy) and confirm addresses
@@ -114,7 +115,7 @@ Neon's free plan sleeps the database after 5 minutes without queries and include
 Two things would have kept it awake all month (about 730 hours) and taken the app down mid-month:
 - Render's health check runs every few seconds. `/api/healthz` queries the database, so Render uses the new **`/api/livez`**, which doesn't. `/api/healthz` still checks the database for people and scripts. **[V]**
 - The push timer queried every 30 seconds. **`PUSH_SCHEDULER_IN_PROCESS=quiet`** only queries right after start, at the next announcement or receipt time, right after an announcement is scheduled, cancelled or sent on this server, and otherwise once an hour. **[V]** (`test/push`: no database use between those times; still sends exactly once.) Because it can't see schedules made on another server until its hourly check, Replit stops accepting new schedules on switch day (`PUSH_SCHEDULING_MOVED`, step 7).
-- **Follow-up for Release 2:** the data-cleanup timer (PR #11) checks every hour. That is about 2 awake hours a day; fine within the free hours, but it could be made quiet the same way when both PRs meet.
+- The Release 2 data-cleanup timer (on by default; `RETENTION_SCHEDULER_IN_PROCESS`) is quiet the same way: it checks at each cleanup date, right after a pause, resume or manual run on that server, and otherwise once a day, under a database lock so only one server runs a cleanup. **[V]** (`test/retention`)
 During the congress the app is busy and the database stays awake anyway (expected).
 
 A small edge: if a deploy restarts the server in the exact second a scheduled announcement is being sent, that announcement could be sent again 10 minutes later. Don't deploy at the minute an announcement is due. **[V]** (`lib/push.ts` claim timeout)

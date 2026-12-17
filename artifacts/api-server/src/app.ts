@@ -7,6 +7,7 @@ import { logger } from "./lib/logger";
 import { corsOptions } from "./lib/cors";
 import { trustProxyHopsFromEnv } from "./lib/proxyTrust";
 import { installAdminDashboard } from "./lib/adminDashboardStatic";
+import { installJsonParsers } from "./lib/bodyParsers";
 
 const app: Express = express();
 // Proxy hops to trust for the visitor's address: 1 on Replit (unset), set per
@@ -41,7 +42,7 @@ installAdminDashboard(app);
 // Only our own web origins may call the API from a browser. Native apps send
 // no Origin header and are unaffected.
 app.use(cors(corsOptions()));
-app.use(express.json());
+installJsonParsers(app);
 app.use(express.urlencoded({ extended: true }));
 
 // Paths that do not use the conference header middleware's standard requirement:
@@ -50,6 +51,7 @@ app.use(express.urlencoded({ extended: true }));
 // - /api/conferences/*: fetching config for a specific conference (bootstrap)
 // - /api/admin/qr-codes: browser-facing HTML admin page (PIN-protected, no custom headers)
 // - /api/push/run-scheduled: cron entry point, processes every conference
+// - /api/retention/run-scheduled: cron entry point for the data cleanup schedule, every conference
 // - /api/storage/objects/*: image clients may pass the conference via query instead
 const CONFERENCE_EXEMPT = [
   /^\/api\/healthz$/,
@@ -59,6 +61,7 @@ const CONFERENCE_EXEMPT = [
   /^\/api\/admin\/verify$/,
   /^\/api\/admin\/client-address$/,
   /^\/api\/push\/run-scheduled$/,
+  /^\/api\/retention\/run-scheduled$/,
   /^\/api\/storage\/objects\//,
   /^\/api\/storage\/uploads\//,
 ];

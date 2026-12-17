@@ -79,6 +79,8 @@ services:
         value: quiet # lets the free Neon database sleep; see lib/quietScheduler.ts
       # PUSH_CRON_SECRET is not needed here: the timer above sends from inside
       # the server, and nothing calls /api/push/run-scheduled.
+      # The Release 2 data-cleanup timer is on by default (RETENTION_SCHEDULER_IN_PROCESS
+      # unset) and is quiet too: it checks at each cleanup date and once a day.
 
       # --- Vote limits per network per hour: the same as Replit (Jarf set 1000
       #     there; without these the server falls back to its default of 500) ---
