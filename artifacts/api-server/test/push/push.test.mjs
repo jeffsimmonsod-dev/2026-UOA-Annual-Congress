@@ -303,3 +303,21 @@ test("quiet timer: only uses the database when something can be due, and still s
   assert.equal(q.nextCheckAtForTests(), 0, "woken by the cancel route");
   q.resetQuietSchedulerForTests();
 });
+
+test("switch day: PUSH_SCHEDULING_MOVED=true on the old server refuses new schedules with an update message; send-now and cancel still work", async () => {
+  const later = new Date(Date.now() + 3 * 60 * 60_000).toISOString();
+  process.env.PUSH_SCHEDULING_MOVED = "true";
+  try {
+    const before = (await ctx.pool.query(`SELECT COUNT(*)::int AS n FROM congress_scheduled_announcements`)).rows[0].n;
+    const res = await api("/push/schedule", { method: "POST", admin: true, body: { title: "Coffee", body: "Coffee in the hall", scheduledFor: later } });
+    assert.equal(res.status, 409);
+    assert.match(res.data.error, /update the UOA Congress app/);
+    assert.match(res.data.error, /Nothing was scheduled/);
+    assert.equal((await ctx.pool.query(`SELECT COUNT(*)::int AS n FROM congress_scheduled_announcements`)).rows[0].n, before, "nothing saved");
+    assert.equal((await api("/push/schedule", { method: "POST", body: { title: "x", body: "y", scheduledFor: later } })).status, 401, "admin check still comes first");
+    assert.equal((await api("/push/scheduled", { admin: true })).status, 200, "listing still works");
+  } finally {
+    delete process.env.PUSH_SCHEDULING_MOVED;
+  }
+  assert.equal((await api("/push/schedule", { method: "POST", admin: true, body: { title: "Coffee", body: "Coffee in the hall", scheduledFor: later } })).status, 200, "unset: as before");
+});

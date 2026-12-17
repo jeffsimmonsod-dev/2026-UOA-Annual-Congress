@@ -136,6 +136,19 @@ router.post("/push/schedule", async (req, res) => {
 
   if (!requireAdmin(req, res)) return;
 
+  // Switch day (docs/MIGRATION_OFF_REPLIT.md, step 7): set PUSH_SCHEDULING_MOVED=true
+  // on the OLD server (Replit) once both servers share one database. The new
+  // server's quiet timer only notices schedules made elsewhere at its hourly
+  // check, so old app versions (which call the old server) are asked to update
+  // instead. Sending right away keeps working on both. Unset: unchanged.
+  if ((process.env.PUSH_SCHEDULING_MOVED ?? "").trim().toLowerCase() === "true") {
+    res.status(409).json({
+      error:
+        "Scheduling announcements has moved to the new server. Please update the UOA Congress app from the App Store or Google Play, then schedule again. Nothing was scheduled. (Sending an announcement right away still works.)",
+    });
+    return;
+  }
+
   if (!title || !body || !scheduledFor) {
     res.status(400).json({ error: "title, body, and scheduledFor required" });
     return;
