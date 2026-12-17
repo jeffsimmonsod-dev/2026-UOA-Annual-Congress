@@ -1,20 +1,19 @@
 import { Router, type Request, type Response } from "express";
-import path from "path";
 import fs from "fs";
+import { insideDir, mapAssetDirs } from "../lib/hostPaths";
 
 const router = Router();
 
 // ── Helper: serve an image from the conference-app assets ────────────────────
 // The UOA demo event's images live in events/uoa-2026/assets (template layout);
 // the old assets/images folder is still checked for older checkouts.
-const ASSET_DIRS = [
-  "/home/runner/workspace/artifacts/conference-app/events/uoa-2026/assets",
-  "/home/runner/workspace/artifacts/conference-app/assets/images",
-];
+// Replit's absolute paths are tried first (unchanged), then the same folders
+// relative to the repo, so other hosts (Render) find them too (lib/hostPaths.ts).
+const ASSET_DIRS = mapAssetDirs();
 function serveAsset(res: Response, relativePath: string) {
   for (const dir of ASSET_DIRS) {
-    const abs = path.resolve(dir, relativePath);
-    if (fs.existsSync(abs)) return res.sendFile(abs);
+    const abs = insideDir(dir, relativePath);
+    if (abs && fs.existsSync(abs)) return res.sendFile(abs);
   }
   res.status(404).send("Image not found: " + relativePath);
 }

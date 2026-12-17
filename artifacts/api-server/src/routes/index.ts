@@ -10,6 +10,7 @@ import votingRouter from "./voting";
 import conferencesRouter from "./conferences";
 import communityRouter from "./community";
 import sessionRatingsRouter from "./session-ratings";
+import hostDiagnosticsRouter from "./host-diagnostics";
 
 const router: IRouter = Router();
 
@@ -24,5 +25,6 @@ router.use(qrCodesRouter);
 router.use(mapCalibrateRouter);
 router.use(adminRouter);
 router.use(votingRouter);
+router.use(hostDiagnosticsRouter);
 
 export default router;

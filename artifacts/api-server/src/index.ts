@@ -1,6 +1,13 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { logAdminPinStatus } from "./lib/adminAuth";
+import { driveMirrorFromEnv, validateStorageConfig } from "./lib/storageConfig";
+import { trustProxyHopsFromEnv } from "./lib/proxyTrust";
+import { adminDashboardSettings } from "./lib/adminDashboardStatic";
+
+// Stop at startup with the names of any missing storage settings (never values).
+const storageProvider = validateStorageConfig();
+const driveMirror = driveMirrorFromEnv();
 
 const adminPin = process.env["ADMIN_PIN"];
 if (!adminPin) {
@@ -35,5 +42,9 @@ app.listen(port, (err) => {
     process.exit(1);
   }
 
-  logger.info({ port }, "Server listening");
+  // Settings that differ between hosts, names and choices only (never values of secrets).
+  logger.info(
+    { port, storageProvider, driveMirror, trustProxyHops: trustProxyHopsFromEnv(), adminDashboard: adminDashboardSettings().enabled },
+    "Server listening",
+  );
 });
