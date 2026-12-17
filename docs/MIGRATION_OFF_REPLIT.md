@@ -37,6 +37,10 @@ First written 2026-12-16 for PR #6; rewritten 2026-12-16 for the move PR (`featu
 | `DRIVE_MIRROR` | `off` | unset | No Google Drive copies. |
 | `SERVE_ADMIN_DASHBOARD` | `true` | unset | The API server also serves `/admin-dashboard/`. |
 | `PUSH_SCHEDULER_IN_PROCESS` | `quiet` | unset | Built-in timer for scheduled announcements that lets Neon sleep. No cron job. |
+| `VOTE_DEVICE_TOKENS_PER_IP_PER_HOUR` | `1000` | `1000` (set by Jarf) | Voting tokens per network per hour. Code default is 500, so it must be set on both hosts. |
+| `VOTE_SUBMISSIONS_PER_IP_PER_HOUR` | `1000` | `1000` (set by Jarf) | Vote submissions per network per hour. Same reason. |
+| `PUSH_SCHEDULING_MOVED` | unset | `true`, **from switch day** (step 7) | Replit refuses new *scheduled* announcements and asks the organizer to update the app; "send now" still works. |
+| `PUSH_CRON_SECRET` | **not needed** | keep if a Replit cron job uses it | Only protects `/api/push/run-scheduled`, which Render never calls: its built-in timer sends from inside the server. |
 | `TRUST_PROXY_HOPS` | `2` (confirm, see step 4) | unset (= 1) | How many proxies to skip when reading a visitor's address. |
 | `CORS_ALLOWED_ORIGINS` | `https://uoa-api.odchief.com,https://uoa-congress-api.onrender.com` | unchanged | Browser pages allowed to call the API. Phones don't need it. |
 | `NODE_VERSION`, `NODE_ENV` | `24`, `production` | unchanged | Node 22 support ends April 2027, before the congress. Tested on Node 24. |
@@ -61,7 +65,8 @@ On a Mac with the PostgreSQL client tools (`brew install libpq && brew link --fo
 scripts/copy-db-to-neon.sh          # dry run: shows what would be copied, changes nothing
 scripts/copy-db-to-neon.sh --go     # copy, then compare every table
 ```
-It asks for the old (Replit) and new (Neon **direct**) connection strings with hidden typing and never prints them. It refuses to copy into a database that already has tables, restores in one transaction, then compares every table's row count and contents and every id counter. **[V]** (tested between two throwaway databases: copy matched; a second copy was refused; one changed row was caught.)
+It asks for the old (Replit) and new (Neon **direct**) connection strings with hidden typing and never prints them; only the `postgresql://...` form is accepted (the `host=... password=...` form is refused because database tools can echo it in errors). It refuses to copy into a database that has anything in it (tables, views, sequences, functions, custom types or extra schemas), restores in one transaction, then compares every table's row count and contents and every id counter. **[V]** (tested between throwaway databases: copy matched; a second copy was refused; one changed row was caught; a target holding only a view, a sequence, a function, a type or a schema was refused; the `host=...` form was refused without showing the password.)
+Database dumps and backups never belong in the repo: `*.dump`, `*.sql.gz` and `backups/` are in `.gitignore`.
 A full copy is required, not an empty database: some live tables and columns were created by an older tool and are not created by the server itself (KNOWN_ISSUES #25). **[V]**
 
 ### 4. Copy the photos (first copy) and confirm addresses
@@ -92,10 +97,13 @@ scripts/check-api-host.sh uoa-api.odchief.com
 Pick a quiet time (not during the business meeting). Freeze admin edits. Then:
 1. Final database copy: recreate the Neon database (the script never overwrites), run `copy-db-to-neon.sh --go`.
 2. Photo top-up: `copy-photos-to-r2.mjs --go`.
-3. **Point Replit at the same data** (recommended): in Replit Secrets set `DATABASE_URL` to the Neon string, `OBJECT_STORAGE_PROVIDER=s3` with the same `S3_*` values, and `DRIVE_MIRROR=off`; republish. From then on old phones (Replit) and new phones (Render) read and write one database and one bucket. Scheduled announcements are claimed in the database first, so two servers never send one twice. **[V]** (existing push tests + the new quiet-timer test)
-   If Replit's scheduled push is driven by a cron job every minute, turn that off (Render's timer does it) so it doesn't keep Neon awake.
-4. Re-run `check-api-host.sh uoa-api.odchief.com` until READY.
-5. Only then make the app build that points at `uoa-api.odchief.com`, and submit it.
+3. **Restart the Render service** (Render > the service > Manual Deploy > Restart), so its announcement timer reads the freshly copied database instead of the copy it saw at startup.
+4. **Point Replit at the same data** (recommended): in Replit Secrets set `DATABASE_URL` to the Neon string, `OBJECT_STORAGE_PROVIDER=s3` with the same `S3_*` values, `DRIVE_MIRROR=off` and **`PUSH_SCHEDULING_MOVED=true`**; republish. From then on old phones (Replit) and new phones (Render) read and write one database and one bucket. Scheduled announcements are claimed in the database first, so two servers never send one twice. **[V]** (existing push tests + the new quiet-timer test)
+   - **Scheduling announcements happens on the new server only.** Announcements are scheduled from the phone app's admin screen. An organizer whose phone still has an old app version (which talks to Replit) gets "Scheduling announcements has moved to the new server. Please update the UOA Congress app..." and nothing is saved; sending right away still works. Without this, an announcement scheduled through Replit would only be noticed by Render's quiet timer at its hourly check, so it could go out up to an hour late. **[V]** (`test/push`: refused with that message, nothing saved, listing and send-now unaffected)
+   - Already-scheduled announcements are fine: the restart in step 3 reads them.
+   - If Replit's scheduled push is driven by a cron job every minute, turn that off (Render's timer does it) so it doesn't keep Neon awake.
+5. Re-run `check-api-host.sh uoa-api.odchief.com` until READY.
+6. Only then make the app build that points at `uoa-api.odchief.com`, and submit it.
 
 ### 8. Later
 When old versions have aged out: turn Replit off, run the check with `--no-compare`, and remove `.replit`, the Replit sidecar code and `static-build/` in a separate cleanup PR.
@@ -105,7 +113,7 @@ When old versions have aged out: turn Replit off, run the check with `--no-compa
 Neon's free plan sleeps the database after 5 minutes without queries and includes about 400 awake hours a month at the smallest size; going over pauses it until next month. **[A]** (Neon's pricing pages, Dec 2026)
 Two things would have kept it awake all month (about 730 hours) and taken the app down mid-month:
 - Render's health check runs every few seconds. `/api/healthz` queries the database, so Render uses the new **`/api/livez`**, which doesn't. `/api/healthz` still checks the database for people and scripts. **[V]**
-- The push timer queried every 30 seconds. **`PUSH_SCHEDULER_IN_PROCESS=quiet`** only queries right after start, at the next announcement or receipt time, right after an announcement is scheduled, cancelled or sent on this server, and otherwise once an hour. **[V]** (`test/push`: no database use between those times; still sends exactly once.)
+- The push timer queried every 30 seconds. **`PUSH_SCHEDULER_IN_PROCESS=quiet`** only queries right after start, at the next announcement or receipt time, right after an announcement is scheduled, cancelled or sent on this server, and otherwise once an hour. **[V]** (`test/push`: no database use between those times; still sends exactly once.) Because it can't see schedules made on another server until its hourly check, Replit stops accepting new schedules on switch day (`PUSH_SCHEDULING_MOVED`, step 7).
 - **Follow-up for Release 2:** the data-cleanup timer (PR #11) checks every hour. That is about 2 awake hours a day; fine within the free hours, but it could be made quiet the same way when both PRs meet.
 During the congress the app is busy and the database stays awake anyway (expected).
 

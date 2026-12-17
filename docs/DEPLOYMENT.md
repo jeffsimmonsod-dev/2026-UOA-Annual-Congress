@@ -37,12 +37,13 @@ Labels: **[V]** verified from code/git/tool output (2026-12-02), **[A]** assumed
 | `ADMIN_PIN` | **Yes** (server will not start in production without it) | Shared admin PIN, 10+ chars, not simple. Rotating it logs out admins. |
 | `SESSION_SECRET` | Yes for dashboard named-operator login | Signs operator sessions; login with a name throws if absent |
 | `VOTE_TOKEN_SECRET` | Recommended (32+ chars) | Signs voting tokens. If unset, a secret is generated and stored in table `congress_server_secrets`. Changing it invalidates existing tokens (apps fetch new ones automatically). |
-| `VOTE_DEVICE_TOKENS_PER_IP_PER_HOUR`, `VOTE_SUBMISSIONS_PER_IP_PER_HOUR` | Optional | Defaults 200 on `main`; **500 in PR #6**. **If Replit Secrets sets these to 200 they override the default: change to 500 or delete after PR #6 is deployed.** |
+| `VOTE_DEVICE_TOKENS_PER_IP_PER_HOUR`, `VOTE_SUBMISSIONS_PER_IP_PER_HOUR` | Set to **1000** | Per network per hour. Code default 500 (PR #6; 200 on older `main`). **Jarf set both to 1000 in Replit Secrets** (Dec 2026); `render.yaml` sets the same 1000 for the new server. Keep the two hosts the same. |
 | `ATTENDEE_REGISTRATIONS_PER_IP_PER_HOUR` (200), `BOOTH_CHECKINS_PER_ATTENDEE_PER_10_MIN` (15) | Optional | Rate limits |
 | `RATING_SUBMISSIONS_PER_RATER_PER_HOUR` (60) | Optional *(PR #6)* | Course ratings per signed device token (per person). There is no per-network cap. Leave unset unless you want a different number. |
 | `BOOTH_REQUIRE_ROTATING_CODE` | Optional (default false) | Require live 30 s booth codes |
 | `CORS_ALLOWED_ORIGINS` | Optional | Extra browser origins |
-| `PUSH_CRON_SECRET` | Recommended (24+ chars) | Protects `POST /api/push/run-scheduled` (`x-cron-secret`) |
+| `PUSH_CRON_SECRET` | Recommended on Replit if a cron job calls the run endpoint (24+ chars); **not needed on Render** | Protects `POST /api/push/run-scheduled` (`x-cron-secret`). Unset, that endpoint only accepts the admin PIN. Render's in-process timer doesn't use it. |
+| `PUSH_SCHEDULING_MOVED` | Optional *(move off Replit)*; set `true` **on Replit only, on switch day** | New scheduled announcements are refused on that server with "please update the app" (sending right away still works), so old app versions can't schedule something the new server's quiet timer would only notice at its hourly check. |
 | `PUSH_SCHEDULER_IN_PROCESS` | Optional (default off) | `true`: in-process timer that checks every 30 s (always-on single instance only). `quiet` *(move off Replit)*: same sending, but only touches the database when something can be due (after start, at the next announcement/receipt time, after this server schedules/cancels/sends, otherwise hourly), so a sleeping database (Neon free plan) can stay asleep. Used on Render. |
 | `PUSH_SCHEDULER_SAFETY_CHECK_MINUTES` | Optional (60) *(move off Replit)* | `quiet` timer only: the hourly safety check (5 to 1,440). |
 | `EXPO_ACCESS_TOKEN` | Optional | Only if "Enhanced push security" is enabled in Expo |

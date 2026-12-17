@@ -129,7 +129,7 @@ Devices call `POST /api/push/register` on every launch (token per conference). T
 
 Whether a scheduler is currently configured on Replit is **[X]**.
 
-In-process timer modes (`PUSH_SCHEDULER_IN_PROCESS`): `true` checks every 30 s; `quiet` (`lib/quietScheduler.ts`, for Render + Neon) only queries after start, at the next due time, after this server schedules/cancels/sends, and otherwise hourly, so a sleeping database stays asleep. Both send through the same claim-first code, so two servers never send one announcement twice. **[V]**
+In-process timer modes (`PUSH_SCHEDULER_IN_PROCESS`): `true` checks every 30 s; `quiet` (`lib/quietScheduler.ts`, for Render + Neon) only queries after start, at the next due time, after this server schedules/cancels/sends, and otherwise hourly, so a sleeping database stays asleep. Both send through the same claim-first code, so two servers never send one announcement twice. **[V]** `PUSH_SCHEDULING_MOVED=true` makes `POST /api/push/schedule` refuse with an "update the app" message (for the old server on switch day; announcements are scheduled from the phone app's admin screen). **[V]**
 
 ## 10. Phone app behavior worth knowing **[V]**
 
