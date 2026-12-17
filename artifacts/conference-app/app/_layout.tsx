@@ -73,6 +73,7 @@ function RootLayoutNav() {
       <Stack.Screen name="exhibitor/login" options={{ title: "Exhibitor login" }} />
       <Stack.Screen name="exhibitor/agreement" options={{ title: "Lead-Use Agreement" }} />
       <Stack.Screen name="exhibitor/scan" options={{ title: "Scan a lead" }} />
+      <Stack.Screen name="privacy-and-data" options={{ title: "Privacy and data" }} />
     </Stack>
   );
 }

@@ -90,6 +90,14 @@ const useMenuItems = (): MenuItem[] => {
       description: "Frequently asked questions",
     },
     {
+      label: "Privacy and Data",
+      enabled: !!event.content.privacyAndData,
+      icon: "lock-closed-outline" as keyof typeof Ionicons.glyphMap,
+      color: "#64748b",
+      route: "/privacy-and-data",
+      description: "What is kept, when it's deleted, and who to ask",
+    },
+    {
       label: "Conference Website",
       icon: "globe-outline",
       color: "#8b5cf6",
