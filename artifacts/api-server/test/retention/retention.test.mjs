@@ -232,3 +232,61 @@ test("date cutoff: rows created on or after July 1, 2027 (Mountain Time) survive
   }
   assert.deepEqual(await snapshot(), before, "newer rows are exactly as they were");
 });
+
+test("quiet timer: uses the database only when a check is due, at least daily, at each rule's time and after a change", async () => {
+  const { QuietRetentionScheduler, nextRuleTimeAfter, retentionSchedulerNextCheck } = t.modules.retention;
+  const DAY = 24 * 60 * 60 * 1000;
+  const ms = (iso) => Date.parse(iso);
+
+  // Dates come from code: no database needed to know the next one.
+  assert.equal(nextRuleTimeAfter(ms("2027-01-01T00:00:00-07:00")), ms("2027-06-28T03:00:00-06:00"));
+  assert.equal(nextRuleTimeAfter(ms("2027-06-28T03:00:00-06:00")), ms("2027-07-13T03:00:00-06:00"), "strictly after");
+  assert.equal(nextRuleTimeAfter(ms("2028-08-01T00:00:00-06:00")), null, "all dates passed");
+
+  // Months before the first date: one check, then quiet for a day (at least daily).
+  const s = new QuietRetentionScheduler();
+  const jan = ms("2027-01-01T09:00:00-07:00");
+  assert.equal((await s.tick(jan)).checked, true, "first tick after start checks");
+  assert.equal(s.nextCheck, jan + DAY, "nothing due for months: next check in a day");
+  for (const later of [5 * 60_000, 6 * 3600_000, DAY - 1]) {
+    assert.equal((await s.tick(jan + later)).checked, false, `no database use ${later / 60_000} min later`);
+  }
+  assert.equal((await s.tick(jan + DAY)).checked, true, "daily check");
+
+  // Close to a rule's date: the next check is exactly at that date, not a day later.
+  const before = ms("2027-06-28T01:00:00-06:00");
+  await s.tick(before);
+  assert.equal(s.nextCheck, ms("2027-06-28T03:00:00-06:00"));
+  assert.equal((await s.tick(ms("2027-06-28T02:59:00-06:00"))).checked, false);
+  assert.equal((await s.tick(ms("2027-06-28T03:00:00-06:00"))).checked, true, "checks at the rule's time");
+
+  // After every date has passed and run: still a daily check, nothing reruns.
+  const aug = ms("2028-08-01T00:00:00-06:00");
+  const done = await s.tick(aug);
+  assert.deepEqual([done.checked, done.ran.length], [true, 0], "everything already ran earlier in this file");
+  assert.equal(s.nextCheck, aug + DAY);
+
+  // A pause/resume through the admin API wakes this server's timer.
+  assert.equal((await t.api("/retention/pause", { method: "POST", admin: true, body: { ruleId: "ratings_deleted" } })).status, 200);
+  assert.equal(retentionSchedulerNextCheck(), 0, "woken by pause");
+  assert.equal((await t.api("/retention/resume", { method: "POST", admin: true, body: { ruleId: "ratings_deleted" } })).status, 200);
+  assert.equal(retentionSchedulerNextCheck(), 0, "woken by resume");
+});
+
+test("quiet timer, two servers at once: a due rule still runs exactly once (database lock)", async () => {
+  const { QuietRetentionScheduler } = t.modules.retention;
+  // Make the last rule "not yet run" again in this throwaway DB, with a name to clear.
+  await t.pool.query(`DELETE FROM conference_retention_runs WHERE rule_id = 'registrant_names_cleared'`);
+  await t.pool.query(`UPDATE conference_registrants SET first_name = 'Restored' WHERE conference_id = 1 AND id = (SELECT MIN(id) FROM conference_registrants WHERE conference_id = 1)`);
+  const serverA = new QuietRetentionScheduler();
+  const serverB = new QuietRetentionScheduler();
+  const due = Date.parse("2028-07-14T09:00:00-06:00");
+  const [a, b] = await Promise.all([serverA.tick(due), serverB.tick(due)]);
+  assert.equal(a.checked && b.checked, true);
+  const ranBy = [...a.ran, ...b.ran].filter((r) => r.ruleId === "registrant_names_cleared");
+  assert.equal(ranBy.length, 1, "only one server ran it");
+  const { rows } = await t.pool.query(`SELECT COUNT(*)::int AS n FROM conference_retention_runs WHERE rule_id = 'registrant_names_cleared'`);
+  assert.equal(rows[0].n, 1, "one audit row");
+  const { rows: names } = await t.pool.query(`SELECT COUNT(*)::int AS n FROM conference_registrants WHERE first_name = 'Restored'`);
+  assert.equal(names[0].n, 0, "and it did its work");
+});
