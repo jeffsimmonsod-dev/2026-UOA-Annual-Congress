@@ -58,6 +58,8 @@ function RootLayoutNav() {
       <Stack.Screen name="updates" options={{ title: "Updates" }} />
       <Stack.Screen name="faq" options={{ title: "FAQ" }} />
       <Stack.Screen name="admin" options={{ title: "Send Announcement" }} />
+      {/* Opened by the round center button in the bottom bar (Release 2). */}
+      <Stack.Screen name="connect" options={{ title: "My badge", presentation: "modal" }} />
     </Stack>
   );
 }

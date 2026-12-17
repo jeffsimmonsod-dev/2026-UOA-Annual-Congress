@@ -13,12 +13,15 @@ import {
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { router, useLocalSearchParams } from "expo-router";
+import MyScheduleView from "@/components/MyScheduleView";
 import SessionCard from "@/components/SessionCard";
 import { useColors } from "@/hooks/useColors";
 import { useConference } from "@/hooks/useConference";
 import { useTabletLayout } from "@/hooks/useTabletLayout";
 import { useConferenceData } from "@/context/ConferenceDataContext";
 import type { Session } from "@/types";
+import { DEFAULT_SCHEDULE_VIEW, SCHEDULE_VIEWS, scheduleViewFromParam, type ScheduleView } from "@/utils/scheduleView";
 import event from "@event";
 
 const SCHEDULE = event.content.schedule;
@@ -72,6 +75,18 @@ export default function ScheduleScreen() {
   const isWeb = Platform.OS === "web";
   const listRef = useRef<FlatList<Row>>(null);
   const filterScrollRef = useRef<ScrollView>(null);
+
+  // ── All sessions | My Schedule (Release 2 spec 4.2) ─────────────────────
+  // /my-schedule redirects here with ?view=mine. The parameter is applied once
+  // and then cleared, so the person's own choice sticks afterwards.
+  const params = useLocalSearchParams<{ view?: string | string[] }>();
+  const [view, setView] = useState<ScheduleView>(() => scheduleViewFromParam(params.view) ?? DEFAULT_SCHEDULE_VIEW);
+  useEffect(() => {
+    const requested = scheduleViewFromParam(params.view);
+    if (requested === null) return;
+    setView(requested);
+    router.setParams({ view: undefined });
+  }, [params.view]);
 
   // ── Swipe between days ───────────────────────────────────────────────────
   // The list follows the finger; past the threshold it slides out, the day
@@ -217,6 +232,38 @@ export default function ScheduleScreen() {
         </Text>
       </View>
 
+      {/* All sessions | My Schedule */}
+      <View style={[styles.viewToggle, { backgroundColor: colors.muted, borderColor: colors.border }]} accessibilityRole="tablist">
+        {SCHEDULE_VIEWS.map((option) => {
+          const selected = view === option.key;
+          return (
+            <Pressable
+              key={option.key}
+              onPress={() => setView(option.key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              accessibilityLabel={option.label}
+              style={[styles.viewToggleItem, selected && { backgroundColor: colors.card, borderColor: colors.border }]}
+            >
+              <Text
+                style={[
+                  styles.viewToggleText,
+                  { color: selected ? colors.primary : colors.mutedForeground, fontWeight: selected ? "700" : "500" },
+                ]}
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {view === "mine" ? (
+        <MyScheduleView
+          contentContainerStyle={[{ paddingTop: 12, paddingBottom: isWeb ? insets.bottom + 100 : 100 }, contentStyle]}
+        />
+      ) : (
+      <>
       {/* Day tabs */}
       <View
         style={[
@@ -353,6 +400,8 @@ export default function ScheduleScreen() {
           />
         </Animated.View>
       </GestureDetector>
+      </>
+      )}
     </View>
   );
 }
@@ -370,6 +419,26 @@ const styles = StyleSheet.create({
   },
   headerSubtitle: {
     fontSize: 12,
+  },
+  viewToggle: {
+    flexDirection: "row",
+    marginHorizontal: 16,
+    marginTop: 10,
+    padding: 3,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: 3,
+  },
+  viewToggleItem: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "transparent",
+  },
+  viewToggleText: {
+    fontSize: 13,
   },
   dayTabs: {
     flexDirection: "row",
