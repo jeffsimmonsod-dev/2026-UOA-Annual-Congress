@@ -8,6 +8,10 @@ import {
   runRule,
   setPaused,
   startRetentionScheduler,
+  wakeRetentionScheduler,
+  QuietRetentionScheduler,
+  nextRuleTimeAfter,
+  retentionSchedulerNextCheck,
   RULES,
 } from "../lib/retention";
 import { scheduleFor } from "../lib/retentionSchedule";
@@ -15,7 +19,7 @@ import { scheduleFor } from "../lib/retentionSchedule";
 /*
  * Admin "Data cleanup" (Release 2 spec section 9): preview, schedule status,
  * pause/resume (all rules or one), optional manual run (type CLEAR + admin
- * PIN), plus a protected "check now" endpoint. The built-in hourly timer is
+ * PIN), plus a protected "check now" endpoint. The built-in quiet timer is
  * what runs the schedule.
  */
 const router = Router();
@@ -48,6 +52,7 @@ for (const [path, paused] of [["/retention/pause", true], ["/retention/resume", 
     }
     try {
       await setPaused(req.conferenceId, ruleId, paused);
+      wakeRetentionScheduler(); // a resumed rule whose date passed runs within minutes
       res.json(await retentionOverview(req.conferenceId));
     } catch (err) {
       req.log.error({ err }, "retention pause error");
@@ -89,6 +94,7 @@ router.post("/retention/run", async (req: Request, res: Response) => {
   }
   try {
     const counts = await runRule(req.conferenceId, ruleId, "manual");
+    wakeRetentionScheduler();
     res.json({ ran: true, counts, overview: await retentionOverview(req.conferenceId) });
   } catch (err) {
     req.log.error({ err }, "retention manual run error");
@@ -97,7 +103,7 @@ router.post("/retention/run", async (req: Request, res: Response) => {
 });
 
 // POST /api/retention/run-scheduled -> runs every due, unpaused rule once (all events).
-// Normally not needed: on the always-on Render server the built-in hourly timer
+// Normally not needed: on the always-on Render server the built-in quiet timer
 // (startRetentionScheduler) is the scheduler (Jarf, Dec 16, 2026; no outside
 // scheduler). Kept for a manual check with the admin PIN, or header
 // x-cron-secret: $PUSH_CRON_SECRET. Safe to call often.
@@ -121,5 +127,5 @@ router.post("/retention/run-scheduled", async (req: Request, res: Response) => {
 });
 
 // Re-exported for the DB tests (test clock and the date-cutoff test).
-export { runDueRetention, runRule, RULES };
+export { runDueRetention, runRule, RULES, QuietRetentionScheduler, nextRuleTimeAfter, retentionSchedulerNextCheck };
 export default router;
