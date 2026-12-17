@@ -369,21 +369,98 @@ export async function retentionOverview(conferenceId: number, now: Date = new Da
   };
 }
 
-/**
- * Hourly in-process check: the scheduler on the always-on Render server (Jarf,
- * Dec 16, 2026: no outside scheduler). On by default; idempotent, so several
- * instances are safe.
+/*
+ * QUIET in-process timer (Gerald's follow-up, Dec 17, 2026). The always-on
+ * Render server runs it (Jarf, Dec 16, 2026: no outside scheduler), and the
+ * free Neon database sleeps when nothing queries it. The cleanup dates are in
+ * code (lib/retentionSchedule.ts), so the timer knows when the next one is due
+ * without asking the database. It ticks every 5 minutes but only uses the
+ * database:
+ *  - about a minute after the server starts;
+ *  - at each rule's date and time (so a rule runs within ~5 minutes of it);
+ *  - right after a pause, resume or manual run on this server (wake);
+ *  - otherwise at least once a day (catches pauses/resumes made on another
+ *    server, a failed run, or a server clock that jumped);
+ *  - an hour after a failed check.
+ * Each check is runDueRetention(): every rule still runs under the per-event
+ * database lock and re-checks "already run?" inside it, so two servers never
+ * run a rule twice.
  */
-export function startRetentionScheduler(intervalMs = 60 * 60 * 1000): void {
-  if ((process.env.RETENTION_SCHEDULER_IN_PROCESS ?? "true").toLowerCase() === "false") return;
-  const tick = async () => {
+export const RETENTION_TICK_MS = 5 * 60 * 1000;
+export const RETENTION_MAX_QUIET_MS = 24 * 60 * 60 * 1000;
+const RETRY_AFTER_ERROR_MS = 60 * 60 * 1000;
+
+/** Earliest rule date still in the future, across all schedules (no database). */
+export function nextRuleTimeAfter(now: number): number | null {
+  let next: number | null = null;
+  for (const schedule of Object.values(RETENTION_SCHEDULES)) {
+    for (const at of Object.values(schedule.rules)) {
+      const t = Date.parse(at);
+      if (t > now && (next === null || t < next)) next = t;
+    }
+  }
+  return next;
+}
+
+export class QuietRetentionScheduler {
+  private nextCheckAt = 0; // 0 = check on the next tick
+
+  /** Something changed on this server (pause, resume, manual run): check soon. */
+  wake(): void {
+    this.nextCheckAt = 0;
+  }
+
+  /** When the next database check is planned (ms), for tests. */
+  get nextCheck(): number {
+    return this.nextCheckAt;
+  }
+
+  /** One tick. Uses the database only when a check is due; returns whether it did. */
+  async tick(now: number = Date.now()): Promise<{ checked: boolean; ran: Array<{ conferenceId: number; ruleId: string; counts: Counts }> }> {
+    if (now < this.nextCheckAt) return { checked: false, ran: [] };
+    this.nextCheckAt = now + RETENTION_MAX_QUIET_MS; // no second check while this one runs
     try {
-      const ran = await runDueRetention();
+      const ran = await runDueRetention(new Date(now));
+      if (this.nextCheckAt !== 0) {
+        const nextRule = nextRuleTimeAfter(now);
+        this.nextCheckAt = Math.min(nextRule ?? Infinity, now + RETENTION_MAX_QUIET_MS);
+      }
+      return { checked: true, ran };
+    } catch (err) {
+      this.nextCheckAt = now + RETRY_AFTER_ERROR_MS;
+      throw err;
+    }
+  }
+}
+
+const retentionScheduler = new QuietRetentionScheduler();
+
+/** Called by routes/retention.ts after a pause, resume or manual run. */
+export function wakeRetentionScheduler(): void {
+  retentionScheduler.wake();
+}
+
+/** For tests: when this server's timer next plans to use the database. */
+export function retentionSchedulerNextCheck(): number {
+  return retentionScheduler.nextCheck;
+}
+
+/** Starts the quiet timer. On by default; RETENTION_SCHEDULER_IN_PROCESS=false turns it off. */
+export function startRetentionScheduler(tickMs = RETENTION_TICK_MS): void {
+  if ((process.env.RETENTION_SCHEDULER_IN_PROCESS ?? "true").toLowerCase() === "false") return;
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try {
+      const { ran } = await retentionScheduler.tick();
       if (ran.length) logger.info({ ran: ran.map((r) => r.ruleId) }, "scheduled data cleanup ran");
     } catch (err) {
       logger.error({ err }, "scheduled data cleanup error");
+    } finally {
+      running = false;
     }
   };
   setTimeout(tick, 60_000).unref();
-  setInterval(tick, intervalMs).unref();
+  setInterval(tick, tickMs).unref();
 }
