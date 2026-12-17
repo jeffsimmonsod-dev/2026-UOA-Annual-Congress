@@ -65,3 +65,10 @@ artifacts/api-server/.test-dist/
 # Firebase Android config: provide it to EAS as the GOOGLE_SERVICES_JSON file
 # environment variable instead of committing it to this public repo.
 artifacts/conference-app/google-services.json
+
+# Database copies and backups must never be committed (public repo; they hold
+# personal data and secrets). scripts/copy-db-to-neon.sh keeps its dump in a
+# temporary folder and deletes it, but people make their own backups too.
+*.dump
+*.sql.gz
+backups/

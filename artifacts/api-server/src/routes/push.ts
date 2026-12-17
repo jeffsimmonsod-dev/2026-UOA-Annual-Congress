@@ -11,14 +11,20 @@ import {
   sendToConference,
   startInProcessScheduler,
 } from "../lib/push";
+import { pushSchedulerModeFromEnv, startQuietScheduler, wakePushScheduler } from "../lib/quietScheduler";
 
 const router = Router();
 
 ensurePushTables().catch((err) => logger.error({ err }, "push ensureTables error"));
 
 // Scheduled announcements are sent by POST /api/push/run-scheduled (called by a
-// cron job / Replit Scheduled Deployment). The old always-on timer is opt-in.
-if (process.env.PUSH_SCHEDULER_IN_PROCESS === "true") startInProcessScheduler();
+// cron job / Replit Scheduled Deployment). The always-on timer is opt-in:
+// PUSH_SCHEDULER_IN_PROCESS=true checks every 30 s (as before); =quiet only
+// touches the database when something can be due, so a sleeping database can
+// stay asleep (lib/quietScheduler.ts; used on Render with Neon).
+const schedulerMode = pushSchedulerModeFromEnv();
+if (schedulerMode === "regular") startInProcessScheduler();
+else if (schedulerMode === "quiet") startQuietScheduler();
 
 const registerLimiter = new SlidingWindowLimiter(120, 10 * 60 * 1000);
 setInterval(() => registerLimiter.prune(), 5 * 60 * 1000).unref();
@@ -102,6 +108,7 @@ router.post("/push/send", async (req, res) => {
     const warning = result.failed > 0
       ? `${result.failed} of ${result.attempted} device(s) could not be sent to (${reasons}).`
       : undefined;
+    wakePushScheduler(); // receipts for this send are due in 15 minutes
     res.json({
       success: result.accepted > 0,
       sent: result.accepted,
@@ -129,6 +136,19 @@ router.post("/push/schedule", async (req, res) => {
 
   if (!requireAdmin(req, res)) return;
 
+  // Switch day (docs/MIGRATION_OFF_REPLIT.md, step 7): set PUSH_SCHEDULING_MOVED=true
+  // on the OLD server (Replit) once both servers share one database. The new
+  // server's quiet timer only notices schedules made elsewhere at its hourly
+  // check, so old app versions (which call the old server) are asked to update
+  // instead. Sending right away keeps working on both. Unset: unchanged.
+  if ((process.env.PUSH_SCHEDULING_MOVED ?? "").trim().toLowerCase() === "true") {
+    res.status(409).json({
+      error:
+        "Scheduling announcements has moved to the new server. Please update the UOA Congress app from the App Store or Google Play, then schedule again. Nothing was scheduled. (Sending an announcement right away still works.)",
+    });
+    return;
+  }
+
   if (!title || !body || !scheduledFor) {
     res.status(400).json({ error: "title, body, and scheduledFor required" });
     return;
@@ -152,6 +172,7 @@ router.post("/push/schedule", async (req, res) => {
        VALUES ($1, $2, $3, $4) RETURNING *`,
       [title, body, scheduledDate.toISOString(), req.conferenceId],
     );
+    wakePushScheduler();
     res.json({ success: true, announcement: rows[0] });
   } catch (err) {
     req.log.error({ err }, "push schedule error");
@@ -192,6 +213,7 @@ router.delete("/push/scheduled/:id", async (req, res) => {
       res.status(404).json({ error: "Not found, already sent, or being sent right now" });
       return;
     }
+    wakePushScheduler();
     res.json({ success: true });
   } catch (err) {
     req.log.error({ err }, "push scheduled delete error");

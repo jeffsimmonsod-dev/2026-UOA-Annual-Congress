@@ -5,10 +5,14 @@ import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { corsOptions } from "./lib/cors";
+import { trustProxyHopsFromEnv } from "./lib/proxyTrust";
+import { installAdminDashboard } from "./lib/adminDashboardStatic";
 import { installJsonParsers } from "./lib/bodyParsers";
 
 const app: Express = express();
-app.set("trust proxy", 1);
+// Proxy hops to trust for the visitor's address: 1 on Replit (unset), set per
+// host with TRUST_PROXY_HOPS (lib/proxyTrust.ts).
+app.set("trust proxy", trustProxyHopsFromEnv());
 app.use(compression());
 
 app.use(
@@ -30,6 +34,11 @@ app.use(
     },
   }),
 );
+// Built admin dashboard at /admin-dashboard/ when SERVE_ADMIN_DASHBOARD=true
+// (Render). Off on Replit, whose router serves it. Installed before the
+// conference-header check below, which only concerns the API.
+installAdminDashboard(app);
+
 // Only our own web origins may call the API from a browser. Native apps send
 // no Origin header and are unaffected.
 app.use(cors(corsOptions()));
@@ -46,9 +55,11 @@ app.use(express.urlencoded({ extended: true }));
 // - /api/storage/objects/*: image clients may pass the conference via query instead
 const CONFERENCE_EXEMPT = [
   /^\/api\/healthz$/,
+  /^\/api\/livez$/,
   /^\/api\/conferences(\/|$)/,
   /^\/api\/admin\/qr-codes/,
   /^\/api\/admin\/verify$/,
+  /^\/api\/admin\/client-address$/,
   /^\/api\/push\/run-scheduled$/,
   /^\/api\/retention\/run-scheduled$/,
   /^\/api\/storage\/objects\//,

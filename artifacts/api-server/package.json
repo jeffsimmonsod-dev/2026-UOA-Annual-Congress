@@ -14,11 +14,14 @@
     "test:push": "node --test test/push/*.test.mjs",
     "test:voting": "node --test test/voting/*.test.mjs",
     "test:ratings": "node --test test/ratings/*.test.mjs",
+    "test:photo-copy": "node --test test/photo-copy/copy-photos.test.mjs",
     "test:badges": "node --test test/badges/*.test.mjs",
     "test:exhibitors": "node --test test/exhibitors/*.test.mjs",
     "test:retention": "node --test test/retention/*.test.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1191.0",
+    "@aws-sdk/s3-request-presigner": "^3.1191.0",
     "@google-cloud/storage": "^7.19.0",
     "@replit/connectors-sdk": "^0.4.0",
     "@types/compression": "^1.8.1",

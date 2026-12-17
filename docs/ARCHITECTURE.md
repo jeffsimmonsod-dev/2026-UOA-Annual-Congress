@@ -20,7 +20,7 @@ Labels: **[V]** verified from code/git/tool output (2026-12-02), **[A]** assumed
 | Admin dashboard | React + Vite + Tailwind + shadcn/ui + TanStack Query | **[V]** `artifacts/admin-dashboard` |
 | API contract | OpenAPI (`lib/api-spec/openapi.yaml`) -> Orval -> `lib/api-zod`, `lib/api-client-react` | **[V]** |
 | Push | Expo Push service via `expo-server-sdk` | **[V]** |
-| File storage | Replit Object Storage (Google Cloud Storage via Replit sidecar `127.0.0.1:1106`) and Google Drive copies via `@replit/connectors-sdk` | **[V]** code; bucket/connector config **[X]** |
+| File storage | Replit Object Storage (Google Cloud Storage via Replit sidecar `127.0.0.1:1106`) and Google Drive copies via `@replit/connectors-sdk` | **[V]** code; bucket/connector config **[X]** | Off Replit (setting `OBJECT_STORAGE_PROVIDER=s3`): any S3-compatible bucket, Cloudflare R2 planned (`lib/s3ObjectStorage.ts`, chosen in `lib/storageProvider.ts`), same `/objects/uploads/<id>` paths; Drive copies off with `DRIVE_MIRROR=off`. **[V]**
 | Builds | EAS Build/Submit (project id `78c58011-2ce2-4113-80cc-da38f4de6e59`), GitHub Actions for Android trigger | **[V]** |
 
 ## 3. Repository structure and important files
@@ -40,7 +40,7 @@ artifacts/conference-app/
   components/             SessionCard, ExhibitHallMap, CommunityFeatures, modals ...
   server/, static-build/  Expo web/static hosting artifacts for Replit (static-build is committed output)
 artifacts/api-server/
-  src/app.ts              Express setup: trust proxy 1, CORS allow-list, X-Conference-Id middleware
+  src/app.ts              Express setup: trust proxy from TRUST_PROXY_HOPS (default 1), dashboard at /admin-dashboard when SERVE_ADMIN_DASHBOARD=true, CORS allow-list, X-Conference-Id middleware
   src/index.ts            Startup checks (ADMIN_PIN, PORT)
   src/routes/             admin, booths, community, conferences, health, map-calibrate, photos, push,
                           qr-codes, storage, voting, session-ratings *(PR #6)*, registrants + attendee + exhibitors + retention *(Release 2)*
@@ -110,11 +110,11 @@ Key mechanics **[V]**:
 - Ratings *(PR #6)*: the app sends the same signed token in `X-Device-Token`; invalid/missing -> 401 (the app drops it, fetches a new one and retries once). Limit: 60 saves per rater per hour; no per-network cap (Jarf, Dec 16, 2026), because the whole venue shares one IP. Shared helpers: `lib/votingToken.ts` (token purpose, verify, rater key), `lib/ratingLimits.ts`.
 - Booth check-in: printed QR payload `uoa2026:boothcode:<boothId>:<code>` or live 30-second codes when `BOOTH_REQUIRE_ROTATING_CODE=true`; per-attendee velocity limit.
 - CORS allow-list (Replit/Expo domains + `CORS_ALLOWED_ORIGINS`); native apps send no Origin and are unaffected.
-- `app.set("trust proxy", 1)`: `req.ip` is the address seen by Replit's proxy. Everyone on venue Wi-Fi shares one IP, which is why limits are per-IP ceilings.
+- `app.set("trust proxy", 1)`: `req.ip` is the address seen by Replit's proxy. Everyone on venue Wi-Fi shares one IP, which is why limits are per-IP ceilings. The hop count is now the setting `TRUST_PROXY_HOPS` (unset = 1, as on Replit; 0 to 5 only, "trust everything" refused, `lib/proxyTrust.ts`). Admin page `/api/admin/client-address` (PIN form) shows which number is right on a live host. **[V]**
 
 ## 7. API surface (main) **[V]**
 
-All under `/api`. Public: `/healthz`, `/conferences*` (config, speakers, sessions, sponsors), `/booths`, `/attendees/register`, `/booths/checkin(-nonce)`, `/photos*`, `/community/*` (participant routes), `/voting/{state,config,device,status,submit}`, `/push/register`, `/storage/*`. Admin (PIN): `/admin/verify` (login), `/admin/qr-codes`, `/booths/admin*`, `/conferences` POST/PATCH/clone/bulk/logo, `/push/{send,schedule,scheduled,stats,history,check-receipts}`, `/voting/{results,open,close,reset}` + `PUT|DELETE /voting/config`, `/community/admin*`, `/photos/admin`, `/admin/map-calibrate` and related dev-calibration pages. *(PR #6)* adds `/session-ratings/:sessionId` (GET/POST) and `/session-ratings/admin`.
+All under `/api`. Public: `/healthz` (checks the database), `/livez` (process only, no database; Render's health check), `/conferences*` (config, speakers, sessions, sponsors), `/booths`, `/attendees/register`, `/booths/checkin(-nonce)`, `/photos*`, `/community/*` (participant routes), `/voting/{state,config,device,status,submit}`, `/push/register`, `/storage/*`. Admin (PIN): `/admin/verify` (login), `/admin/qr-codes`, `/booths/admin*`, `/conferences` POST/PATCH/clone/bulk/logo, `/push/{send,schedule,scheduled,stats,history,check-receipts}`, `/voting/{results,open,close,reset}` + `PUT|DELETE /voting/config`, `/community/admin*`, `/photos/admin`, `/admin/map-calibrate` and related dev-calibration pages. *(PR #6)* adds `/session-ratings/:sessionId` (GET/POST) and `/session-ratings/admin`.
 
 ## 8. External services and integrations
 
@@ -137,6 +137,8 @@ All under `/api`. Public: `/healthz`, `/conferences*` (config, speakers, session
 Devices call `POST /api/push/register` on every launch (token per conference). The app registers the Android channel `default` before the permission prompt and registers in the background with 10 s timeouts. Admin sends use `expo-server-sdk` with high priority; tickets are stored and receipts checked about 15 minutes later (tokens reporting `DeviceNotRegistered` are deleted). Scheduled announcements run via `POST /api/push/run-scheduled` (needs an external scheduler calling it every minute, or `PUSH_SCHEDULER_IN_PROCESS=true` on an always-on single instance; a DB claim prevents double sends). Android push needs `google-services.json` supplied to EAS (not committed) plus an FCM V1 key; iOS needs an APNs key in EAS credentials.
 
 Whether a scheduler is currently configured on Replit is **[X]**.
+
+In-process timer modes (`PUSH_SCHEDULER_IN_PROCESS`): `true` checks every 30 s; `quiet` (`lib/quietScheduler.ts`, for Render + Neon) only queries after start, at the next due time, after this server schedules/cancels/sends, and otherwise hourly, so a sleeping database stays asleep. Both send through the same claim-first code, so two servers never send one announcement twice. **[V]** `PUSH_SCHEDULING_MOVED=true` makes `POST /api/push/schedule` refuse with an "update the app" message (for the old server on switch day; announcements are scheduled from the phone app's admin screen). **[V]**
 
 ## 10. Phone app behavior worth knowing **[V]**
 

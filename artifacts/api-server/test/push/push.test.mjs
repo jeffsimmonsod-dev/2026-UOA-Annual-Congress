@@ -83,7 +83,7 @@ before(async () => {
     ["./ensureConferences", path.join(here, "../community/external-stubs.mjs")],
   ]);
   await build({
-    entryPoints: [path.join(apiDir, "src/routes/push.ts"), path.join(apiDir, "src/lib/push.ts")],
+    entryPoints: [path.join(apiDir, "src/routes/push.ts"), path.join(apiDir, "src/lib/push.ts"), path.join(apiDir, "src/lib/quietScheduler.ts")],
     outdir,
     bundle: true,
     splitting: true, // routes and test share one copy of lib/push
@@ -103,6 +103,7 @@ before(async () => {
   const lib = await import(pathToFileURL(path.join(outdir, "lib/push.js")).href);
   lib.setPushClientForTests(fake);
   const routes = await import(pathToFileURL(path.join(outdir, "routes/push.js")).href);
+  const quiet = await import(pathToFileURL(path.join(outdir, "lib/quietScheduler.js")).href);
 
   const app = express();
   app.use(express.json());
@@ -116,7 +117,7 @@ before(async () => {
   await waitForPoolIdle();
   const server = createServer(app);
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  ctx = { adminPool, pool, schema, server, outdir, lib, baseUrl: `http://127.0.0.1:${server.address().port}` };
+  ctx = { adminPool, pool, schema, server, outdir, lib, quiet, baseUrl: `http://127.0.0.1:${server.address().port}` };
 });
 
 after(async () => {
@@ -251,4 +252,72 @@ test("run-scheduled needs the cron secret and sends each due announcement exactl
   const again = await api("/push/run-scheduled", { method: "POST", headers: { "x-cron-secret": CRON_SECRET } });
   assert.equal(again.status, 200);
   assert.equal(fake.sent.length, 1);
+});
+
+test("quiet timer: only uses the database when something can be due, and still sends exactly once", async () => {
+  const q = ctx.quiet;
+  assert.equal(q.pushSchedulerModeFromEnv({}), "off", "unset: no timer, as before");
+  assert.equal(q.pushSchedulerModeFromEnv({ PUSH_SCHEDULER_IN_PROCESS: "true" }), "regular", "true: the 30-second timer, as before");
+  assert.equal(q.pushSchedulerModeFromEnv({ PUSH_SCHEDULER_IN_PROCESS: "quiet" }), "quiet");
+  assert.equal(q.safetyCheckMinutesFromEnv({}), 60);
+  assert.equal(q.safetyCheckMinutesFromEnv({ PUSH_SCHEDULER_SAFETY_CHECK_MINUTES: "1" }), 5, "at least 5 minutes");
+
+  q.resetQuietSchedulerForTests();
+  const t0 = Date.now();
+  assert.equal(await q.quietTick(t0), true, "first tick after start checks the database");
+  assert.equal(await q.nextPushWorkAt(), null, "nothing pending");
+  const safetyAt = q.nextCheckAtForTests();
+  assert.ok(Math.abs(safetyAt - (Date.now() + 60 * 60_000)) < 5_000, "nothing pending: next check is the hourly safety net");
+  for (const later of [30_000, 5 * 60_000, 59 * 60_000]) {
+    assert.equal(await q.quietTick(t0 + later), false, `no database use ${later / 60_000} min later`);
+  }
+
+  // Scheduling through the API wakes the timer.
+  await api("/push/register", { method: "POST", body: { token: tokenA } });
+  const inTenMin = new Date(Date.now() + 10 * 60_000);
+  assert.equal((await api("/push/schedule", { method: "POST", admin: true, body: { title: "Lunch", body: "Lunch is served", scheduledFor: inTenMin.toISOString() } })).status, 200);
+  assert.equal(q.nextCheckAtForTests(), 0, "woken by the schedule route");
+  assert.equal(await q.quietTick(Date.now()), true);
+  assert.equal(fake.sent.length, 0, "not due yet");
+  assert.ok(Math.abs(q.nextCheckAtForTests() - inTenMin.getTime()) < 2_000, "next check is the announcement's time");
+  assert.equal(await q.quietTick(inTenMin.getTime() - 60_000), false, "quiet until then");
+
+  // Make it due now (throwaway DB), then tick at its time: sent once, receipts due 15 min later.
+  await ctx.pool.query(`UPDATE congress_scheduled_announcements SET scheduled_for = NOW() - INTERVAL '1 second'`);
+  assert.equal(await q.quietTick(inTenMin.getTime()), true);
+  assert.equal(fake.sent.length, 1, "sent");
+  const receiptAt = q.nextCheckAtForTests();
+  assert.ok(receiptAt > Date.now() + 14 * 60_000 && receiptAt < Date.now() + 16 * 60_000, "next check: receipts, about 15 minutes later");
+  // Even if woken again, the claim in the database prevents a second send.
+  q.wakePushScheduler();
+  await q.quietTick(Date.now());
+  assert.equal(fake.sent.length, 1, "never sent twice");
+  const { rows } = await ctx.pool.query(`SELECT COUNT(*)::int AS n FROM congress_scheduled_announcements WHERE sent_at IS NOT NULL`);
+  assert.equal(rows[0].n, 1);
+
+  // A cancel also wakes it.
+  await ctx.pool.query(`INSERT INTO congress_scheduled_announcements (title, body, scheduled_for, conference_id) VALUES ('x', 'y', NOW() + INTERVAL '2 hours', 101)`);
+  const id = (await ctx.pool.query(`SELECT id FROM congress_scheduled_announcements WHERE sent_at IS NULL`)).rows[0].id;
+  await q.quietTick(Date.now() + 20 * 60_000); // pass the receipt time
+  assert.equal((await api(`/push/scheduled/${id}`, { method: "DELETE", admin: true })).status, 200);
+  assert.equal(q.nextCheckAtForTests(), 0, "woken by the cancel route");
+  q.resetQuietSchedulerForTests();
+});
+
+test("switch day: PUSH_SCHEDULING_MOVED=true on the old server refuses new schedules with an update message; send-now and cancel still work", async () => {
+  const later = new Date(Date.now() + 3 * 60 * 60_000).toISOString();
+  process.env.PUSH_SCHEDULING_MOVED = "true";
+  try {
+    const before = (await ctx.pool.query(`SELECT COUNT(*)::int AS n FROM congress_scheduled_announcements`)).rows[0].n;
+    const res = await api("/push/schedule", { method: "POST", admin: true, body: { title: "Coffee", body: "Coffee in the hall", scheduledFor: later } });
+    assert.equal(res.status, 409);
+    assert.match(res.data.error, /update the UOA Congress app/);
+    assert.match(res.data.error, /Nothing was scheduled/);
+    assert.equal((await ctx.pool.query(`SELECT COUNT(*)::int AS n FROM congress_scheduled_announcements`)).rows[0].n, before, "nothing saved");
+    assert.equal((await api("/push/schedule", { method: "POST", body: { title: "x", body: "y", scheduledFor: later } })).status, 401, "admin check still comes first");
+    assert.equal((await api("/push/scheduled", { admin: true })).status, 200, "listing still works");
+  } finally {
+    delete process.env.PUSH_SCHEDULING_MOVED;
+  }
+  assert.equal((await api("/push/schedule", { method: "POST", admin: true, body: { title: "Coffee", body: "Coffee in the hall", scheduledFor: later } })).status, 200, "unset: as before");
 });
