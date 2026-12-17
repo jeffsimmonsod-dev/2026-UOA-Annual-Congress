@@ -77,6 +77,15 @@ services:
       # --- Timers: built into the always-on server (no cron job) ---
       - key: PUSH_SCHEDULER_IN_PROCESS
         value: quiet # lets the free Neon database sleep; see lib/quietScheduler.ts
+      # PUSH_CRON_SECRET is not needed here: the timer above sends from inside
+      # the server, and nothing calls /api/push/run-scheduled.
+
+      # --- Vote limits per network per hour: the same as Replit (Jarf set 1000
+      #     there; without these the server falls back to its default of 500) ---
+      - key: VOTE_DEVICE_TOKENS_PER_IP_PER_HOUR
+        value: "1000"
+      - key: VOTE_SUBMISSIONS_PER_IP_PER_HOUR
+        value: "1000"
 
       # --- Visitor address behind Render's proxies ---
       # 2 is the expected value (CDN + Render's load balancer). CONFIRM it on
