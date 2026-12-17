@@ -21,6 +21,7 @@ import OnboardingModal from "@/components/OnboardingModal";
 import NotificationPromptModal from "@/components/NotificationPromptModal";
 import { BadgeProvider } from "@/context/BadgeContext";
 import { ConferenceDataProvider } from "@/context/ConferenceDataContext";
+import { ExhibitorProvider } from "@/context/ExhibitorContext";
 import { ProfileProvider } from "@/context/ProfileContext";
 import { ScheduleProvider } from "@/context/ScheduleContext";
 import { ThemeProvider } from "@/context/ThemeContext";
@@ -64,6 +65,15 @@ function RootLayoutNav() {
       <Stack.Screen name="badge/claim" options={{ title: "Claim your badge" }} />
       <Stack.Screen name="badge/my-qr" options={{ title: "My QR" }} />
       <Stack.Screen name="badge/privacy" options={{ title: "Privacy" }} />
+      <Stack.Screen name="badge/scan" options={{ title: "Scan someone" }} />
+      <Stack.Screen name="badge/directory" options={{ title: "Attendee directory" }} />
+      <Stack.Screen name="badge/scanned-me" options={{ title: "People who scanned me" }} />
+      <Stack.Screen name="badge/my-people" options={{ title: "People I've scanned" }} />
+      <Stack.Screen name="exhibitor/index" options={{ title: "Exhibitor leads" }} />
+      <Stack.Screen name="exhibitor/login" options={{ title: "Exhibitor login" }} />
+      <Stack.Screen name="exhibitor/agreement" options={{ title: "Lead-Use Agreement" }} />
+      <Stack.Screen name="exhibitor/scan" options={{ title: "Scan a lead" }} />
+      <Stack.Screen name="privacy-and-data" options={{ title: "Privacy and data" }} />
     </Stack>
   );
 }
@@ -99,6 +109,7 @@ export default function RootLayout() {
             <ProfileProvider>
               <ScheduleProvider>
                 <BadgeProvider>
+                <ExhibitorProvider>
                 <GestureHandlerRootView style={{ flex: 1 }}>
                   <KeyboardProvider>
                     <RootLayoutNav />
@@ -106,6 +117,7 @@ export default function RootLayout() {
                     {Platform.OS !== "web" && <NotificationPromptModal />}
                   </KeyboardProvider>
                 </GestureHandlerRootView>
+                </ExhibitorProvider>
                 </BadgeProvider>
               </ScheduleProvider>
             </ProfileProvider>
