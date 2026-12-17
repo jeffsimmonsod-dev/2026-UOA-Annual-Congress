@@ -1067,3 +1067,469 @@ export const UpdateCommunitySettingsBody = zod.object({
 export const UpdateCommunitySettingsResponse = zod.object({
   cutoffAt: zod.coerce.date().nullable(),
 });
+
+/**
+ * @summary Show what importing this whole file would do (writes nothing). Up to 5,000 rows in one call (3 MB body limit on this route).
+ */
+export const PreviewRegistrantImportHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const previewRegistrantImportBodyRowsMax = 5000;
+
+export const PreviewRegistrantImportBody = zod.object({
+  rows: zod
+    .array(
+      zod
+        .object({
+          firstName: zod.string().optional(),
+          lastName: zod.string().optional(),
+          fullName: zod.string().optional(),
+          credentials: zod.string().nullish(),
+          practice: zod.string().nullish(),
+          city: zod.string().nullish(),
+          state: zod.string().nullish(),
+          email: zod.string().nullish(),
+          phone: zod.string().nullish(),
+          attendeeType: zod.string().nullish(),
+        })
+        .describe(
+          "Only a name is required on import (firstName\/lastName, or fullName). Empty cells never wipe stored values.",
+        ),
+    )
+    .min(1)
+    .max(previewRegistrantImportBodyRowsMax),
+});
+
+export const PreviewRegistrantImportResponse = zod.object({
+  counts: zod.object({
+    total: zod.number(),
+    new: zod.number(),
+    update: zod.number(),
+    unchanged: zod.number(),
+    skipped: zod.number(),
+    duplicate_in_file: zod.number(),
+    possibleDuplicates: zod.number(),
+  }),
+  rows: zod.array(
+    zod.object({
+      index: zod.number(),
+      status: zod.enum([
+        "new",
+        "update",
+        "unchanged",
+        "skipped",
+        "duplicate_in_file",
+      ]),
+      matchKey: zod.string().optional(),
+      error: zod.string().optional(),
+      matchId: zod.number().optional(),
+      changes: zod.array(zod.string()).optional(),
+      possibleDuplicateOf: zod.array(zod.number()).optional(),
+      possibleDuplicateRows: zod.array(zod.number()).optional(),
+      mergesInto: zod.number().optional(),
+    }),
+  ),
+});
+
+/**
+ * @summary Save the whole file (up to 5,000 rows) in one transaction. Re-imports never change codes or delete anyone.
+ */
+export const CommitRegistrantImportHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const commitRegistrantImportBodyRowsMax = 5000;
+
+export const CommitRegistrantImportBody = zod.object({
+  rows: zod
+    .array(
+      zod
+        .object({
+          firstName: zod.string().optional(),
+          lastName: zod.string().optional(),
+          fullName: zod.string().optional(),
+          credentials: zod.string().nullish(),
+          practice: zod.string().nullish(),
+          city: zod.string().nullish(),
+          state: zod.string().nullish(),
+          email: zod.string().nullish(),
+          phone: zod.string().nullish(),
+          attendeeType: zod.string().nullish(),
+        })
+        .describe(
+          "Only a name is required on import (firstName\/lastName, or fullName). Empty cells never wipe stored values.",
+        ),
+    )
+    .min(1)
+    .max(commitRegistrantImportBodyRowsMax),
+});
+
+export const CommitRegistrantImportResponse = zod.object({
+  counts: zod.object({
+    total: zod.number(),
+    new: zod.number(),
+    update: zod.number(),
+    unchanged: zod.number(),
+    skipped: zod.number(),
+    duplicate_in_file: zod.number(),
+    possibleDuplicates: zod.number(),
+  }),
+  rows: zod.array(
+    zod.object({
+      index: zod.number(),
+      status: zod.enum([
+        "new",
+        "update",
+        "unchanged",
+        "skipped",
+        "duplicate_in_file",
+      ]),
+      matchKey: zod.string().optional(),
+      error: zod.string().optional(),
+      matchId: zod.number().optional(),
+      changes: zod.array(zod.string()).optional(),
+      possibleDuplicateOf: zod.array(zod.number()).optional(),
+      possibleDuplicateRows: zod.array(zod.number()).optional(),
+      mergesInto: zod.number().optional(),
+    }),
+  ),
+});
+
+export const listRegistrantsQueryPageSizeMax = 200;
+
+export const ListRegistrantsQueryParams = zod.object({
+  q: zod.coerce.string().optional(),
+  status: zod
+    .enum(["all", "unprinted", "claimed", "unclaimed", "voided"])
+    .optional(),
+  type: zod.coerce.string().optional(),
+  page: zod.coerce.number().min(1).optional(),
+  pageSize: zod.coerce
+    .number()
+    .min(1)
+    .max(listRegistrantsQueryPageSizeMax)
+    .optional(),
+});
+
+export const ListRegistrantsHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const ListRegistrantsResponse = zod.object({
+  people: zod.array(
+    zod.object({
+      id: zod.number(),
+      firstName: zod.string(),
+      lastName: zod.string(),
+      credentials: zod.string().nullish(),
+      practice: zod.string().nullish(),
+      city: zod.string().nullish(),
+      state: zod.string().nullish(),
+      email: zod.string().nullish(),
+      phone: zod.string().nullish(),
+      attendeeType: zod.string(),
+      source: zod.enum(["import", "late_add"]),
+      privacyLevel: zod.enum(["hidden", "name", "full"]),
+      badgeCode: zod.string().describe("XXXX-XXXX (admin only)"),
+      claimedAt: zod.coerce.date().nullish(),
+      printedAt: zod.coerce.date().nullish(),
+      voidedAt: zod.coerce.date().nullish(),
+      detailsDeletedAt: zod.coerce.date().nullish(),
+      createdAt: zod.coerce.date().optional(),
+      updatedAt: zod.coerce.date().optional(),
+    }),
+  ),
+  page: zod.number(),
+  pageSize: zod.number(),
+  totalMatching: zod.number(),
+  counts: zod.object({
+    total: zod.number(),
+    unprinted: zod.number(),
+    claimed: zod.number(),
+    voided: zod.number(),
+  }),
+});
+
+/**
+ * @summary Add one person at the desk. 409 with code possible_duplicate unless force is true.
+ */
+export const AddRegistrantHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const AddRegistrantBody = zod
+  .object({
+    firstName: zod.string().optional(),
+    lastName: zod.string().optional(),
+    fullName: zod.string().optional(),
+    credentials: zod.string().nullish(),
+    practice: zod.string().nullish(),
+    city: zod.string().nullish(),
+    state: zod.string().nullish(),
+    email: zod.string().nullish(),
+    phone: zod.string().nullish(),
+    attendeeType: zod.string().nullish(),
+  })
+  .describe(
+    "Only a name is required on import (firstName\/lastName, or fullName). Empty cells never wipe stored values.",
+  )
+  .and(
+    zod.object({
+      force: zod
+        .boolean()
+        .optional()
+        .describe("Add even if someone with the same name exists"),
+    }),
+  );
+
+export const UpdateRegistrantParams = zod.object({
+  id: zod.coerce.number().min(1),
+});
+
+export const UpdateRegistrantHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const UpdateRegistrantBody = zod
+  .object({
+    firstName: zod.string().optional(),
+    lastName: zod.string().optional(),
+    fullName: zod.string().optional(),
+    credentials: zod.string().nullish(),
+    practice: zod.string().nullish(),
+    city: zod.string().nullish(),
+    state: zod.string().nullish(),
+    email: zod.string().nullish(),
+    phone: zod.string().nullish(),
+    attendeeType: zod.string().nullish(),
+  })
+  .describe(
+    "Only a name is required on import (firstName\/lastName, or fullName). Empty cells never wipe stored values.",
+  );
+
+export const UpdateRegistrantResponse = zod.object({
+  id: zod.number(),
+  firstName: zod.string(),
+  lastName: zod.string(),
+  credentials: zod.string().nullish(),
+  practice: zod.string().nullish(),
+  city: zod.string().nullish(),
+  state: zod.string().nullish(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  attendeeType: zod.string(),
+  source: zod.enum(["import", "late_add"]),
+  privacyLevel: zod.enum(["hidden", "name", "full"]),
+  badgeCode: zod.string().describe("XXXX-XXXX (admin only)"),
+  claimedAt: zod.coerce.date().nullish(),
+  printedAt: zod.coerce.date().nullish(),
+  voidedAt: zod.coerce.date().nullish(),
+  detailsDeletedAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date().optional(),
+  updatedAt: zod.coerce.date().optional(),
+});
+
+/**
+ * @summary Hide this person everywhere and end any phone session (row kept)
+ */
+
+export const VoidRegistrantParams = zod.object({
+  id: zod.coerce.number().min(1),
+});
+
+export const VoidRegistrantHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const VoidRegistrantResponse = zod.object({
+  id: zod.number(),
+  firstName: zod.string(),
+  lastName: zod.string(),
+  credentials: zod.string().nullish(),
+  practice: zod.string().nullish(),
+  city: zod.string().nullish(),
+  state: zod.string().nullish(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  attendeeType: zod.string(),
+  source: zod.enum(["import", "late_add"]),
+  privacyLevel: zod.enum(["hidden", "name", "full"]),
+  badgeCode: zod.string().describe("XXXX-XXXX (admin only)"),
+  claimedAt: zod.coerce.date().nullish(),
+  printedAt: zod.coerce.date().nullish(),
+  voidedAt: zod.coerce.date().nullish(),
+  detailsDeletedAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date().optional(),
+  updatedAt: zod.coerce.date().optional(),
+});
+
+export const RestoreRegistrantParams = zod.object({
+  id: zod.coerce.number().min(1),
+});
+
+export const RestoreRegistrantHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const RestoreRegistrantResponse = zod.object({
+  id: zod.number(),
+  firstName: zod.string(),
+  lastName: zod.string(),
+  credentials: zod.string().nullish(),
+  practice: zod.string().nullish(),
+  city: zod.string().nullish(),
+  state: zod.string().nullish(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  attendeeType: zod.string(),
+  source: zod.enum(["import", "late_add"]),
+  privacyLevel: zod.enum(["hidden", "name", "full"]),
+  badgeCode: zod.string().describe("XXXX-XXXX (admin only)"),
+  claimedAt: zod.coerce.date().nullish(),
+  printedAt: zod.coerce.date().nullish(),
+  voidedAt: zod.coerce.date().nullish(),
+  detailsDeletedAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date().optional(),
+  updatedAt: zod.coerce.date().optional(),
+});
+
+/**
+ * @summary Release the claim so the person can claim on a new phone; the old phone loses access
+ */
+
+export const ReleaseRegistrantClaimParams = zod.object({
+  id: zod.coerce.number().min(1),
+});
+
+export const ReleaseRegistrantClaimHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const ReleaseRegistrantClaimResponse = zod.object({
+  id: zod.number(),
+  firstName: zod.string(),
+  lastName: zod.string(),
+  credentials: zod.string().nullish(),
+  practice: zod.string().nullish(),
+  city: zod.string().nullish(),
+  state: zod.string().nullish(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  attendeeType: zod.string(),
+  source: zod.enum(["import", "late_add"]),
+  privacyLevel: zod.enum(["hidden", "name", "full"]),
+  badgeCode: zod.string().describe("XXXX-XXXX (admin only)"),
+  claimedAt: zod.coerce.date().nullish(),
+  printedAt: zod.coerce.date().nullish(),
+  voidedAt: zod.coerce.date().nullish(),
+  detailsDeletedAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date().optional(),
+  updatedAt: zod.coerce.date().optional(),
+});
+
+/**
+ * @summary New code for a lost or photographed badge (old code stops working, claim released, reprint needed)
+ */
+
+export const IssueNewBadgeCodeParams = zod.object({
+  id: zod.coerce.number().min(1),
+});
+
+export const IssueNewBadgeCodeHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const IssueNewBadgeCodeResponse = zod.object({
+  id: zod.number(),
+  firstName: zod.string(),
+  lastName: zod.string(),
+  credentials: zod.string().nullish(),
+  practice: zod.string().nullish(),
+  city: zod.string().nullish(),
+  state: zod.string().nullish(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  attendeeType: zod.string(),
+  source: zod.enum(["import", "late_add"]),
+  privacyLevel: zod.enum(["hidden", "name", "full"]),
+  badgeCode: zod.string().describe("XXXX-XXXX (admin only)"),
+  claimedAt: zod.coerce.date().nullish(),
+  printedAt: zod.coerce.date().nullish(),
+  voidedAt: zod.coerce.date().nullish(),
+  detailsDeletedAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date().optional(),
+  updatedAt: zod.coerce.date().optional(),
+});
+
+export const ListRegistrantEventsParams = zod.object({
+  id: zod.coerce.number().min(1),
+});
+
+export const ListRegistrantEventsHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const ListRegistrantEventsResponse = zod.object({
+  events: zod.array(
+    zod.object({
+      event: zod.string(),
+      actor: zod.string(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary CSV of the list with claim status (no badge codes; spreadsheet-safe)
+ */
+export const ExportRegistrantsHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+/**
+ * @summary Badge data with a server-made QR SVG (error correction M). At most 600 per call.
+ */
+export const GetBadgePrintDataHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const GetBadgePrintDataBody = zod.object({
+  filter: zod.enum(["unprinted", "all", "type", "ids"]).optional(),
+  type: zod.string().optional(),
+  ids: zod.array(zod.number()).optional(),
+});
+
+export const GetBadgePrintDataResponse = zod.object({
+  badges: zod.array(
+    zod.object({
+      id: zod.number(),
+      firstName: zod.string(),
+      lastName: zod.string(),
+      credentials: zod.string().nullish(),
+      practice: zod.string().nullish(),
+      city: zod.string().nullish(),
+      attendeeType: zod.string(),
+      code: zod.string(),
+      qrSvg: zod
+        .string()
+        .describe("SVG of the QR for UOA1:<conferenceId>:<CODE>"),
+      printedAt: zod.coerce.date().nullish(),
+    }),
+  ),
+});
+
+/**
+ * @summary Call only after staff confirm "Printed OK"
+ */
+export const MarkBadgesPrintedHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const MarkBadgesPrintedBody = zod.object({
+  ids: zod.array(zod.number()),
+});
+
+export const MarkBadgesPrintedResponse = zod.object({
+  marked: zod.number(),
+});

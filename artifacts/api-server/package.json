@@ -13,7 +13,8 @@
     "test:unit": "node ./test.mjs",
     "test:push": "node --test test/push/*.test.mjs",
     "test:voting": "node --test test/voting/*.test.mjs",
-    "test:ratings": "node --test test/ratings/*.test.mjs"
+    "test:ratings": "node --test test/ratings/*.test.mjs",
+    "test:badges": "node --test test/badges/*.test.mjs"
   },
   "dependencies": {
     "@google-cloud/storage": "^7.19.0",

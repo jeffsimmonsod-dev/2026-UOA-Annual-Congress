@@ -43,8 +43,9 @@ artifacts/api-server/
   src/app.ts              Express setup: trust proxy 1, CORS allow-list, X-Conference-Id middleware
   src/index.ts            Startup checks (ADMIN_PIN, PORT)
   src/routes/             admin, booths, community, conferences, health, map-calibrate, photos, push,
-                          qr-codes, storage, voting, session-ratings *(PR #6)*
+                          qr-codes, storage, voting, session-ratings *(PR #6)*, registrants *(Release 2)*
   src/lib/                adminAuth, rateLimit, ratingLimits, signedToken, votingToken, serverSecret, slidesUrl, votingConfig, push, cors,
+                          badgeCode, registrants, registrantImport, registrantTables, csv *(Release 2)*,
                           objectStorage/objectAcl, googleDrive, operator-session, ensureConferences
   src/data/uoa2026.ts     Seed data for conference 1
   test/, src/__tests__/   Test suites (see section 11)
@@ -79,6 +80,7 @@ lib/api-spec/openapi.yaml   API contract; codegen with `pnpm --filter @workspace
 | Exhibit hall | `congress_booths`, `congress_booth_visits`, `congress_booth_scan_codes`, `congress_checkin_nonces`, `congress_attendees`, `congress_registration_rate` | Raffle = attendees who visited all booths |
 | Community | `congress_photos`, `congress_photo_likes`, `community_profiles`, `community_discussions`, `community_replies`, `community_photo_comments`, `community_reports`, `community_settings`, `community_admin_actions` | Profiles keyed by `(conference_id, session_token)` |
 | Push | `congress_push_tokens`, `congress_push_tickets`, `congress_push_sends`, `congress_scheduled_announcements` | One token row per conference + token; tickets track delivery receipts |
+| Badge identity *(Release 2)* | `conference_registrants`, `conference_registrant_events`, `conference_badge_scans` | One row per registered person: random 8-character `badge_code` (31-symbol alphabet, unique per conference), contact fields, `privacy_level` (`hidden`/`name`/`full`, default `name`), `claimed_at` + `claim_session_id`, `printed_at`, `voided_at` (soft void; never hard-deleted), `details_deleted_at`. Unique `(conference_id, lower(email))` when email is set. Events log holds registrant id + action only. Separate from `congress_attendees` (raffle passport, unchanged). Import (`/api/registrants/import/preview` then `/commit`, the whole file of up to 5,000 rows in one request; the commit is one transaction; these two routes alone accept JSON bodies up to 3 MB, `lib/bodyParsers.ts`) matches on email, else name + practice, never changes a code and never deletes; for claimed people and anyone who used Delete my details, contact fields are theirs and an import does not overwrite them. Badge QR payload `UOA1:<conferenceId>:<CODE>` (no personal data), drawn as SVG on the server. The admin CSV export leaves badge codes out. |
 | Ratings *(PR #6)* | `conference_session_ratings` | One rating per rater per session (upsert), unique index on `(conference_id, session_external_id, rater_key)`. `rater_key` = HMAC-SHA256(vote-token secret, `rating-rater:<conference>:<token id>`), so it can't be matched to `congress_votes`. Rows without `rater_key` (only possible in a pre-release `device_token` table) are ignored by the summary. |
 
 Object storage (photos, speaker images, logos): Replit Object Storage bucket (`PRIVATE_OBJECT_DIR`, `PUBLIC_OBJECT_SEARCH_PATHS`), plus Google Drive copies of uploaded photos (`drive_file_id`). **[V]** code; the bucket contents are **[X]**.

@@ -5,6 +5,182 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type PrivacyLevel = (typeof PrivacyLevel)[keyof typeof PrivacyLevel];
+
+export const PrivacyLevel = {
+  hidden: "hidden",
+  name: "name",
+  full: "full",
+} as const;
+
+export interface BadgeIdsInput {
+  ids: number[];
+}
+
+/**
+ * Only a name is required on import (firstName/lastName, or fullName). Empty cells never wipe stored values.
+ */
+export interface RegistrantFields {
+  firstName?: string;
+  lastName?: string;
+  fullName?: string;
+  /** @nullable */
+  credentials?: string | null;
+  /** @nullable */
+  practice?: string | null;
+  /** @nullable */
+  city?: string | null;
+  /** @nullable */
+  state?: string | null;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  phone?: string | null;
+  /** @nullable */
+  attendeeType?: string | null;
+}
+
+export type RegistrantAddInput = RegistrantFields & {
+  /** Add even if someone with the same name exists */
+  force?: boolean;
+};
+
+export interface RegistrantImportInput {
+  /**
+   * @minItems 1
+   * @maxItems 5000
+   */
+  rows: RegistrantFields[];
+}
+
+export type RegistrantImportRowStatus =
+  (typeof RegistrantImportRowStatus)[keyof typeof RegistrantImportRowStatus];
+
+export const RegistrantImportRowStatus = {
+  new: "new",
+  update: "update",
+  unchanged: "unchanged",
+  skipped: "skipped",
+  duplicate_in_file: "duplicate_in_file",
+} as const;
+
+export interface RegistrantImportRow {
+  index: number;
+  status: RegistrantImportRowStatus;
+  matchKey?: string;
+  error?: string;
+  matchId?: number;
+  changes?: string[];
+  possibleDuplicateOf?: number[];
+  possibleDuplicateRows?: number[];
+  mergesInto?: number;
+}
+
+export type RegistrantImportResultCounts = {
+  total: number;
+  new: number;
+  update: number;
+  unchanged: number;
+  skipped: number;
+  duplicate_in_file: number;
+  possibleDuplicates: number;
+};
+
+export interface RegistrantImportResult {
+  counts: RegistrantImportResultCounts;
+  rows: RegistrantImportRow[];
+}
+
+export type RegistrantSource =
+  (typeof RegistrantSource)[keyof typeof RegistrantSource];
+
+export const RegistrantSource = {
+  import: "import",
+  late_add: "late_add",
+} as const;
+
+export interface Registrant {
+  id: number;
+  firstName: string;
+  lastName: string;
+  /** @nullable */
+  credentials?: string | null;
+  /** @nullable */
+  practice?: string | null;
+  /** @nullable */
+  city?: string | null;
+  /** @nullable */
+  state?: string | null;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  phone?: string | null;
+  attendeeType: string;
+  source: RegistrantSource;
+  privacyLevel: PrivacyLevel;
+  /** XXXX-XXXX (admin only) */
+  badgeCode: string;
+  /** @nullable */
+  claimedAt?: string | null;
+  /** @nullable */
+  printedAt?: string | null;
+  /** @nullable */
+  voidedAt?: string | null;
+  /** @nullable */
+  detailsDeletedAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type RegistrantPageCounts = {
+  total: number;
+  unprinted: number;
+  claimed: number;
+  voided: number;
+};
+
+export interface RegistrantPage {
+  people: Registrant[];
+  page: number;
+  pageSize: number;
+  totalMatching: number;
+  counts: RegistrantPageCounts;
+}
+
+export type BadgePrintInputFilter =
+  (typeof BadgePrintInputFilter)[keyof typeof BadgePrintInputFilter];
+
+export const BadgePrintInputFilter = {
+  unprinted: "unprinted",
+  all: "all",
+  type: "type",
+  ids: "ids",
+} as const;
+
+export interface BadgePrintInput {
+  filter?: BadgePrintInputFilter;
+  type?: string;
+  ids?: number[];
+}
+
+export interface BadgePrintItem {
+  id: number;
+  firstName: string;
+  lastName: string;
+  /** @nullable */
+  credentials?: string | null;
+  /** @nullable */
+  practice?: string | null;
+  /** @nullable */
+  city?: string | null;
+  attendeeType: string;
+  code: string;
+  /** SVG of the QR for UOA1:<conferenceId>:<CODE> */
+  qrSvg: string;
+  /** @nullable */
+  printedAt?: string | null;
+}
+
 export interface CommunityProfileInput {
   sessionToken: string;
   /**
@@ -750,4 +926,48 @@ export type ListCommunityAdminActionsParams = {
 export type UpdateCommunitySettings200 = {
   /** @nullable */
   cutoffAt: string | null;
+};
+
+export type ListRegistrantsParams = {
+  q?: string;
+  status?: ListRegistrantsStatus;
+  type?: string;
+  /**
+   * @minimum 1
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  pageSize?: number;
+};
+
+export type ListRegistrantsStatus =
+  (typeof ListRegistrantsStatus)[keyof typeof ListRegistrantsStatus];
+
+export const ListRegistrantsStatus = {
+  all: "all",
+  unprinted: "unprinted",
+  claimed: "claimed",
+  unclaimed: "unclaimed",
+  voided: "voided",
+} as const;
+
+export type ListRegistrantEvents200EventsItem = {
+  event: string;
+  actor: string;
+  createdAt: string;
+};
+
+export type ListRegistrantEvents200 = {
+  events: ListRegistrantEvents200EventsItem[];
+};
+
+export type GetBadgePrintData200 = {
+  badges: BadgePrintItem[];
+};
+
+export type MarkBadgesPrinted200 = {
+  marked: number;
 };

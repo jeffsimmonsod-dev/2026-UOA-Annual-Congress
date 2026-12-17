@@ -10,6 +10,7 @@ import votingRouter from "./voting";
 import conferencesRouter from "./conferences";
 import communityRouter from "./community";
 import sessionRatingsRouter from "./session-ratings";
+import registrantsRouter from "./registrants";
 
 const router: IRouter = Router();
 
@@ -19,6 +20,7 @@ router.use(pushRouter);
 router.use(photosRouter);
 router.use(communityRouter);
 router.use(sessionRatingsRouter);
+router.use(registrantsRouter);
 router.use(boothsRouter);
 router.use(qrCodesRouter);
 router.use(mapCalibrateRouter);
