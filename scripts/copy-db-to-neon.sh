@@ -53,6 +53,16 @@ ask() { # ask VAR "prompt"
 ask SOURCE_DATABASE_URL "Paste the OLD (Replit) database connection string (hidden)"
 ask TARGET_DATABASE_URL "Paste the NEW (Neon, direct) connection string (hidden)"
 
+# Only the postgres:// / postgresql:// form is accepted. The other form
+# ("host=... password=...") would show the password in error messages from the
+# database tools, so it is refused (Neon and Replit both give the URL form).
+for var in SOURCE_DATABASE_URL TARGET_DATABASE_URL; do
+  case "${!var}" in
+    postgres://*|postgresql://*) ;;
+    *) echo "$var must start with postgresql:// (copy the URL form from Neon or Replit, not the host=... password=... form). Nothing was done." >&2; exit 2 ;;
+  esac
+done
+
 # Server name only (no user, password or database), for the screen.
 host_of() { printf '%s' "$1" | sed -E 's#^[a-z]+://##; s#^[^@]*@##; s#[/?].*$##; s#:[0-9]+$##'; }
 SRC_HOST="$(host_of "$SOURCE_DATABASE_URL")"
@@ -126,11 +136,21 @@ verify() {
 if [ "$MODE" = "verify" ]; then verify; exit $?; fi
 
 TARGET_TABLES="$(q "$TARGET_DATABASE_URL" "SELECT COUNT(*) FROM ($TABLES_SQL) x")"
+# Everything else a database can hold, outside PostgreSQL's own schemas and
+# extensions: views, materialized views, sequences, indexes, other schemas,
+# functions and custom types. Any of these means the database is not empty.
+NOT_EXT="NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = x.oid AND d.deptype = 'e')"
+USER_NS="n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg\_%'"
+TARGET_OBJECTS="$(q "$TARGET_DATABASE_URL" "SELECT
+  (SELECT COUNT(*) FROM pg_class x JOIN pg_namespace n ON n.oid = x.relnamespace WHERE $USER_NS AND $NOT_EXT)
+  + (SELECT COUNT(*) FROM pg_proc x JOIN pg_namespace n ON n.oid = x.pronamespace WHERE $USER_NS AND $NOT_EXT)
+  + (SELECT COUNT(*) FROM pg_type x JOIN pg_namespace n ON n.oid = x.typnamespace WHERE $USER_NS AND x.typtype IN ('e', 'd', 'r', 'm') AND $NOT_EXT)
+  + (SELECT COUNT(*) FROM pg_namespace x WHERE x.nspname NOT IN ('pg_catalog', 'information_schema', 'public') AND x.nspname NOT LIKE 'pg\_%' AND $NOT_EXT)")"
 SOURCE_TABLES="$(q "$SOURCE_DATABASE_URL" "SELECT COUNT(*) FROM ($TABLES_SQL) x")"
 SOURCE_SIZE="$(q "$SOURCE_DATABASE_URL" "SELECT pg_size_pretty(pg_database_size(current_database()))")"
 echo "Old database: $SOURCE_TABLES tables, $SOURCE_SIZE."
-echo "New database: $TARGET_TABLES tables."
-if [ "$TARGET_TABLES" != "0" ]; then
+echo "New database: $TARGET_TABLES tables, $TARGET_OBJECTS items in all (views, sequences, functions, types, schemas...)."
+if [ "$TARGET_TABLES" != "0" ] || [ "$TARGET_OBJECTS" != "0" ]; then
   echo
   echo "STOP: the new database is not empty, and this script never overwrites data."
   echo "If an earlier copy should be replaced, delete and recreate the Neon database first, then run again."
