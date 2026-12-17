@@ -12,6 +12,8 @@ import { PushTab } from "@/components/conference/push-tab";
 import { VotingTab } from "@/components/conference/voting-tab";
 import { CommunityTab } from "@/components/conference/community-tab";
 import { BadgesTab } from "@/components/conference/badges-tab";
+import { ExhibitorsTab } from "@/components/conference/exhibitors-tab";
+import { CleanupTab } from "@/components/conference/cleanup-tab";
 
 export default function ConferenceDetail() {
   const { id } = useParams();
@@ -62,7 +64,7 @@ export default function ConferenceDetail() {
 
       <Tabs defaultValue="overview" className="w-full">
         <TabsList className="mb-6 flex w-full justify-start overflow-x-auto bg-transparent h-auto p-0 border-b rounded-none">
-          {['overview', 'speakers', 'sessions', 'sponsors', 'push', 'voting', 'community', 'badges'].map(tab => (
+          {['overview', 'speakers', 'sessions', 'sponsors', 'push', 'voting', 'community', 'badges', 'exhibitors', 'data cleanup'].map(tab => (
             <TabsTrigger 
               key={tab} 
               value={tab} 
@@ -96,6 +98,12 @@ export default function ConferenceDetail() {
         </TabsContent>
         <TabsContent value="badges" className="mt-0">
           <BadgesTab conferenceId={conferenceId} />
+        </TabsContent>
+        <TabsContent value="exhibitors" className="mt-0">
+          <ExhibitorsTab conferenceId={conferenceId} />
+        </TabsContent>
+        <TabsContent value="data cleanup" className="mt-0">
+          <CleanupTab conferenceId={conferenceId} />
         </TabsContent>
       </Tabs>
     </div>
