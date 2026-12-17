@@ -72,6 +72,9 @@ import type {
   UploadUrlRequest,
   UploadUrlResponse,
   VotingActionResult,
+  VotingConfig,
+  VotingConfigInput,
+  VotingNotConfigured,
   VotingResults,
   VotingState,
 } from "./api.schemas";
@@ -1816,6 +1819,248 @@ export function useGetVotingState<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Get this conference's trustee ballot (candidates and max picks)
+ */
+export const getGetVotingConfigUrl = () => {
+  return `/api/voting/config`;
+};
+
+export const getVotingConfig = async (
+  options?: RequestInit,
+): Promise<VotingConfig> => {
+  return customFetch<VotingConfig>(getGetVotingConfigUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetVotingConfigQueryKey = () => {
+  return [`/api/voting/config`] as const;
+};
+
+export const getGetVotingConfigQueryOptions = <
+  TData = Awaited<ReturnType<typeof getVotingConfig>>,
+  TError = ErrorType<VotingNotConfigured>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getVotingConfig>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetVotingConfigQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getVotingConfig>>> = ({
+    signal,
+  }) => getVotingConfig({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getVotingConfig>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetVotingConfigQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getVotingConfig>>
+>;
+export type GetVotingConfigQueryError = ErrorType<VotingNotConfigured>;
+
+/**
+ * @summary Get this conference's trustee ballot (candidates and max picks)
+ */
+
+export function useGetVotingConfig<
+  TData = Awaited<ReturnType<typeof getVotingConfig>>,
+  TError = ErrorType<VotingNotConfigured>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getVotingConfig>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetVotingConfigQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Set this conference's trustee ballot (admin only; refused while voting is open)
+ */
+export const getSetVotingConfigUrl = () => {
+  return `/api/voting/config`;
+};
+
+export const setVotingConfig = async (
+  votingConfigInput: VotingConfigInput,
+  options?: RequestInit,
+): Promise<VotingConfig> => {
+  return customFetch<VotingConfig>(getSetVotingConfigUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(votingConfigInput),
+  });
+};
+
+export const getSetVotingConfigMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setVotingConfig>>,
+    TError,
+    { data: BodyType<VotingConfigInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setVotingConfig>>,
+  TError,
+  { data: BodyType<VotingConfigInput> },
+  TContext
+> => {
+  const mutationKey = ["setVotingConfig"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setVotingConfig>>,
+    { data: BodyType<VotingConfigInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setVotingConfig(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetVotingConfigMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setVotingConfig>>
+>;
+export type SetVotingConfigMutationBody = BodyType<VotingConfigInput>;
+export type SetVotingConfigMutationError = ErrorType<void>;
+
+/**
+ * @summary Set this conference's trustee ballot (admin only; refused while voting is open)
+ */
+export const useSetVotingConfig = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setVotingConfig>>,
+    TError,
+    { data: BodyType<VotingConfigInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setVotingConfig>>,
+  TError,
+  { data: BodyType<VotingConfigInput> },
+  TContext
+> => {
+  return useMutation(getSetVotingConfigMutationOptions(options));
+};
+
+/**
+ * @summary Remove this conference's ballot (admin only; refused while voting is open)
+ */
+export const getDeleteVotingConfigUrl = () => {
+  return `/api/voting/config`;
+};
+
+export const deleteVotingConfig = async (
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteVotingConfigUrl(), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteVotingConfigMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteVotingConfig>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteVotingConfig>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["deleteVotingConfig"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteVotingConfig>>,
+    void
+  > = () => {
+    return deleteVotingConfig(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteVotingConfigMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteVotingConfig>>
+>;
+
+export type DeleteVotingConfigMutationError = ErrorType<void>;
+
+/**
+ * @summary Remove this conference's ballot (admin only; refused while voting is open)
+ */
+export const useDeleteVotingConfig = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteVotingConfig>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteVotingConfig>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getDeleteVotingConfigMutationOptions(options));
+};
 
 /**
  * @summary Get voting results (admin only)

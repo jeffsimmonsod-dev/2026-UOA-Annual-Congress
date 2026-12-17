@@ -31,6 +31,28 @@ export class SlidingWindowLimiter {
     return true;
   }
 
+  /**
+   * Returns true if one more hit would be allowed, without recording it.
+   * Use with record() to count only requests that succeeded ("check, then
+   * record"). Concurrent requests can overshoot `max` by a few, which is fine
+   * for a flood backstop.
+   */
+  wouldAllow(key: string): boolean {
+    const t = this.now();
+    const fresh = (this.hits.get(key) ?? []).filter((ts) => t - ts < this.windowMs);
+    if (fresh.length === 0) this.hits.delete(key);
+    else this.hits.set(key, fresh);
+    return fresh.length < this.max;
+  }
+
+  /** Records a hit unconditionally (see wouldAllow). */
+  record(key: string): void {
+    const t = this.now();
+    const fresh = (this.hits.get(key) ?? []).filter((ts) => t - ts < this.windowMs);
+    fresh.push(t);
+    this.hits.set(key, fresh);
+  }
+
   prune(): void {
     const t = this.now();
     for (const [key, ts] of this.hits) {

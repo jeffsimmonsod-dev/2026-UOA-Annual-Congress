@@ -24,6 +24,10 @@ export function EditSessionDialog({ session, speakers, conferenceId, onClose }: 
   const [room, setRoom] = useState(session.room ?? "");
   const [track, setTrack] = useState(session.track ?? "");
   const [speakerIds, setSpeakerIds] = useState(session.speaker_ids ?? []);
+  const [copeId, setCopeId] = useState(session.cope_id ?? "");
+  const [ceHours, setCeHours] = useState(session.ce_hours == null ? "" : String(session.ce_hours));
+  const [slidesUrl, setSlidesUrl] = useState(session.slides_url ?? "");
+  const slidesInvalid = slidesUrl.trim() !== "" && !/^https?:\/\/\S+$/i.test(slidesUrl.trim());
   const update = useUpdateConferenceSession({ request: { headers: { "X-Admin-Pin": pin || "" } } });
   const toggleSpeaker = (id: string) => setSpeakerIds((ids) =>
     ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]);
@@ -36,6 +40,9 @@ export function EditSessionDialog({ session, speakers, conferenceId, onClose }: 
         title: title.trim(), description: description.trim() || null, day: day.trim() || null,
         startTime: startTime || null, endTime: endTime || null, room: room.trim() || null,
         track: track.trim() || null, speakerIds,
+        copeId: copeId.trim() || null,
+        ceHours: ceHours.trim() === "" ? null : Number(ceHours),
+        slidesUrl: slidesUrl.trim() || null,
       },
     }, {
       onSuccess: () => {
@@ -62,6 +69,15 @@ export function EditSessionDialog({ session, speakers, conferenceId, onClose }: 
           <div className="space-y-2"><Label htmlFor="session-room">Room</Label><Input id="session-room" value={room} onChange={(e) => setRoom(e.target.value)} /></div>
           <div className="space-y-2"><Label htmlFor="session-track">Track</Label><Input id="session-track" value={track} onChange={(e) => setTrack(e.target.value)} /></div>
         </div>
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2"><Label htmlFor="session-cope">COPE ID</Label><Input id="session-cope" value={copeId} onChange={(e) => setCopeId(e.target.value)} placeholder="103826-GL" /></div>
+          <div className="space-y-2"><Label htmlFor="session-hours">CE hours</Label><Input id="session-hours" inputMode="decimal" value={ceHours} onChange={(e) => setCeHours(e.target.value)} placeholder="1.0" /></div>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="session-slides">Slides link</Label>
+          <Input id="session-slides" type="url" inputMode="url" value={slidesUrl} onChange={(e) => setSlidesUrl(e.target.value)} placeholder="https://…" aria-invalid={slidesInvalid} />
+          {slidesInvalid && <p className="text-sm text-destructive">Use a web link that starts with http:// or https://</p>}
+        </div>
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">Speakers</legend>
           <div className="max-h-36 overflow-y-auto rounded-md border p-3 space-y-2">
@@ -77,7 +93,7 @@ export function EditSessionDialog({ session, speakers, conferenceId, onClose }: 
         </fieldset>
         <DialogFooter>
           <Button type="button" variant="outline" disabled={update.isPending} onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={update.isPending || !title.trim()}>{update.isPending ? "Saving…" : "Save session"}</Button>
+          <Button type="submit" disabled={update.isPending || !title.trim() || (ceHours.trim() !== "" && !Number.isFinite(Number(ceHours))) || slidesInvalid}>{update.isPending ? "Saving…" : "Save session"}</Button>
         </DialogFooter>
       </form>
     </DialogContent>

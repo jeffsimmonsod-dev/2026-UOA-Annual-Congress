@@ -56,7 +56,7 @@ async function readServerBallot(res: Response): Promise<Ballot | null | undefine
 
 type SlateVote = "approve" | "disapprove" | "abstain";
 
-type PageState = "loading" | "closed" | "not_configured" | "vote" | "already_voted" | "submitted";
+type PageState = "loading" | "closed" | "not_configured" | "vote" | "already_voted" | "submitted" | "retry";
 
 export default function VotingScreen() {
   const colors = useColors();
@@ -77,44 +77,64 @@ export default function VotingScreen() {
   const TRUSTEE_CANDIDATES = ballot.trusteeCandidates;
   const MAX_TRUSTEES = ballot.maxTrusteeSelections;
 
-  useEffect(() => {
-    async function init() {
+  const loadVoting = React.useCallback(async () => {
+    setPageState("loading");
+    try {
+      let votingToken = await getVotingToken(API_BASE);
+      const [stateRes, firstStatusRes, serverBallot] = await Promise.all([
+        apiFetch(`${API_BASE}/api/voting/state`),
+        apiFetch(`${API_BASE}/api/voting/status`, { headers: { "x-voting-token": votingToken } }),
+        apiFetch(`${API_BASE}/api/voting/config`).then(readServerBallot, () => undefined),
+      ]);
+      if (serverBallot === null) {
+        setPageState("not_configured");
+        return;
+      }
+      if (serverBallot) setBallot(serverBallot);
+      let statusRes = firstStatusRes;
+      if (statusRes.status === 401) {
+        // Stored token no longer valid (e.g. server secret rotated) — get a fresh one.
+        await clearVotingToken();
+        votingToken = await getVotingToken(API_BASE);
+        statusRes = await apiFetch(`${API_BASE}/api/voting/status`, { headers: { "x-voting-token": votingToken } });
+      }
+      votingTokenRef.current = votingToken;
+      if (!stateRes.ok) {
+        setPageState("retry");
+        return;
+      }
+      const stateData = await stateRes.json() as { isOpen?: boolean };
+      if (statusRes.status === 429) {
+        setPageState("retry");
+        return;
+      }
+      let statusData: { hasVoted?: boolean } = {};
       try {
-        let votingToken = await getVotingToken(API_BASE);
-        const [stateRes, firstStatusRes, serverBallot] = await Promise.all([
-          apiFetch(`${API_BASE}/api/voting/state`),
-          apiFetch(`${API_BASE}/api/voting/status`, { headers: { "x-voting-token": votingToken } }),
-          apiFetch(`${API_BASE}/api/voting/config`).then(readServerBallot, () => undefined),
-        ]);
-        if (serverBallot === null) {
-          setPageState("not_configured");
+        statusData = await statusRes.json() as { hasVoted?: boolean };
+      } catch {
+        if (!statusRes.ok) {
+          setPageState("retry");
           return;
         }
-        if (serverBallot) setBallot(serverBallot);
-        let statusRes = firstStatusRes;
-        if (statusRes.status === 401) {
-          // Stored token no longer valid (e.g. server secret rotated) — get a fresh one.
-          await clearVotingToken();
-          votingToken = await getVotingToken(API_BASE);
-          statusRes = await apiFetch(`${API_BASE}/api/voting/status`, { headers: { "x-voting-token": votingToken } });
-        }
-        votingTokenRef.current = votingToken;
-        const stateData = await stateRes.json();
-        const statusData = await statusRes.json();
-
-        if (statusData.hasVoted) {
-          setPageState("already_voted");
-        } else if (!stateData.isOpen) {
-          setPageState("closed");
-        } else {
-          setPageState("vote");
-        }
-      } catch {
-        setPageState("closed");
       }
+
+      if (statusData.hasVoted) {
+        setPageState("already_voted");
+      } else if (stateData.isOpen === false) {
+        setPageState("closed");
+      } else if (stateData.isOpen === true) {
+        setPageState("vote");
+      } else {
+        setPageState("retry");
+      }
+    } catch {
+      setPageState("retry");
     }
-    init();
   }, []);
+
+  useEffect(() => {
+    void loadVoting();
+  }, [loadVoting]);
 
   const toggleTrustee = (candidate: string) => {
     setTrusteeError(false);
@@ -181,6 +201,38 @@ export default function VotingScreen() {
     return (
       <View style={[styles.centered, { backgroundColor: colors.background }]}>
         <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
+
+  if (pageState === "retry") {
+    return (
+      <View style={[styles.centered, { backgroundColor: colors.background }]}>
+        <View style={[styles.statusCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[styles.statusIcon, { backgroundColor: "#0ea5e918" }]}>
+            <Ionicons name="cloud-offline-outline" size={32} color="#0284c7" />
+          </View>
+          <Text style={[styles.statusTitle, { color: colors.foreground }]}>
+            Couldn't connect, tap to try again
+          </Text>
+          <Text style={[styles.statusDesc, { color: colors.mutedForeground }]}>
+            We couldn't reach the voting server. Check your connection and try again.
+          </Text>
+          <Pressable
+            onPress={() => void loadVoting()}
+            style={[styles.backBtn, { backgroundColor: colors.primary, borderColor: colors.primary }]}
+          >
+            <Ionicons name="refresh" size={16} color="#fff" />
+            <Text style={[styles.backBtnText, { color: "#fff" }]}>Try again</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => router.back()}
+            style={[styles.backBtn, { backgroundColor: colors.muted, borderColor: colors.border, marginTop: 10 }]}
+          >
+            <Ionicons name="arrow-back" size={16} color={colors.foreground} />
+            <Text style={[styles.backBtnText, { color: colors.foreground }]}>Go Back</Text>
+          </Pressable>
+        </View>
       </View>
     );
   }

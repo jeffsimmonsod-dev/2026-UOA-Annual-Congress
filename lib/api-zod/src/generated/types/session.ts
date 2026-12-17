@@ -26,4 +26,13 @@ export interface Session {
   speaker_ids?: string[];
   tags?: string[];
   is_para?: boolean;
+  /** @nullable */
+  cope_id?: string | null;
+  /** @nullable */
+  ce_hours?: number | null;
+  /**
+   * Link to the session's slides (http/https only)
+   * @nullable
+   */
+  slides_url?: string | null;
 }

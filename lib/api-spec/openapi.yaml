@@ -1724,6 +1724,13 @@ components:
             type: string
         is_para:
           type: boolean
+        cope_id:
+          type: ["string", "null"]
+        ce_hours:
+          type: ["number", "null"]
+        slides_url:
+          type: ["string", "null"]
+          description: Link to the session's slides (http/https only)
 
     SessionList:
       type: object
@@ -1764,6 +1771,13 @@ components:
             type: string
         isPara:
           type: boolean
+        copeId:
+          type: ["string", "null"]
+        ceHours:
+          type: ["number", "null"]
+        slidesUrl:
+          type: ["string", "null"]
+          description: Link to the session's slides (http/https only); omit to keep the current link
 
     SessionBulkInput:
       type: object
@@ -1791,6 +1805,9 @@ components:
         speakerIds:
           type: array
           items: { type: string }
+        copeId: { type: ["string", "null"] }
+        ceHours: { type: ["number", "null"] }
+        slidesUrl: { type: ["string", "null"] }
 
     Sponsor:
       type: object

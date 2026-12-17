@@ -24,6 +24,7 @@ export interface Session {
   speakerIds: string[];
   tags?: string[];
   copeId?: string;
+  ceHours?: number;
   slidesUrl?: string;
 }
 

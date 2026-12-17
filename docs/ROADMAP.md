@@ -24,11 +24,14 @@ Labels: **[V]** verified in code/git/GitHub, **[A]** assumed / from owner notes 
 | Voting error message | Token/network failure shows "Couldn't connect, tap to try again" with a retry button; "Voting is Closed" only when the server says closed |
 | OE Tracker button | **Scan for CE** button on CE course pages opens the official OE Tracker store page (iOS id `533351358`; Android `market://` with https fallback, package `com.saritasa.arbo.oetracker`). Launch-only. **UOA does not track anyone's credits.** JS only, no native config change |
 | CE hours | Optional `ceHours` plus existing `copeId` on `conference_sessions`; through API, admin session editor, CSV import and the client mapper (which used to drop `copeId`). My Schedule shows a total of official COPE hours (a repeated `copeId` counts once; hidden if no saved session has hours) |
-| Ratings | 1-5 stars + optional comment per course; one rating per device token per session (upsert); admin per-session view (average, count, comments) + CSV export |
+| Ratings | 1-5 stars + optional comment per course; one rating per signed device token per session (upsert); admin per-session view (average, count, comments) + CSV export. Since 2026-12-16: requires the voting-style signed token (401 otherwise), stores only an HMAC-derived rater key, limit 60/rater/hour and no per-network cap, CSV export neutralizes spreadsheet formulas |
+| Slides links | `slidesUrl` now flows DB -> API -> admin editor/CSV -> app (KNOWN_ISSUES #1); http/https only |
+| Version | 2.0.4 |
+| Server address | Stays `expo-conference-hub.replit.app` (Jarf, Dec 16, 2026; the earlier switch commit was reverted). The move to the new always-on server is a separate change; `scripts/check-api-host.sh` and `docs/MIGRATION_OFF_REPLIT.md` are its readiness check |
 
-PR #6 status: mergeable, no CI checks configured, no reviews yet. Typecheck passed; 13 API unit tests passed; voting DB tests **not run** (no disposable DB). **[V]** (PR body)
+PR #6 status (2026-12-16): typecheck passed; API unit tests 23/23; dashboard CSV test 3/3; `test:voting` 7/7, `test:ratings` 7/7, `test:push`, `test:community`, `test:operator-sessions` passed against a throwaway local Postgres. Not tested on a phone or against the live server. **[V]**
 
-**Owner steps before/after merge (Release 1):** restart the API on Replit so additive schema runs (`cope_id`, `ce_hours` columns; `conference_session_ratings` table); set the two vote env vars to 500 or delete them if Secrets pins 200; enter official CE hours in the admin editor; test; then approve merge (**starts a paid Android build**); then iOS build/submit and Android promotion. **[A]** for the owner's progress.
+**Owner steps before/after merge (Release 1):** restart the API on Replit so additive schema runs (`cope_id`, `ce_hours`, `slides_url` columns; `conference_session_ratings` table); set the two vote env vars to 500 or delete them if Secrets pins 200; enter official CE hours in the admin editor; test; then approve merge (**starts a paid Android build**); then iOS build/submit and Android promotion. **[A]** for the owner's progress.
 
 **First job for the coding tool:** review PR #6 for merge-readiness (see section 5 below) and report to the owner. Do not merge.
 
@@ -36,7 +39,7 @@ PR #6 status: mergeable, no CI checks configured, no reviews yet. Typecheck pass
 
 - iOS build 25 for version 2.0.3: "Add for Review" in App Store Connect.
 - Android versionCode 10: promote from internal testing to production in Play Console.
-- Next version number after 2.0.3 is expected to be 2.0.4 (needed for PR #6's changes).
+- PR #6 sets the next version, 2.0.4.
 
 ## 4. Planned: Release 2 (identity, directory, leads) **[A]** (owner-approved scope, nothing built yet)
 
@@ -72,12 +75,12 @@ Originally deferred until after Dec 4, 2026 to conserve the previous tool's usag
 ## 5. PR #6 merge-readiness checklist (for the first review)
 
 1. Read the diff (22 files, about +871/-41). Confirm only additive DB changes (`ADD COLUMN IF NOT EXISTS`, `CREATE TABLE IF NOT EXISTS`) and no change to vote counting.
-2. Confirm `ceHours`/`copeId` flow through every layer (DB, API, OpenAPI + generated files, admin editor, CSV import, client type and mapper) and that `slidesUrl` is still dropped (known, separate).
-3. **Ratings abuse/capacity (first-pass finding, see KNOWN_ISSUES #11 and #12):** the endpoints identify the rater by an unsigned client `X-Device-Token` (only length-checked, 8-128 chars) and cap submissions at 60 per hour per IP. Decide whether that is acceptable. Admin ratings route does use `requireAdmin`.
+2. Confirm `ceHours`/`copeId`/`slidesUrl` flow through every layer (DB, API, OpenAPI + generated files, admin editor, CSV import, client type and mapper). *(slidesUrl added 2026-12-16)*
+3. **Ratings abuse/capacity (first-pass finding, see KNOWN_ISSUES #11 and #12):** the endpoints identify the rater by an unsigned client `X-Device-Token` (only length-checked, 8-128 chars) and cap submissions at 60 per hour per IP. Decide whether that is acceptable. Admin ratings route does use `requireAdmin`. *(Addressed 2026-12-16: signed token + per-rater limit; see KNOWN_ISSUES #11/#12.)*
 4. Confirm both `app/my-schedule.tsx` and `app/(tabs)/my-schedule.tsx` behave the same.
 5. Run typecheck and unit tests; run `test:voting` against a **disposable** Postgres.
 6. Check `voting.tsx` retry UX: network failure, 429, closed state, and "not configured".
-7. Decide the version bump (2.0.4?) and whether to batch with other phone changes (each store build costs money and review time).
+7. Version bump: done (2.0.4). Decide whether to batch with other phone changes (each store build costs money and review time).
 8. Write a plain-language summary for the owner, including: merge starts a paid Android build; owner Replit steps; env var overrides.
 
 ## 6. Other ideas discussed **[A]**

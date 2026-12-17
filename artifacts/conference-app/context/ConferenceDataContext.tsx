@@ -89,7 +89,29 @@ function mapSession(row: Record<string, unknown>): Session {
     track: String(row["track"] ?? ""),
     speakerIds: Array.isArray(row["speaker_ids"]) ? (row["speaker_ids"] as string[]) : [],
     tags: Array.isArray(row["tags"]) ? (row["tags"] as string[]) : [],
+    copeId: optionalText(row["cope_id"] ?? row["copeId"]),
+    ceHours: optionalHours(row["ce_hours"] ?? row["ceHours"]),
+    slidesUrl: optionalWebLink(row["slides_url"] ?? row["slidesUrl"]),
   };
+}
+
+// The server only stores http/https links; check again here so nothing else
+// (e.g. javascript:) can ever reach Linking.openURL.
+function optionalWebLink(value: unknown): string | undefined {
+  const text = optionalText(value);
+  return text && /^https?:\/\/\S+$/i.test(text) ? text : undefined;
+}
+
+function optionalText(value: unknown): string | undefined {
+  if (value == null) return undefined;
+  const text = String(value).trim();
+  return text || undefined;
+}
+
+function optionalHours(value: unknown): number | undefined {
+  if (value == null || value === "") return undefined;
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? n : undefined;
 }
 
 function mapSponsor(row: Record<string, unknown>): Sponsor {

@@ -464,6 +464,15 @@ export interface Session {
   speaker_ids?: string[];
   tags?: string[];
   is_para?: boolean;
+  /** @nullable */
+  cope_id?: string | null;
+  /** @nullable */
+  ce_hours?: number | null;
+  /**
+   * Link to the session's slides (http/https only)
+   * @nullable
+   */
+  slides_url?: string | null;
 }
 
 export interface SessionList {
@@ -482,6 +491,15 @@ export interface SessionRecord {
   room?: string;
   tags?: string[];
   isPara?: boolean;
+  /** @nullable */
+  copeId?: string | null;
+  /** @nullable */
+  ceHours?: number | null;
+  /**
+   * Link to the session's slides (http/https only); omit to keep the current link
+   * @nullable
+   */
+  slidesUrl?: string | null;
 }
 
 export interface SessionBulkInput {
@@ -505,6 +523,12 @@ export interface SessionUpdate {
   /** @nullable */
   track?: string | null;
   speakerIds?: string[];
+  /** @nullable */
+  copeId?: string | null;
+  /** @nullable */
+  ceHours?: number | null;
+  /** @nullable */
+  slidesUrl?: string | null;
 }
 
 export interface Sponsor {
@@ -577,6 +601,39 @@ export interface PushStats {
 
 export interface VotingState {
   isOpen: boolean;
+  /** Whether this conference has a trustee ballot set up */
+  configured?: boolean;
+}
+
+export interface VotingConfig {
+  configured: boolean;
+  trusteeCandidates: string[];
+  maxTrusteeSelections: number;
+}
+
+export interface VotingConfigInput {
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  trusteeCandidates: string[];
+  /** @minimum 1 */
+  maxTrusteeSelections: number;
+  /** Change the candidate list even though votes were already cast */
+  force?: boolean;
+}
+
+export type VotingNotConfiguredCode =
+  (typeof VotingNotConfiguredCode)[keyof typeof VotingNotConfiguredCode];
+
+export const VotingNotConfiguredCode = {
+  voting_not_configured: "voting_not_configured",
+} as const;
+
+export interface VotingNotConfigured {
+  configured?: boolean;
+  code: VotingNotConfiguredCode;
+  error: string;
 }
 
 export type VotingResultsSlateResults = { [key: string]: number };
@@ -588,6 +645,9 @@ export interface VotingResults {
   totalVotes: number;
   slateResults: VotingResultsSlateResults;
   trusteeResults: VotingResultsTrusteeResults;
+  configured?: boolean;
+  trusteeCandidates?: string[];
+  maxTrusteeSelections?: number;
 }
 
 export interface VotingActionResult {

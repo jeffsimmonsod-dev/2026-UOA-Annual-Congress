@@ -21,6 +21,8 @@ import { useColors } from "@/hooks/useColors";
 import { getRoomColor } from "@/constants/roomColors";
 import { useConferenceData } from "@/context/ConferenceDataContext";
 import RoomMapModal from "@/components/RoomMapModal";
+import CourseFeedback from "@/components/CourseFeedback";
+import { openOeTracker } from "@/services/oeTracker";
 import event from "@event";
 
 const TRACK_COLORS: Record<string, string> = event.content.scheduleTrackColors ?? event.content.trackColors;
@@ -61,6 +63,8 @@ export default function SessionDetailScreen() {
       Linking.openURL(session.slidesUrl);
     }
   };
+
+  const isCeCourse = Boolean(session.copeId || (typeof session.ceHours === "number" && session.ceHours > 0));
 
   return (
     <>
@@ -154,6 +158,31 @@ export default function SessionDetailScreen() {
         )}
       </Pressable>
 
+      {isCeCourse && (
+        <View style={{ gap: 8 }}>
+          <Pressable
+            onPress={() => void openOeTracker()}
+            style={({ pressed }) => [
+              styles.slidesButton,
+              {
+                backgroundColor: colors.primary + "15",
+                borderColor: colors.primary,
+                opacity: pressed ? 0.75 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="qr-code-outline" size={18} color={colors.primary} />
+            <Text style={[styles.slidesButtonText, { color: colors.primary }]}>
+              Scan for CE
+            </Text>
+            <Ionicons name="open-outline" size={14} color={colors.primary} style={{ marginLeft: "auto" }} />
+          </Pressable>
+          <Text style={[styles.notesHint, { color: colors.mutedForeground, marginTop: 0 }]}>
+            Open OE Tracker, log in, and scan the code shown at the end of the session.
+          </Text>
+        </View>
+      )}
+
       {/* About */}
       <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
         About this session
@@ -241,6 +270,8 @@ export default function SessionDetailScreen() {
       <Text style={[styles.notesHint, { color: colors.mutedForeground }]}>
         Notes are saved to this device and available in My Notes.
       </Text>
+
+      <CourseFeedback sessionId={session.id} />
 
       {/* Save to schedule */}
       <Pressable

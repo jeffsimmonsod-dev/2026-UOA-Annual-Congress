@@ -10,6 +10,14 @@ const STORAGE_KEY = `uoa_voting_token_${conferenceConfig.conferenceId}`;
 
 let cached: string | null = null;
 
+/** Thrown when the server refuses to issue a token; `status` is the HTTP status. */
+export class VotingTokenRequestError extends Error {
+  constructor(readonly status: number) {
+    super(`voting token request failed: ${status}`);
+    this.name = "VotingTokenRequestError";
+  }
+}
+
 async function readStored(): Promise<string | null> {
   if (Platform.OS === "web") return localStorage.getItem(STORAGE_KEY);
   return AsyncStorage.getItem(STORAGE_KEY);
@@ -33,7 +41,7 @@ export async function getVotingToken(apiBase: string): Promise<string> {
     return stored;
   }
   const res = await apiFetch(`${apiBase}/api/voting/device`, { method: "POST" });
-  if (!res.ok) throw new Error(`voting token request failed: ${res.status}`);
+  if (!res.ok) throw new VotingTokenRequestError(res.status);
   const data = (await res.json()) as { votingToken?: string };
   if (!data.votingToken) throw new Error("voting token missing in response");
   await writeStored(data.votingToken);
