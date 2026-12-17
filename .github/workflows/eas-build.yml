@@ -7,6 +7,14 @@ on:
     paths:
       - 'artifacts/conference-app/**'
   workflow_dispatch:
+    inputs:
+      profile:
+        description: "EAS build profile (production = Play Store AAB; uoa-2026-apk = APK to install for testing)"
+        type: choice
+        options:
+          - production
+          - uoa-2026-apk
+        default: production
 
 jobs:
   build:
@@ -29,8 +37,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install
 
-      - name: Build Android AAB
+      - name: Build Android (${{ inputs.profile || 'production' }})
         working-directory: artifacts/conference-app
-        run: pnpm exec eas build --platform android --profile production --non-interactive --no-wait
+        # Automatic push builds have no inputs, so they stay on production.
+        run: pnpm exec eas build --platform android --profile "$EAS_PROFILE" --non-interactive --no-wait
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_PROFILE: ${{ inputs.profile || 'production' }}
