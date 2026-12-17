@@ -43,9 +43,9 @@ artifacts/api-server/
   src/app.ts              Express setup: trust proxy 1, CORS allow-list, X-Conference-Id middleware
   src/index.ts            Startup checks (ADMIN_PIN, PORT)
   src/routes/             admin, booths, community, conferences, health, map-calibrate, photos, push,
-                          qr-codes, storage, voting, session-ratings *(PR #6)*, registrants *(Release 2)*
+                          qr-codes, storage, voting, session-ratings *(PR #6)*, registrants + attendee *(Release 2)*
   src/lib/                adminAuth, rateLimit, ratingLimits, signedToken, votingToken, serverSecret, slidesUrl, votingConfig, push, cors,
-                          badgeCode, registrants, registrantImport, registrantTables, csv *(Release 2)*,
+                          badgeCode, badgeClaimLimits, registrants, registrantImport, registrantTables, attendeeSession, csv *(Release 2)*,
                           objectStorage/objectAcl, googleDrive, operator-session, ensureConferences
   src/data/uoa2026.ts     Seed data for conference 1
   test/, src/__tests__/   Test suites (see section 11)
@@ -100,6 +100,7 @@ There are **no attendee accounts.** **[V]**
 Key mechanics **[V]**:
 - Admin PIN: at least 10 characters, not a repeated character or simple sequence. In production the server **refuses to start** if `ADMIN_PIN` is missing; if weak, it starts but all admin routes return 503. Constant-time compare. Five wrong attempts lock that IP for 15 minutes. Lockout and rate limits are **in memory** (per process; reset on restart).
 - Voting: `POST /api/voting/device` issues an HMAC-signed, conference-bound token; one vote per token (DB unique constraint). Legacy raw-deviceId submissions get HTTP 426. Per-IP limits on token issue and submit (defaults 200 on `main`; 500 in PR #6).
+- Badge identity *(Release 2)*: claiming (`POST /api/badges/claim`, after `/badges/lookup` shows "Is this you?") is one atomic UPDATE (`... WHERE claimed_at IS NULL`), so two phones can never both win. It returns a signed attendee session (`v1.<session id>.<hmac>`, purpose `attendee-session:<conferenceId>`, same server secret as voting tokens but a different purpose, header `X-Attendee-Token`). Every attendee call re-checks `claim_session_id` in the database, so admin Release claim / Issue new code / Void cut off the old phone immediately. Privacy levels are applied on the server in one function (`sharedCard` in `lib/registrants.ts`) for scans and the directory; the directory lists only claimed people at Name only or Full who have seen the consent screen. Wrong-code protection counts **failed** claims only, per conference + IP (exact behavior in `lib/badgeClaimLimits.ts`); successful claims are never limited. Directory and scans are limited per attendee session, never per IP.
 - Ratings *(PR #6)*: the app sends the same signed token in `X-Device-Token`; invalid/missing -> 401 (the app drops it, fetches a new one and retries once). Limit: 60 saves per rater per hour; no per-network cap (Jarf, Dec 16, 2026), because the whole venue shares one IP. Shared helpers: `lib/votingToken.ts` (token purpose, verify, rater key), `lib/ratingLimits.ts`.
 - Booth check-in: printed QR payload `uoa2026:boothcode:<boothId>:<code>` or live 30-second codes when `BOOTH_REQUIRE_ROTATING_CODE=true`; per-attendee velocity limit.
 - CORS allow-list (Replit/Expo domains + `CORS_ALLOWED_ORIGINS`); native apps send no Origin and are unaffected.

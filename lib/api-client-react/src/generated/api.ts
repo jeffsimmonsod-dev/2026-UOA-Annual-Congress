@@ -19,9 +19,13 @@ import type {
 import type {
   AdminPinInput,
   AdminVerifyResult,
+  AttendeeMe,
+  AttendeeProfileInput,
+  BadgeCodeInput,
   BadgeIdsInput,
   BadgePrintInput,
   BulkImportResult,
+  ClaimBadge200,
   CommunityAdminActionPage,
   CommunityAdminData,
   CommunityDeleteInput,
@@ -46,11 +50,14 @@ import type {
   CreateCommunityDiscussion201,
   CreateCommunityReply201,
   CreatePhotoComment201,
+  GetAttendeeDirectory200,
+  GetAttendeeDirectoryParams,
   GetBadgePrintData200,
   GetCommunityDiscussion200,
   GetCommunityDiscussionParams,
   GetCommunityLeaderboardParams,
   GetConferencePhotoObjectParams,
+  GetPeopleWhoScannedMe200,
   HealthStatus,
   ListCommunityAdminActionsParams,
   ListCommunityDiscussions200,
@@ -59,7 +66,9 @@ import type {
   ListPhotoCommentsParams,
   ListRegistrantEvents200,
   ListRegistrantsParams,
+  LookupBadge200,
   MarkBadgesPrinted200,
+  PrivacyLevelInput,
   PushNotificationInput,
   PushSendResult,
   PushStats,
@@ -74,6 +83,7 @@ import type {
   SessionBulkInput,
   SessionList,
   SessionUpdate,
+  SharedCard,
   Speaker,
   SpeakerBulkInput,
   SpeakerList,
@@ -5051,3 +5061,741 @@ export const useMarkBadgesPrinted = <
 > => {
   return useMutation(getMarkBadgesPrintedMutationOptions(options));
 };
+
+/**
+ * @summary "Is this you?" Returns the name for an unclaimed code. Failed attempts are limited per IP.
+ */
+export const getLookupBadgeUrl = () => {
+  return `/api/badges/lookup`;
+};
+
+export const lookupBadge = async (
+  badgeCodeInput: BadgeCodeInput,
+  options?: RequestInit,
+): Promise<LookupBadge200> => {
+  return customFetch<LookupBadge200>(getLookupBadgeUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(badgeCodeInput),
+  });
+};
+
+export const getLookupBadgeMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof lookupBadge>>,
+    TError,
+    { data: BodyType<BadgeCodeInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof lookupBadge>>,
+  TError,
+  { data: BodyType<BadgeCodeInput> },
+  TContext
+> => {
+  const mutationKey = ["lookupBadge"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof lookupBadge>>,
+    { data: BodyType<BadgeCodeInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return lookupBadge(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LookupBadgeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof lookupBadge>>
+>;
+export type LookupBadgeMutationBody = BodyType<BadgeCodeInput>;
+export type LookupBadgeMutationError = ErrorType<void>;
+
+/**
+ * @summary "Is this you?" Returns the name for an unclaimed code. Failed attempts are limited per IP.
+ */
+export const useLookupBadge = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof lookupBadge>>,
+    TError,
+    { data: BodyType<BadgeCodeInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof lookupBadge>>,
+  TError,
+  { data: BodyType<BadgeCodeInput> },
+  TContext
+> => {
+  return useMutation(getLookupBadgeMutationOptions(options));
+};
+
+/**
+ * @summary Claim the badge on this phone; exactly one phone can win
+ */
+export const getClaimBadgeUrl = () => {
+  return `/api/badges/claim`;
+};
+
+export const claimBadge = async (
+  badgeCodeInput: BadgeCodeInput,
+  options?: RequestInit,
+): Promise<ClaimBadge200> => {
+  return customFetch<ClaimBadge200>(getClaimBadgeUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(badgeCodeInput),
+  });
+};
+
+export const getClaimBadgeMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof claimBadge>>,
+    TError,
+    { data: BodyType<BadgeCodeInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof claimBadge>>,
+  TError,
+  { data: BodyType<BadgeCodeInput> },
+  TContext
+> => {
+  const mutationKey = ["claimBadge"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof claimBadge>>,
+    { data: BodyType<BadgeCodeInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return claimBadge(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ClaimBadgeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof claimBadge>>
+>;
+export type ClaimBadgeMutationBody = BodyType<BadgeCodeInput>;
+export type ClaimBadgeMutationError = ErrorType<void>;
+
+/**
+ * @summary Claim the badge on this phone; exactly one phone can win
+ */
+export const useClaimBadge = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof claimBadge>>,
+    TError,
+    { data: BodyType<BadgeCodeInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof claimBadge>>,
+  TError,
+  { data: BodyType<BadgeCodeInput> },
+  TContext
+> => {
+  return useMutation(getClaimBadgeMutationOptions(options));
+};
+
+export const getGetAttendeeMeUrl = () => {
+  return `/api/attendee/me`;
+};
+
+export const getAttendeeMe = async (
+  options?: RequestInit,
+): Promise<AttendeeMe> => {
+  return customFetch<AttendeeMe>(getGetAttendeeMeUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAttendeeMeQueryKey = () => {
+  return [`/api/attendee/me`] as const;
+};
+
+export const getGetAttendeeMeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAttendeeMe>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAttendeeMe>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAttendeeMeQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAttendeeMe>>> = ({
+    signal,
+  }) => getAttendeeMe({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAttendeeMe>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAttendeeMeQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAttendeeMe>>
+>;
+export type GetAttendeeMeQueryError = ErrorType<void>;
+
+export function useGetAttendeeMe<
+  TData = Awaited<ReturnType<typeof getAttendeeMe>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAttendeeMe>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAttendeeMeQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getSetAttendeePrivacyUrl = () => {
+  return `/api/attendee/privacy`;
+};
+
+export const setAttendeePrivacy = async (
+  privacyLevelInput: PrivacyLevelInput,
+  options?: RequestInit,
+): Promise<AttendeeMe> => {
+  return customFetch<AttendeeMe>(getSetAttendeePrivacyUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(privacyLevelInput),
+  });
+};
+
+export const getSetAttendeePrivacyMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setAttendeePrivacy>>,
+    TError,
+    { data: BodyType<PrivacyLevelInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setAttendeePrivacy>>,
+  TError,
+  { data: BodyType<PrivacyLevelInput> },
+  TContext
+> => {
+  const mutationKey = ["setAttendeePrivacy"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setAttendeePrivacy>>,
+    { data: BodyType<PrivacyLevelInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setAttendeePrivacy(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetAttendeePrivacyMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setAttendeePrivacy>>
+>;
+export type SetAttendeePrivacyMutationBody = BodyType<PrivacyLevelInput>;
+export type SetAttendeePrivacyMutationError = ErrorType<unknown>;
+
+export const useSetAttendeePrivacy = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setAttendeePrivacy>>,
+    TError,
+    { data: BodyType<PrivacyLevelInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setAttendeePrivacy>>,
+  TError,
+  { data: BodyType<PrivacyLevelInput> },
+  TContext
+> => {
+  return useMutation(getSetAttendeePrivacyMutationOptions(options));
+};
+
+export const getUpdateAttendeeProfileUrl = () => {
+  return `/api/attendee/profile`;
+};
+
+export const updateAttendeeProfile = async (
+  attendeeProfileInput: AttendeeProfileInput,
+  options?: RequestInit,
+): Promise<AttendeeMe> => {
+  return customFetch<AttendeeMe>(getUpdateAttendeeProfileUrl(), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(attendeeProfileInput),
+  });
+};
+
+export const getUpdateAttendeeProfileMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAttendeeProfile>>,
+    TError,
+    { data: BodyType<AttendeeProfileInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateAttendeeProfile>>,
+  TError,
+  { data: BodyType<AttendeeProfileInput> },
+  TContext
+> => {
+  const mutationKey = ["updateAttendeeProfile"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateAttendeeProfile>>,
+    { data: BodyType<AttendeeProfileInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateAttendeeProfile(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateAttendeeProfileMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateAttendeeProfile>>
+>;
+export type UpdateAttendeeProfileMutationBody = BodyType<AttendeeProfileInput>;
+export type UpdateAttendeeProfileMutationError = ErrorType<unknown>;
+
+export const useUpdateAttendeeProfile = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAttendeeProfile>>,
+    TError,
+    { data: BodyType<AttendeeProfileInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateAttendeeProfile>>,
+  TError,
+  { data: BodyType<AttendeeProfileInput> },
+  TContext
+> => {
+  return useMutation(getUpdateAttendeeProfileMutationOptions(options));
+};
+
+/**
+ * @summary Sets Hidden and clears email, phone, practice and city (name stays)
+ */
+export const getDeleteMyDetailsUrl = () => {
+  return `/api/attendee/delete-details`;
+};
+
+export const deleteMyDetails = async (
+  options?: RequestInit,
+): Promise<AttendeeMe> => {
+  return customFetch<AttendeeMe>(getDeleteMyDetailsUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getDeleteMyDetailsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteMyDetails>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteMyDetails>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["deleteMyDetails"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteMyDetails>>,
+    void
+  > = () => {
+    return deleteMyDetails(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteMyDetailsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteMyDetails>>
+>;
+
+export type DeleteMyDetailsMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Sets Hidden and clears email, phone, practice and city (name stays)
+ */
+export const useDeleteMyDetails = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteMyDetails>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteMyDetails>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getDeleteMyDetailsMutationOptions(options));
+};
+
+/**
+ * @summary Claimed attendees at Name only or Full, 50 per page. Limited per session.
+ */
+export const getGetAttendeeDirectoryUrl = (
+  params?: GetAttendeeDirectoryParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/attendee/directory?${stringifiedParams}`
+    : `/api/attendee/directory`;
+};
+
+export const getAttendeeDirectory = async (
+  params?: GetAttendeeDirectoryParams,
+  options?: RequestInit,
+): Promise<GetAttendeeDirectory200> => {
+  return customFetch<GetAttendeeDirectory200>(
+    getGetAttendeeDirectoryUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetAttendeeDirectoryQueryKey = (
+  params?: GetAttendeeDirectoryParams,
+) => {
+  return [`/api/attendee/directory`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetAttendeeDirectoryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAttendeeDirectory>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetAttendeeDirectoryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAttendeeDirectory>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAttendeeDirectoryQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAttendeeDirectory>>
+  > = ({ signal }) =>
+    getAttendeeDirectory(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAttendeeDirectory>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAttendeeDirectoryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAttendeeDirectory>>
+>;
+export type GetAttendeeDirectoryQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Claimed attendees at Name only or Full, 50 per page. Limited per session.
+ */
+
+export function useGetAttendeeDirectory<
+  TData = Awaited<ReturnType<typeof getAttendeeDirectory>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetAttendeeDirectoryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAttendeeDirectory>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAttendeeDirectoryQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary The scanned person's card, filtered by their privacy level
+ */
+export const getScanAttendeeBadgeUrl = () => {
+  return `/api/attendee/scan`;
+};
+
+export const scanAttendeeBadge = async (
+  badgeCodeInput: BadgeCodeInput,
+  options?: RequestInit,
+): Promise<SharedCard> => {
+  return customFetch<SharedCard>(getScanAttendeeBadgeUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(badgeCodeInput),
+  });
+};
+
+export const getScanAttendeeBadgeMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof scanAttendeeBadge>>,
+    TError,
+    { data: BodyType<BadgeCodeInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof scanAttendeeBadge>>,
+  TError,
+  { data: BodyType<BadgeCodeInput> },
+  TContext
+> => {
+  const mutationKey = ["scanAttendeeBadge"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof scanAttendeeBadge>>,
+    { data: BodyType<BadgeCodeInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return scanAttendeeBadge(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ScanAttendeeBadgeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof scanAttendeeBadge>>
+>;
+export type ScanAttendeeBadgeMutationBody = BodyType<BadgeCodeInput>;
+export type ScanAttendeeBadgeMutationError = ErrorType<unknown>;
+
+/**
+ * @summary The scanned person's card, filtered by their privacy level
+ */
+export const useScanAttendeeBadge = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof scanAttendeeBadge>>,
+    TError,
+    { data: BodyType<BadgeCodeInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof scanAttendeeBadge>>,
+  TError,
+  { data: BodyType<BadgeCodeInput> },
+  TContext
+> => {
+  return useMutation(getScanAttendeeBadgeMutationOptions(options));
+};
+
+export const getGetPeopleWhoScannedMeUrl = () => {
+  return `/api/attendee/scanned-me`;
+};
+
+export const getPeopleWhoScannedMe = async (
+  options?: RequestInit,
+): Promise<GetPeopleWhoScannedMe200> => {
+  return customFetch<GetPeopleWhoScannedMe200>(getGetPeopleWhoScannedMeUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetPeopleWhoScannedMeQueryKey = () => {
+  return [`/api/attendee/scanned-me`] as const;
+};
+
+export const getGetPeopleWhoScannedMeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPeopleWhoScannedMe>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getPeopleWhoScannedMe>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPeopleWhoScannedMeQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getPeopleWhoScannedMe>>
+  > = ({ signal }) => getPeopleWhoScannedMe({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPeopleWhoScannedMe>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetPeopleWhoScannedMeQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPeopleWhoScannedMe>>
+>;
+export type GetPeopleWhoScannedMeQueryError = ErrorType<unknown>;
+
+export function useGetPeopleWhoScannedMe<
+  TData = Awaited<ReturnType<typeof getPeopleWhoScannedMe>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getPeopleWhoScannedMe>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetPeopleWhoScannedMeQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
