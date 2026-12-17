@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import ActionRow from "@/components/ActionRow";
 import { useBadge } from "@/context/BadgeContext";
+import { useExhibitor } from "@/context/ExhibitorContext";
 import { useColors } from "@/hooks/useColors";
 import { levelInWords } from "@/utils/privacy";
 import event from "@event";
@@ -20,6 +21,7 @@ export default function ConnectScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { loaded, badge, released, acknowledgeReleased } = useBadge();
+  const { session: exhibitor } = useExhibitor();
   // Keep the "released" note on screen while this sheet is open.
   const [showReleased] = useState(released);
   useEffect(() => {
@@ -73,6 +75,16 @@ export default function ConnectScreen() {
           <ActionRow icon="eye-outline" title="People who scanned me" subtitle="Exhibitors and attendees" onPress={() => go("/badge/scanned-me")} />
         </>
       )}
+
+      {exhibitor ? (
+        // Exhibitor staff signed in (More > Exhibitor login) also get this (spec 4.3).
+        <ActionRow
+          icon="briefcase-outline"
+          title="Scan a lead"
+          subtitle={exhibitor.companyName}
+          onPress={() => go(exhibitor.agreementAccepted ? "/exhibitor/scan" : "/exhibitor/agreement")}
+        />
+      ) : null}
 
       {event.content.exhibitHall ? (
         <ActionRow

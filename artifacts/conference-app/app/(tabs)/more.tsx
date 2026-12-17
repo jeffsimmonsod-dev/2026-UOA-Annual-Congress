@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import conferenceConfig from "@/conference.config";
 import { useColors } from "@/hooks/useColors";
 import { useConference } from "@/hooks/useConference";
+import { useExhibitor } from "@/context/ExhibitorContext";
 import { useTabletLayout } from "@/hooks/useTabletLayout";
 import event from "@event";
 
@@ -29,6 +30,7 @@ interface MenuItem {
 
 const useMenuItems = (): MenuItem[] => {
   const conf = useConference();
+  const { session: exhibitorSession } = useExhibitor();
   const items: MenuItem[] = [
     {
       label: "Exhibit Hall",
@@ -93,6 +95,14 @@ const useMenuItems = (): MenuItem[] => {
       color: "#8b5cf6",
       action: () => Linking.openURL(conf.websiteUrl),
       description: conf.websiteLabel,
+    },
+    {
+      // Exhibitor mode lives in More, not on the center button (Release 2 spec 4.3, 6.2).
+      label: exhibitorSession ? "Exhibitor Leads" : "Exhibitor Login",
+      icon: "briefcase-outline" as keyof typeof Ionicons.glyphMap,
+      color: "#0f766e",
+      route: exhibitorSession ? "/exhibitor" : "/exhibitor/login",
+      description: exhibitorSession ? exhibitorSession.companyName : "For exhibitor staff: scan attendee badges",
     },
     {
       label: "Business Meeting Voting",
