@@ -39,6 +39,13 @@ const useMenuItems = (): MenuItem[] => {
       description: "Booth passport & raffle entry",
     },
     {
+      label: "Attendee Directory",
+      icon: "people-outline" as keyof typeof Ionicons.glyphMap,
+      color: "#0ea5e9",
+      route: "/badge/directory",
+      description: "Attendees who claimed their badge",
+    },
+    {
       label: "My Notes",
       icon: "create-outline" as keyof typeof Ionicons.glyphMap,
       color: "#6366f1",

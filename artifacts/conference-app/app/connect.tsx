@@ -12,7 +12,8 @@ import event from "@event";
  * Opened by the round center button in the bottom bar (Release 2 spec 4.1 and
  * 4.3). Shown as a sheet on top of the tabs; it is not a swipe page.
  * - Not claimed: "Claim your badge" (scan or type) and "Scan a booth code".
- * - Claimed: My QR, Privacy (and the other badge actions).
+ * - Claimed: My QR, Scan someone, Privacy, Attendee directory, People I've
+ *   scanned, People who scanned me.
  * Never shows an error before claiming, only the claim prompt (spec 4.5).
  */
 export default function ConnectScreen() {
@@ -65,7 +66,11 @@ export default function ConnectScreen() {
             />
           ) : null}
           <ActionRow icon="qr-code-outline" title="My QR" subtitle="Let people scan what you share" onPress={() => go("/badge/my-qr")} primary={me.privacyConfirmed} />
+          <ActionRow icon="scan-outline" title="Scan someone" subtitle="See what another attendee shares" onPress={() => go("/badge/scan")} />
           <ActionRow icon="shield-outline" title="Privacy" subtitle="Who can see what, and your details" onPress={() => go("/badge/privacy")} />
+          <ActionRow icon="people-outline" title="Attendee directory" subtitle="Find attendees who share their name" onPress={() => go("/badge/directory")} />
+          <ActionRow icon="bookmark-outline" title="People I've scanned" subtitle="Saved on this phone" onPress={() => go("/badge/my-people")} />
+          <ActionRow icon="eye-outline" title="People who scanned me" subtitle="Exhibitors and attendees" onPress={() => go("/badge/scanned-me")} />
         </>
       )}
 

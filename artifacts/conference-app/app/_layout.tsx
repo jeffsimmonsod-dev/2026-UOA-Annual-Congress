@@ -64,6 +64,10 @@ function RootLayoutNav() {
       <Stack.Screen name="badge/claim" options={{ title: "Claim your badge" }} />
       <Stack.Screen name="badge/my-qr" options={{ title: "My QR" }} />
       <Stack.Screen name="badge/privacy" options={{ title: "Privacy" }} />
+      <Stack.Screen name="badge/scan" options={{ title: "Scan someone" }} />
+      <Stack.Screen name="badge/directory" options={{ title: "Attendee directory" }} />
+      <Stack.Screen name="badge/scanned-me" options={{ title: "People who scanned me" }} />
+      <Stack.Screen name="badge/my-people" options={{ title: "People I've scanned" }} />
     </Stack>
   );
 }
