@@ -7,6 +7,7 @@ import { claimLimitsFromEnv, sessionKey } from "../lib/badgeClaimLimits";
 import { ensureRegistrantTables, logRegistrantEvent } from "../lib/registrantTables";
 import { issueAttendeeSession, requireAttendee, type AttendeeRow } from "../lib/attendeeSession";
 import { isPrivacyLevel, normalizeRegistrantRow, sharedCard } from "../lib/registrants";
+import { ensureExhibitorTables } from "../lib/exhibitorAuth";
 
 /*
  * Phone-facing Release 2 routes: claim a badge, my profile and privacy level,
@@ -298,27 +299,36 @@ router.post("/attendee/scan", async (req: Request, res: Response) => {
   }
 });
 
-// GET /api/attendee/scanned-me -> who scanned my badge (attendees shown by name unless they are Hidden).
+// GET /api/attendee/scanned-me -> who scanned my badge: exhibitors by company name,
+// attendees by name unless they are Hidden ("An attendee").
 router.get("/attendee/scanned-me", async (req: Request, res: Response) => {
   try {
     const me = await requireAttendee(req, res);
     if (!me) return;
+    await ensureExhibitorTables();
     const { rows } = await pool.query(
-      `SELECT s.scanner_key, s.last_scanned_at, r.first_name, r.last_name, r.privacy_level, r.voided_at
+      `SELECT s.scanner_key, s.last_scanned_at, r.first_name, r.last_name, r.privacy_level, r.voided_at,
+              e.company_name
        FROM conference_badge_scans s
        LEFT JOIN conference_registrants r ON r.id = s.scanner_registrant_id
-       WHERE s.conference_id = $1 AND s.scanned_registrant_id = $2 AND s.scanner_key LIKE 'a:%'
+       LEFT JOIN conference_exhibitors e ON e.id = s.exhibitor_id
+       WHERE s.conference_id = $1 AND s.scanned_registrant_id = $2
        ORDER BY s.last_scanned_at DESC LIMIT 500`,
       [req.conferenceId, me.id],
     );
     res.json({
-      scans: rows.map((r) => ({
-        kind: "attendee",
-        name: r.first_name !== null && !r.voided_at && r.privacy_level !== "hidden"
-          ? `${r.first_name} ${r.last_name}`.trim()
-          : "An attendee",
-        scannedAt: r.last_scanned_at,
-      })),
+      scans: rows.map((r) => {
+        if (String(r.scanner_key).startsWith("e:")) {
+          return { kind: "exhibitor", name: r.company_name ?? "An exhibitor", scannedAt: r.last_scanned_at };
+        }
+        return {
+          kind: "attendee",
+          name: r.first_name !== null && !r.voided_at && r.privacy_level !== "hidden"
+            ? `${r.first_name} ${r.last_name}`.trim()
+            : "An attendee",
+          scannedAt: r.last_scanned_at,
+        };
+      }),
     });
   } catch (err) {
     req.log.error({ err }, "attendee scanned-me error");

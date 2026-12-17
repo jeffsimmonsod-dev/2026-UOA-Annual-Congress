@@ -5,6 +5,232 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface Exhibitor {
+  id: number;
+  companyName: string;
+  /** @nullable */
+  boothId?: number | null;
+  /** @nullable */
+  contactEmail?: string | null;
+  /** Last 3 characters of the current code */
+  codeHint: string;
+  /** @nullable */
+  disabledAt?: string | null;
+  /** @nullable */
+  agreementVersion?: string | null;
+  /** @nullable */
+  agreementAcceptedAt?: string | null;
+  leadCount: number;
+  createdAt?: string;
+}
+
+export interface ExhibitorList {
+  exhibitors: Exhibitor[];
+}
+
+export interface ExhibitorEnvelope {
+  exhibitor: Exhibitor;
+}
+
+export interface ExhibitorWithCode {
+  exhibitor: Exhibitor;
+  /** XXXXX-XXXXX, shown once */
+  accessCode: string;
+}
+
+export interface ExhibitorInput {
+  companyName?: string;
+  /** @nullable */
+  boothId?: number | null;
+  /** @nullable */
+  contactEmail?: string | null;
+}
+
+export type ExhibitorScanTotalsPerExhibitorItem = {
+  id: number;
+  companyName: string;
+  leads: number;
+  fullProfileLeads: number;
+};
+
+export interface ExhibitorScanTotals {
+  totalLeads: number;
+  attendeesScannedByExhibitors: number;
+  perExhibitor: ExhibitorScanTotalsPerExhibitorItem[];
+}
+
+export interface ExhibitorLoginInput {
+  code: string;
+}
+
+export interface ExhibitorLoginResult {
+  exhibitorToken: string;
+  companyName: string;
+  agreementAccepted: boolean;
+  agreementVersion: string;
+  /** @nullable */
+  exportDeadline?: string | null;
+}
+
+export interface ExhibitorMe {
+  companyName: string;
+  agreementAccepted: boolean;
+  /** @nullable */
+  agreementAcceptedAt?: string | null;
+  agreementVersion: string;
+  scanningOpen: boolean;
+  /** @nullable */
+  exportDeadline?: string | null;
+}
+
+export type LeadAgreementItemsItem = {
+  heading: string;
+  text: string;
+};
+
+export interface LeadAgreement {
+  version: string;
+  title: string;
+  subtitle: string;
+  intro: string;
+  items: LeadAgreementItemsItem[];
+  checkboxLabel: string;
+}
+
+export interface LeadAgreementAcceptInput {
+  version: string;
+  agreed: boolean;
+}
+
+export type LeadPrivacyLevelAtScan =
+  (typeof LeadPrivacyLevelAtScan)[keyof typeof LeadPrivacyLevelAtScan];
+
+export const LeadPrivacyLevelAtScan = {
+  name: "name",
+  full: "full",
+} as const;
+
+/**
+ * @nullable
+ */
+export type LeadRating = (typeof LeadRating)[keyof typeof LeadRating] | null;
+
+export const LeadRating = {
+  hot: "hot",
+  warm: "warm",
+  cold: "cold",
+} as const;
+
+export interface Lead {
+  id: number;
+  firstName: string;
+  lastName: string;
+  /** @nullable */
+  credentials?: string | null;
+  /** @nullable */
+  practice?: string | null;
+  /** @nullable */
+  city?: string | null;
+  /**
+   * Only when the attendee chose Full profile
+   * @nullable
+   */
+  email?: string | null;
+  /**
+   * Only when the attendee chose Full profile
+   * @nullable
+   */
+  phone?: string | null;
+  privacyLevelAtScan: LeadPrivacyLevelAtScan;
+  /** @nullable */
+  note?: string | null;
+  /** @nullable */
+  rating?: LeadRating;
+  scannedAt: string;
+  updatedAt?: string;
+}
+
+export interface LeadList {
+  leads: Lead[];
+  agreement: LeadAgreement;
+}
+
+/**
+ * @nullable
+ */
+export type LeadScanInputRating =
+  | (typeof LeadScanInputRating)[keyof typeof LeadScanInputRating]
+  | null;
+
+export const LeadScanInputRating = {
+  hot: "hot",
+  warm: "warm",
+  cold: "cold",
+} as const;
+
+export interface LeadScanInput {
+  /** UOA1:<conferenceId>:<CODE> or a typed badge code */
+  code: string;
+  /** @nullable */
+  note?: string | null;
+  /** @nullable */
+  rating?: LeadScanInputRating;
+}
+
+export type SharedCardLevel =
+  (typeof SharedCardLevel)[keyof typeof SharedCardLevel];
+
+export const SharedCardLevel = {
+  name: "name",
+  full: "full",
+} as const;
+
+/**
+ * Hidden -> {sharing:false}. Name only -> name, credentials, practice, city. Full adds email and phone.
+ */
+export interface SharedCard {
+  sharing: boolean;
+  level?: SharedCardLevel;
+  firstName?: string;
+  lastName?: string;
+  /** @nullable */
+  credentials?: string | null;
+  /** @nullable */
+  practice?: string | null;
+  /** @nullable */
+  city?: string | null;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  phone?: string | null;
+}
+
+export interface LeadScanResult {
+  saved: boolean;
+  card: SharedCard;
+  lead?: Lead;
+}
+
+/**
+ * @nullable
+ */
+export type LeadUpdateInputRating =
+  | (typeof LeadUpdateInputRating)[keyof typeof LeadUpdateInputRating]
+  | null;
+
+export const LeadUpdateInputRating = {
+  hot: "hot",
+  warm: "warm",
+  cold: "cold",
+} as const;
+
+export interface LeadUpdateInput {
+  /** @nullable */
+  note?: string | null;
+  /** @nullable */
+  rating?: LeadUpdateInputRating;
+}
+
 export type PrivacyLevel = (typeof PrivacyLevel)[keyof typeof PrivacyLevel];
 
 export const PrivacyLevel = {
@@ -222,34 +448,6 @@ export interface AttendeeMe {
   privacyConfirmed: boolean;
   badgeCode: string;
   qrPayload: string;
-}
-
-export type SharedCardLevel =
-  (typeof SharedCardLevel)[keyof typeof SharedCardLevel];
-
-export const SharedCardLevel = {
-  name: "name",
-  full: "full",
-} as const;
-
-/**
- * Hidden -> {sharing:false}. Name only -> name, credentials, practice, city. Full adds email and phone.
- */
-export interface SharedCard {
-  sharing: boolean;
-  level?: SharedCardLevel;
-  firstName?: string;
-  lastName?: string;
-  /** @nullable */
-  credentials?: string | null;
-  /** @nullable */
-  practice?: string | null;
-  /** @nullable */
-  city?: string | null;
-  /** @nullable */
-  email?: string | null;
-  /** @nullable */
-  phone?: string | null;
 }
 
 export type DirectoryPerson = SharedCard & {
@@ -919,6 +1117,11 @@ export type AdminPinParameter = string;
  * Signed attendee session from POST /badges/claim; stops working when the badge is released, re-issued or voided.
  */
 export type AttendeeTokenParameter = string;
+
+/**
+ * Signed exhibitor session from POST /exhibitor/login (4 days; ends when the code is disabled or regenerated).
+ */
+export type ExhibitorTokenParameter = string;
 
 export type GetConferencePhotoObjectParams = {
   /**

@@ -50,6 +50,14 @@ import type {
   CreateCommunityDiscussion201,
   CreateCommunityReply201,
   CreatePhotoComment201,
+  ExhibitorEnvelope,
+  ExhibitorInput,
+  ExhibitorList,
+  ExhibitorLoginInput,
+  ExhibitorLoginResult,
+  ExhibitorMe,
+  ExhibitorScanTotals,
+  ExhibitorWithCode,
   GetAttendeeDirectory200,
   GetAttendeeDirectoryParams,
   GetBadgePrintData200,
@@ -59,6 +67,13 @@ import type {
   GetConferencePhotoObjectParams,
   GetPeopleWhoScannedMe200,
   HealthStatus,
+  Lead,
+  LeadAgreement,
+  LeadAgreementAcceptInput,
+  LeadList,
+  LeadScanInput,
+  LeadScanResult,
+  LeadUpdateInput,
   ListCommunityAdminActionsParams,
   ListCommunityDiscussions200,
   ListCommunityDiscussionsParams,
@@ -5792,6 +5807,1321 @@ export function useGetPeopleWhoScannedMe<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetPeopleWhoScannedMeQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getListExhibitorsUrl = () => {
+  return `/api/exhibitors`;
+};
+
+export const listExhibitors = async (
+  options?: RequestInit,
+): Promise<ExhibitorList> => {
+  return customFetch<ExhibitorList>(getListExhibitorsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListExhibitorsQueryKey = () => {
+  return [`/api/exhibitors`] as const;
+};
+
+export const getListExhibitorsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listExhibitors>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listExhibitors>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListExhibitorsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listExhibitors>>> = ({
+    signal,
+  }) => listExhibitors({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listExhibitors>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListExhibitorsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listExhibitors>>
+>;
+export type ListExhibitorsQueryError = ErrorType<unknown>;
+
+export function useListExhibitors<
+  TData = Awaited<ReturnType<typeof listExhibitors>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listExhibitors>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListExhibitorsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create an account. The access code is returned only in this response.
+ */
+export const getCreateExhibitorUrl = () => {
+  return `/api/exhibitors`;
+};
+
+export const createExhibitor = async (
+  exhibitorInput: ExhibitorInput,
+  options?: RequestInit,
+): Promise<ExhibitorWithCode> => {
+  return customFetch<ExhibitorWithCode>(getCreateExhibitorUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(exhibitorInput),
+  });
+};
+
+export const getCreateExhibitorMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createExhibitor>>,
+    TError,
+    { data: BodyType<ExhibitorInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createExhibitor>>,
+  TError,
+  { data: BodyType<ExhibitorInput> },
+  TContext
+> => {
+  const mutationKey = ["createExhibitor"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createExhibitor>>,
+    { data: BodyType<ExhibitorInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createExhibitor(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateExhibitorMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createExhibitor>>
+>;
+export type CreateExhibitorMutationBody = BodyType<ExhibitorInput>;
+export type CreateExhibitorMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create an account. The access code is returned only in this response.
+ */
+export const useCreateExhibitor = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createExhibitor>>,
+    TError,
+    { data: BodyType<ExhibitorInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createExhibitor>>,
+  TError,
+  { data: BodyType<ExhibitorInput> },
+  TContext
+> => {
+  return useMutation(getCreateExhibitorMutationOptions(options));
+};
+
+/**
+ * @summary Sponsor reporting, counts only
+ */
+export const getGetExhibitorScanTotalsUrl = () => {
+  return `/api/exhibitors/scan-totals`;
+};
+
+export const getExhibitorScanTotals = async (
+  options?: RequestInit,
+): Promise<ExhibitorScanTotals> => {
+  return customFetch<ExhibitorScanTotals>(getGetExhibitorScanTotalsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetExhibitorScanTotalsQueryKey = () => {
+  return [`/api/exhibitors/scan-totals`] as const;
+};
+
+export const getGetExhibitorScanTotalsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getExhibitorScanTotals>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getExhibitorScanTotals>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetExhibitorScanTotalsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getExhibitorScanTotals>>
+  > = ({ signal }) => getExhibitorScanTotals({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getExhibitorScanTotals>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetExhibitorScanTotalsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getExhibitorScanTotals>>
+>;
+export type GetExhibitorScanTotalsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Sponsor reporting, counts only
+ */
+
+export function useGetExhibitorScanTotals<
+  TData = Awaited<ReturnType<typeof getExhibitorScanTotals>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getExhibitorScanTotals>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetExhibitorScanTotalsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getUpdateExhibitorUrl = (id: number) => {
+  return `/api/exhibitors/${id}`;
+};
+
+export const updateExhibitor = async (
+  id: number,
+  exhibitorInput: ExhibitorInput,
+  options?: RequestInit,
+): Promise<ExhibitorEnvelope> => {
+  return customFetch<ExhibitorEnvelope>(getUpdateExhibitorUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(exhibitorInput),
+  });
+};
+
+export const getUpdateExhibitorMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateExhibitor>>,
+    TError,
+    { id: number; data: BodyType<ExhibitorInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateExhibitor>>,
+  TError,
+  { id: number; data: BodyType<ExhibitorInput> },
+  TContext
+> => {
+  const mutationKey = ["updateExhibitor"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateExhibitor>>,
+    { id: number; data: BodyType<ExhibitorInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateExhibitor(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateExhibitorMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateExhibitor>>
+>;
+export type UpdateExhibitorMutationBody = BodyType<ExhibitorInput>;
+export type UpdateExhibitorMutationError = ErrorType<unknown>;
+
+export const useUpdateExhibitor = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateExhibitor>>,
+    TError,
+    { id: number; data: BodyType<ExhibitorInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateExhibitor>>,
+  TError,
+  { id: number; data: BodyType<ExhibitorInput> },
+  TContext
+> => {
+  return useMutation(getUpdateExhibitorMutationOptions(options));
+};
+
+/**
+ * @summary New access code (returned once); the old code and all signed-in phones stop working
+ */
+export const getRegenerateExhibitorCodeUrl = (id: number) => {
+  return `/api/exhibitors/${id}/regenerate`;
+};
+
+export const regenerateExhibitorCode = async (
+  id: number,
+  options?: RequestInit,
+): Promise<ExhibitorWithCode> => {
+  return customFetch<ExhibitorWithCode>(getRegenerateExhibitorCodeUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRegenerateExhibitorCodeMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof regenerateExhibitorCode>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof regenerateExhibitorCode>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["regenerateExhibitorCode"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof regenerateExhibitorCode>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return regenerateExhibitorCode(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RegenerateExhibitorCodeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof regenerateExhibitorCode>>
+>;
+
+export type RegenerateExhibitorCodeMutationError = ErrorType<unknown>;
+
+/**
+ * @summary New access code (returned once); the old code and all signed-in phones stop working
+ */
+export const useRegenerateExhibitorCode = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof regenerateExhibitorCode>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof regenerateExhibitorCode>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getRegenerateExhibitorCodeMutationOptions(options));
+};
+
+export const getDisableExhibitorUrl = (id: number) => {
+  return `/api/exhibitors/${id}/disable`;
+};
+
+export const disableExhibitor = async (
+  id: number,
+  options?: RequestInit,
+): Promise<ExhibitorEnvelope> => {
+  return customFetch<ExhibitorEnvelope>(getDisableExhibitorUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getDisableExhibitorMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof disableExhibitor>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof disableExhibitor>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["disableExhibitor"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof disableExhibitor>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return disableExhibitor(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DisableExhibitorMutationResult = NonNullable<
+  Awaited<ReturnType<typeof disableExhibitor>>
+>;
+
+export type DisableExhibitorMutationError = ErrorType<unknown>;
+
+export const useDisableExhibitor = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof disableExhibitor>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof disableExhibitor>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDisableExhibitorMutationOptions(options));
+};
+
+export const getEnableExhibitorUrl = (id: number) => {
+  return `/api/exhibitors/${id}/enable`;
+};
+
+export const enableExhibitor = async (
+  id: number,
+  options?: RequestInit,
+): Promise<ExhibitorEnvelope> => {
+  return customFetch<ExhibitorEnvelope>(getEnableExhibitorUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getEnableExhibitorMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof enableExhibitor>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof enableExhibitor>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["enableExhibitor"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof enableExhibitor>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return enableExhibitor(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type EnableExhibitorMutationResult = NonNullable<
+  Awaited<ReturnType<typeof enableExhibitor>>
+>;
+
+export type EnableExhibitorMutationError = ErrorType<unknown>;
+
+export const useEnableExhibitor = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof enableExhibitor>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof enableExhibitor>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getEnableExhibitorMutationOptions(options));
+};
+
+export const getAdminExportExhibitorLeadsUrl = (id: number) => {
+  return `/api/exhibitors/${id}/leads/export`;
+};
+
+export const adminExportExhibitorLeads = async (
+  id: number,
+  options?: RequestInit,
+): Promise<string> => {
+  return customFetch<string>(getAdminExportExhibitorLeadsUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getAdminExportExhibitorLeadsQueryKey = (id: number) => {
+  return [`/api/exhibitors/${id}/leads/export`] as const;
+};
+
+export const getAdminExportExhibitorLeadsQueryOptions = <
+  TData = Awaited<ReturnType<typeof adminExportExhibitorLeads>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof adminExportExhibitorLeads>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getAdminExportExhibitorLeadsQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof adminExportExhibitorLeads>>
+  > = ({ signal }) =>
+    adminExportExhibitorLeads(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof adminExportExhibitorLeads>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type AdminExportExhibitorLeadsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof adminExportExhibitorLeads>>
+>;
+export type AdminExportExhibitorLeadsQueryError = ErrorType<unknown>;
+
+export function useAdminExportExhibitorLeads<
+  TData = Awaited<ReturnType<typeof adminExportExhibitorLeads>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof adminExportExhibitorLeads>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getAdminExportExhibitorLeadsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Exhibitor Lead-Use Agreement text and version (SPEC 6.5)
+ */
+export const getGetLeadAgreementUrl = () => {
+  return `/api/exhibitor/agreement`;
+};
+
+export const getLeadAgreement = async (
+  options?: RequestInit,
+): Promise<LeadAgreement> => {
+  return customFetch<LeadAgreement>(getGetLeadAgreementUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetLeadAgreementQueryKey = () => {
+  return [`/api/exhibitor/agreement`] as const;
+};
+
+export const getGetLeadAgreementQueryOptions = <
+  TData = Awaited<ReturnType<typeof getLeadAgreement>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getLeadAgreement>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetLeadAgreementQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getLeadAgreement>>
+  > = ({ signal }) => getLeadAgreement({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getLeadAgreement>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetLeadAgreementQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getLeadAgreement>>
+>;
+export type GetLeadAgreementQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Exhibitor Lead-Use Agreement text and version (SPEC 6.5)
+ */
+
+export function useGetLeadAgreement<
+  TData = Awaited<ReturnType<typeof getLeadAgreement>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getLeadAgreement>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetLeadAgreementQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Sign in with the company access code; failed codes are limited per IP
+ */
+export const getExhibitorLoginUrl = () => {
+  return `/api/exhibitor/login`;
+};
+
+export const exhibitorLogin = async (
+  exhibitorLoginInput: ExhibitorLoginInput,
+  options?: RequestInit,
+): Promise<ExhibitorLoginResult> => {
+  return customFetch<ExhibitorLoginResult>(getExhibitorLoginUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(exhibitorLoginInput),
+  });
+};
+
+export const getExhibitorLoginMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof exhibitorLogin>>,
+    TError,
+    { data: BodyType<ExhibitorLoginInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof exhibitorLogin>>,
+  TError,
+  { data: BodyType<ExhibitorLoginInput> },
+  TContext
+> => {
+  const mutationKey = ["exhibitorLogin"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof exhibitorLogin>>,
+    { data: BodyType<ExhibitorLoginInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return exhibitorLogin(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ExhibitorLoginMutationResult = NonNullable<
+  Awaited<ReturnType<typeof exhibitorLogin>>
+>;
+export type ExhibitorLoginMutationBody = BodyType<ExhibitorLoginInput>;
+export type ExhibitorLoginMutationError = ErrorType<void>;
+
+/**
+ * @summary Sign in with the company access code; failed codes are limited per IP
+ */
+export const useExhibitorLogin = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof exhibitorLogin>>,
+    TError,
+    { data: BodyType<ExhibitorLoginInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof exhibitorLogin>>,
+  TError,
+  { data: BodyType<ExhibitorLoginInput> },
+  TContext
+> => {
+  return useMutation(getExhibitorLoginMutationOptions(options));
+};
+
+export const getExhibitorLogoutUrl = () => {
+  return `/api/exhibitor/logout`;
+};
+
+export const exhibitorLogout = async (options?: RequestInit): Promise<void> => {
+  return customFetch<void>(getExhibitorLogoutUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getExhibitorLogoutMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof exhibitorLogout>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof exhibitorLogout>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["exhibitorLogout"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof exhibitorLogout>>,
+    void
+  > = () => {
+    return exhibitorLogout(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ExhibitorLogoutMutationResult = NonNullable<
+  Awaited<ReturnType<typeof exhibitorLogout>>
+>;
+
+export type ExhibitorLogoutMutationError = ErrorType<unknown>;
+
+export const useExhibitorLogout = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof exhibitorLogout>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof exhibitorLogout>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getExhibitorLogoutMutationOptions(options));
+};
+
+export const getGetExhibitorMeUrl = () => {
+  return `/api/exhibitor/me`;
+};
+
+export const getExhibitorMe = async (
+  options?: RequestInit,
+): Promise<ExhibitorMe> => {
+  return customFetch<ExhibitorMe>(getGetExhibitorMeUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetExhibitorMeQueryKey = () => {
+  return [`/api/exhibitor/me`] as const;
+};
+
+export const getGetExhibitorMeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getExhibitorMe>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getExhibitorMe>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetExhibitorMeQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getExhibitorMe>>> = ({
+    signal,
+  }) => getExhibitorMe({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getExhibitorMe>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetExhibitorMeQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getExhibitorMe>>
+>;
+export type GetExhibitorMeQueryError = ErrorType<unknown>;
+
+export function useGetExhibitorMe<
+  TData = Awaited<ReturnType<typeof getExhibitorMe>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getExhibitorMe>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetExhibitorMeQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getAcceptLeadAgreementUrl = () => {
+  return `/api/exhibitor/agreement/accept`;
+};
+
+export const acceptLeadAgreement = async (
+  leadAgreementAcceptInput: LeadAgreementAcceptInput,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getAcceptLeadAgreementUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(leadAgreementAcceptInput),
+  });
+};
+
+export const getAcceptLeadAgreementMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof acceptLeadAgreement>>,
+    TError,
+    { data: BodyType<LeadAgreementAcceptInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof acceptLeadAgreement>>,
+  TError,
+  { data: BodyType<LeadAgreementAcceptInput> },
+  TContext
+> => {
+  const mutationKey = ["acceptLeadAgreement"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof acceptLeadAgreement>>,
+    { data: BodyType<LeadAgreementAcceptInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return acceptLeadAgreement(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AcceptLeadAgreementMutationResult = NonNullable<
+  Awaited<ReturnType<typeof acceptLeadAgreement>>
+>;
+export type AcceptLeadAgreementMutationBody =
+  BodyType<LeadAgreementAcceptInput>;
+export type AcceptLeadAgreementMutationError = ErrorType<unknown>;
+
+export const useAcceptLeadAgreement = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof acceptLeadAgreement>>,
+    TError,
+    { data: BodyType<LeadAgreementAcceptInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof acceptLeadAgreement>>,
+  TError,
+  { data: BodyType<LeadAgreementAcceptInput> },
+  TContext
+> => {
+  return useMutation(getAcceptLeadAgreementMutationOptions(options));
+};
+
+export const getListMyLeadsUrl = () => {
+  return `/api/exhibitor/leads`;
+};
+
+export const listMyLeads = async (options?: RequestInit): Promise<LeadList> => {
+  return customFetch<LeadList>(getListMyLeadsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListMyLeadsQueryKey = () => {
+  return [`/api/exhibitor/leads`] as const;
+};
+
+export const getListMyLeadsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listMyLeads>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listMyLeads>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListMyLeadsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyLeads>>> = ({
+    signal,
+  }) => listMyLeads({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listMyLeads>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListMyLeadsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listMyLeads>>
+>;
+export type ListMyLeadsQueryError = ErrorType<unknown>;
+
+export function useListMyLeads<
+  TData = Awaited<ReturnType<typeof listMyLeads>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listMyLeads>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListMyLeadsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Scan and save a lead. The attendee privacy level is applied now; Hidden saves nothing.
+ */
+export const getScanLeadUrl = () => {
+  return `/api/exhibitor/leads`;
+};
+
+export const scanLead = async (
+  leadScanInput: LeadScanInput,
+  options?: RequestInit,
+): Promise<LeadScanResult> => {
+  return customFetch<LeadScanResult>(getScanLeadUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(leadScanInput),
+  });
+};
+
+export const getScanLeadMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof scanLead>>,
+    TError,
+    { data: BodyType<LeadScanInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof scanLead>>,
+  TError,
+  { data: BodyType<LeadScanInput> },
+  TContext
+> => {
+  const mutationKey = ["scanLead"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof scanLead>>,
+    { data: BodyType<LeadScanInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return scanLead(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ScanLeadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof scanLead>>
+>;
+export type ScanLeadMutationBody = BodyType<LeadScanInput>;
+export type ScanLeadMutationError = ErrorType<void>;
+
+/**
+ * @summary Scan and save a lead. The attendee privacy level is applied now; Hidden saves nothing.
+ */
+export const useScanLead = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof scanLead>>,
+    TError,
+    { data: BodyType<LeadScanInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof scanLead>>,
+  TError,
+  { data: BodyType<LeadScanInput> },
+  TContext
+> => {
+  return useMutation(getScanLeadMutationOptions(options));
+};
+
+export const getUpdateMyLeadUrl = (id: number) => {
+  return `/api/exhibitor/leads/${id}`;
+};
+
+export const updateMyLead = async (
+  id: number,
+  leadUpdateInput: LeadUpdateInput,
+  options?: RequestInit,
+): Promise<Lead> => {
+  return customFetch<Lead>(getUpdateMyLeadUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(leadUpdateInput),
+  });
+};
+
+export const getUpdateMyLeadMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMyLead>>,
+    TError,
+    { id: number; data: BodyType<LeadUpdateInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateMyLead>>,
+  TError,
+  { id: number; data: BodyType<LeadUpdateInput> },
+  TContext
+> => {
+  const mutationKey = ["updateMyLead"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateMyLead>>,
+    { id: number; data: BodyType<LeadUpdateInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateMyLead(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateMyLeadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateMyLead>>
+>;
+export type UpdateMyLeadMutationBody = BodyType<LeadUpdateInput>;
+export type UpdateMyLeadMutationError = ErrorType<unknown>;
+
+export const useUpdateMyLead = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMyLead>>,
+    TError,
+    { id: number; data: BodyType<LeadUpdateInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateMyLead>>,
+  TError,
+  { id: number; data: BodyType<LeadUpdateInput> },
+  TContext
+> => {
+  return useMutation(getUpdateMyLeadMutationOptions(options));
+};
+
+export const getExportMyLeadsUrl = () => {
+  return `/api/exhibitor/leads/export`;
+};
+
+export const exportMyLeads = async (options?: RequestInit): Promise<string> => {
+  return customFetch<string>(getExportMyLeadsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getExportMyLeadsQueryKey = () => {
+  return [`/api/exhibitor/leads/export`] as const;
+};
+
+export const getExportMyLeadsQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportMyLeads>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof exportMyLeads>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getExportMyLeadsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof exportMyLeads>>> = ({
+    signal,
+  }) => exportMyLeads({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportMyLeads>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ExportMyLeadsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof exportMyLeads>>
+>;
+export type ExportMyLeadsQueryError = ErrorType<unknown>;
+
+export function useExportMyLeads<
+  TData = Awaited<ReturnType<typeof exportMyLeads>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof exportMyLeads>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getExportMyLeadsQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

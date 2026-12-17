@@ -39,6 +39,7 @@ Labels: **[V]** verified from code/git/tool output (2026-12-02), **[A]** assumed
 | `VOTE_DEVICE_TOKENS_PER_IP_PER_HOUR`, `VOTE_SUBMISSIONS_PER_IP_PER_HOUR` | Optional | Defaults 200 on `main`; **500 in PR #6**. **If Replit Secrets sets these to 200 they override the default: change to 500 or delete after PR #6 is deployed.** |
 | `ATTENDEE_REGISTRATIONS_PER_IP_PER_HOUR` (200), `BOOTH_CHECKINS_PER_ATTENDEE_PER_10_MIN` (15) | Optional | Rate limits |
 | `BADGE_CLAIM_FAILURES_PER_IP_PER_10_MIN` (150), `BADGE_CLAIM_FAILURE_DELAY_MS` (300), `DIRECTORY_REQUESTS_PER_SESSION_PER_10_MIN` (120), `ATTENDEE_SCANS_PER_SESSION_PER_HOUR` (300) | Optional *(Release 2)* | Badge claiming counts failed codes only per network; directory and scans are per attendee session. Leave unset unless the desk sees "too many wrong codes" at the venue (then raise the first one and restart). |
+| `EXHIBITOR_LOGIN_FAILURES_PER_IP_PER_10_MIN` (60), `EXHIBITOR_SCANS_PER_SESSION_PER_HOUR` (300) | Optional *(Release 2)* | Exhibitor sign-in counts wrong codes only per network; lead scans are limited per signed-in phone, never per IP. |
 | `RATING_SUBMISSIONS_PER_RATER_PER_HOUR` (60) | Optional *(PR #6)* | Course ratings per signed device token (per person). There is no per-network cap. Leave unset unless you want a different number. |
 | `BOOTH_REQUIRE_ROTATING_CODE` | Optional (default false) | Require live 30 s booth codes |
 | `CORS_ALLOWED_ORIGINS` | Optional | Extra browser origins |
