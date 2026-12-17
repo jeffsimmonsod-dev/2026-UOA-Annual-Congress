@@ -66,3 +66,26 @@ export function leadMatches(
   return [lead.firstName, lead.lastName, `${lead.firstName ?? ""} ${lead.lastName ?? ""}`, lead.practice, lead.city, lead.note]
     .some((v) => typeof v === "string" && v.toLowerCase().includes(q));
 }
+
+/**
+ * Manual "Log out of exhibitor mode". Clears the session AND this event's
+ * waiting (unsent) scans on this phone, so they can never be sent later under
+ * a different company that signs in on the same phone. Then tells the server,
+ * best effort (offline is fine: the phone is already signed out). The queue
+ * is cleared even if clearing the session fails, and the other way round.
+ * Being signed out by the server (code regenerated, account disabled) is
+ * different: the queue is kept for when the same company signs in again.
+ */
+export async function signOutExhibitor(steps: {
+  token: string | null;
+  clearSession(): Promise<void>;
+  clearQueue(): Promise<void>;
+  notifyServer(token: string): Promise<void>;
+}): Promise<void> {
+  try {
+    await steps.clearSession();
+  } finally {
+    await steps.clearQueue();
+  }
+  if (steps.token) await steps.notifyServer(steps.token).catch(() => {});
+}

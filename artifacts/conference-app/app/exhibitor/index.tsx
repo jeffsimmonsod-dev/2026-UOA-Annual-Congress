@@ -138,6 +138,12 @@ export default function ExhibitorLeadsScreen() {
         <Ionicons name="document-text-outline" size={18} color={colors.primary} />
         <Text style={[styles.link, { color: colors.primary }]}>Exhibitor Lead-Use Agreement</Text>
       </Pressable>
+      {confirmLogout && pendingCount > 0 ? (
+        <Text style={[styles.small, { color: "#b45309" }]}>
+          {pendingCount} scan{pendingCount === 1 ? " hasn't" : "s haven't"} been sent yet. Logging out deletes{" "}
+          {pendingCount === 1 ? "it" : "them"} from this phone. If you're online, tap the waiting line above to send first.
+        </Text>
+      ) : null}
       {confirmLogout ? (
         <View style={styles.buttons}>
           <Pressable
@@ -148,7 +154,7 @@ export default function ExhibitorLeadsScreen() {
             accessibilityRole="button"
             style={[styles.bigButton, { backgroundColor: "#dc2626" }]}
           >
-            <Text style={styles.bigButtonText}>Log out{pendingCount ? " (waiting scans stay on this phone)" : ""}</Text>
+            <Text style={styles.bigButtonText}>{pendingCount ? "Log out and delete" : "Log out"}</Text>
           </Pressable>
           <Pressable onPress={() => setConfirmLogout(false)} accessibilityRole="button" style={[styles.bigButton, { borderColor: colors.border, borderWidth: 1 }]}>
             <Text style={[styles.bigButtonText, { color: colors.foreground }]}>Cancel</Text>
