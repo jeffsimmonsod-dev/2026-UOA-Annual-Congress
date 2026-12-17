@@ -5,6 +5,75 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface RetentionRuleInput {
+  ruleId?: string;
+}
+
+export type RetentionManualRunInputConfirm =
+  (typeof RetentionManualRunInputConfirm)[keyof typeof RetentionManualRunInputConfirm];
+
+export const RetentionManualRunInputConfirm = {
+  CLEAR: "CLEAR",
+} as const;
+
+export interface RetentionManualRunInput {
+  ruleId: string;
+  confirm: RetentionManualRunInputConfirm;
+  pin: string;
+}
+
+export type RetentionRuleStatus =
+  (typeof RetentionRuleStatus)[keyof typeof RetentionRuleStatus];
+
+export const RetentionRuleStatus = {
+  upcoming: "upcoming",
+  due: "due",
+  paused: "paused",
+  done: "done",
+} as const;
+
+export type RetentionRulePreview = { [key: string]: number };
+
+export type RetentionRuleRunsItemTrigger =
+  (typeof RetentionRuleRunsItemTrigger)[keyof typeof RetentionRuleRunsItemTrigger];
+
+export const RetentionRuleRunsItemTrigger = {
+  scheduled: "scheduled",
+  manual: "manual",
+} as const;
+
+export type RetentionRuleRunsItemCounts = { [key: string]: number };
+
+export type RetentionRuleRunsItem = {
+  trigger: RetentionRuleRunsItemTrigger;
+  counts: RetentionRuleRunsItemCounts;
+  ranAt: string;
+};
+
+export interface RetentionRule {
+  id: string;
+  title: string;
+  description: string;
+  runsAt: string;
+  status: RetentionRuleStatus;
+  paused: boolean;
+  preview: RetentionRulePreview;
+  runs: RetentionRuleRunsItem[];
+}
+
+export interface RetentionOverview {
+  scheduled: boolean;
+  enabled: boolean;
+  label?: string;
+  approvedBy?: string;
+  paused?: boolean;
+  exhibitorScanningClosesAt?: string;
+  exhibitorExportClosesAt?: string;
+  /** Every rule touches only rows created before this time, so a reused conference id keeps the next year's data. */
+  dataCreatedBefore?: string;
+  rules?: RetentionRule[];
+}
+
 export interface Exhibitor {
   id: number;
   companyName: string;

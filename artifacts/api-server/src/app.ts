@@ -42,6 +42,7 @@ app.use(express.urlencoded({ extended: true }));
 // - /api/conferences/*: fetching config for a specific conference (bootstrap)
 // - /api/admin/qr-codes: browser-facing HTML admin page (PIN-protected, no custom headers)
 // - /api/push/run-scheduled: cron entry point, processes every conference
+// - /api/retention/run-scheduled: cron entry point for the data cleanup schedule, every conference
 // - /api/storage/objects/*: image clients may pass the conference via query instead
 const CONFERENCE_EXEMPT = [
   /^\/api\/healthz$/,
@@ -49,6 +50,7 @@ const CONFERENCE_EXEMPT = [
   /^\/api\/admin\/qr-codes/,
   /^\/api\/admin\/verify$/,
   /^\/api\/push\/run-scheduled$/,
+  /^\/api\/retention\/run-scheduled$/,
   /^\/api\/storage\/objects\//,
   /^\/api\/storage\/uploads\//,
 ];

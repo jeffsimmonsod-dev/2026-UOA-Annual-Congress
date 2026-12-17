@@ -2211,3 +2211,153 @@ export const ExportMyLeadsHeader = zod.object({
       "Signed exhibitor session from POST \/exhibitor\/login (4 days; ends when the code is disabled or regenerated).",
     ),
 });
+
+/**
+ * @summary Cleanup schedule, status, preview counts and past runs (counts only)
+ */
+export const GetRetentionOverviewHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const GetRetentionOverviewResponse = zod.object({
+  scheduled: zod.boolean(),
+  enabled: zod.boolean(),
+  label: zod.string().optional(),
+  approvedBy: zod.string().optional(),
+  paused: zod.boolean().optional(),
+  exhibitorScanningClosesAt: zod.coerce.date().optional(),
+  exhibitorExportClosesAt: zod.coerce.date().optional(),
+  dataCreatedBefore: zod.coerce
+    .date()
+    .optional()
+    .describe(
+      "Every rule touches only rows created before this time, so a reused conference id keeps the next year's data.",
+    ),
+  rules: zod
+    .array(
+      zod.object({
+        id: zod.string(),
+        title: zod.string(),
+        description: zod.string(),
+        runsAt: zod.coerce.date(),
+        status: zod.enum(["upcoming", "due", "paused", "done"]),
+        paused: zod.boolean(),
+        preview: zod.record(zod.string(), zod.number()),
+        runs: zod.array(
+          zod.object({
+            trigger: zod.enum(["scheduled", "manual"]),
+            counts: zod.record(zod.string(), zod.number()),
+            ranAt: zod.coerce.date(),
+          }),
+        ),
+      }),
+    )
+    .optional(),
+});
+
+/**
+ * @summary Pause the whole schedule (no ruleId) or one rule
+ */
+export const PauseRetentionHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const PauseRetentionBody = zod.object({
+  ruleId: zod.string().optional(),
+});
+
+export const PauseRetentionResponse = zod.object({
+  scheduled: zod.boolean(),
+  enabled: zod.boolean(),
+  label: zod.string().optional(),
+  approvedBy: zod.string().optional(),
+  paused: zod.boolean().optional(),
+  exhibitorScanningClosesAt: zod.coerce.date().optional(),
+  exhibitorExportClosesAt: zod.coerce.date().optional(),
+  dataCreatedBefore: zod.coerce
+    .date()
+    .optional()
+    .describe(
+      "Every rule touches only rows created before this time, so a reused conference id keeps the next year's data.",
+    ),
+  rules: zod
+    .array(
+      zod.object({
+        id: zod.string(),
+        title: zod.string(),
+        description: zod.string(),
+        runsAt: zod.coerce.date(),
+        status: zod.enum(["upcoming", "due", "paused", "done"]),
+        paused: zod.boolean(),
+        preview: zod.record(zod.string(), zod.number()),
+        runs: zod.array(
+          zod.object({
+            trigger: zod.enum(["scheduled", "manual"]),
+            counts: zod.record(zod.string(), zod.number()),
+            ranAt: zod.coerce.date(),
+          }),
+        ),
+      }),
+    )
+    .optional(),
+});
+
+/**
+ * @summary Resume the whole schedule (no ruleId) or one rule; a rule whose date passed runs at the next check
+ */
+export const ResumeRetentionHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const ResumeRetentionBody = zod.object({
+  ruleId: zod.string().optional(),
+});
+
+export const ResumeRetentionResponse = zod.object({
+  scheduled: zod.boolean(),
+  enabled: zod.boolean(),
+  label: zod.string().optional(),
+  approvedBy: zod.string().optional(),
+  paused: zod.boolean().optional(),
+  exhibitorScanningClosesAt: zod.coerce.date().optional(),
+  exhibitorExportClosesAt: zod.coerce.date().optional(),
+  dataCreatedBefore: zod.coerce
+    .date()
+    .optional()
+    .describe(
+      "Every rule touches only rows created before this time, so a reused conference id keeps the next year's data.",
+    ),
+  rules: zod
+    .array(
+      zod.object({
+        id: zod.string(),
+        title: zod.string(),
+        description: zod.string(),
+        runsAt: zod.coerce.date(),
+        status: zod.enum(["upcoming", "due", "paused", "done"]),
+        paused: zod.boolean(),
+        preview: zod.record(zod.string(), zod.number()),
+        runs: zod.array(
+          zod.object({
+            trigger: zod.enum(["scheduled", "manual"]),
+            counts: zod.record(zod.string(), zod.number()),
+            ranAt: zod.coerce.date(),
+          }),
+        ),
+      }),
+    )
+    .optional(),
+});
+
+/**
+ * @summary Run one rule whose date has come. Requires confirm CLEAR and the admin PIN typed again.
+ */
+export const RunRetentionRuleManuallyHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const RunRetentionRuleManuallyBody = zod.object({
+  ruleId: zod.string(),
+  confirm: zod.enum(["CLEAR"]),
+  pin: zod.string(),
+});

@@ -19,7 +19,7 @@ export const ADMIN_PIN = "badges-integration-test-only";
  * Builds and mounts the given route files (names under src/routes, no .ts).
  * `env` is applied before the routes load (limits are read at load time).
  */
-export async function startServer({ routes, env = {}, conferences = [1, 2] }) {
+export async function startServer({ routes, env = {}, conferences = [1, 2], prepare }) {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL (throwaway database) is required");
   Object.assign(process.env, { ADMIN_PIN, LOG_LEVEL: "silent", NODE_ENV: "production" }, env);
   delete process.env.VOTE_TOKEN_SECRET;
@@ -31,6 +31,7 @@ export async function startServer({ routes, env = {}, conferences = [1, 2] }) {
   setPool(pool);
   await pool.query(`CREATE TABLE conferences (id SERIAL PRIMARY KEY, name TEXT NOT NULL)`);
   for (const id of conferences) await pool.query(`INSERT INTO conferences (id, name) VALUES ($1, $2)`, [id, `Conf ${id}`]);
+  if (prepare) await prepare(pool);
 
   const outdir = path.join(apiDir, "test", `.r2-build-${process.pid}-${randomUUID().slice(0, 8)}`);
   await mkdir(outdir, { recursive: true });
