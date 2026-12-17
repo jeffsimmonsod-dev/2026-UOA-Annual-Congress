@@ -107,11 +107,13 @@ Event-week checklist (from the local load test, `uoa-loadtest`, 2026-11-25; the 
 - **Other events:** `sample-event` profiles exist; other events are built locally, and the workflow still builds UOA only. **[V]**
 - **Local APK for testing:** profile `uoa-2026-apk` (internal APK, no autoIncrement). **[V]**
 - **Pending owner steps as of 2026-12-02 [A], from owner/advisor notes; App Store Connect and Play Console state cannot be verified:** iOS build 25 for version 2.0.3 needs "Add for Review"; Android versionCode 10 needs promoting from internal testing to production. Earlier PR #5 test builds were iOS 2.0.2 (24) in TestFlight and Android 2.0.2 (9) internal.
-- **Camera permission wording** (`NSCameraUsageDescription`) lives in `event.json` `ios.cameraUsageDescription`; today: "Used to scan booth QR codes in the exhibit hall". Release 2 must update it in the same native build that adds people scanning.
+- **Camera permission wording** (`NSCameraUsageDescription`) lives in `event.json` `ios.cameraUsageDescription` and is also passed to the expo-camera plugin. Since 2.1.0: "The camera is used only to scan QR codes: exhibit hall booth codes, your own badge, and other attendees' badges. It does not take or save photos." **[V]**
 
 ## 7. Does a merge trigger a paid build?
 
 `.github/workflows/eas-build.yml` triggers on `push` to `main` **only when files under `artifacts/conference-app/**` changed**, plus manual dispatch. **[V]**
+- Automatic (push) builds always use the `production` profile (Play Store AAB).
+- A manual run (GitHub > Actions > EAS Build > Run workflow) has a **profile** choice: `production` (default) or `uoa-2026-apk` (an APK to install directly on Android phones for testing; internal, no version auto-increment). Either choice is a **paid** EAS build.
 - PR #6 touches `artifacts/conference-app/**` -> merging **will** start a paid Android build.
 - A docs-only merge (this handoff PR) touches none of those paths -> it **should not** start a build **[V]** from the workflow file. Merging to `main` is still the owner's call. If a build starts unexpectedly, cancel it in the EAS dashboard.
 - Replit's own commits/pushes to `main` ("Published your App") can also trigger builds when they touch the app folder **[A]**.
