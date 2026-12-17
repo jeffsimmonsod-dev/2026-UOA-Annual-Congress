@@ -13,7 +13,7 @@ import {
   submitQueuedLead,
   type ExhibitorSession,
 } from "@/services/exhibitor";
-import { enqueueLead, outcomeFor, type QueuedLead } from "@/utils/leadQueue";
+import { enqueueLead, outcomeFor, signOutExhibitor, type QueuedLead } from "@/utils/leadQueue";
 
 /*
  * Exhibitor mode on this phone (Release 2 spec 6.2 to 6.5): the session from
@@ -50,6 +50,8 @@ export function ExhibitorProvider({ children }: { children: React.ReactNode }) {
   const sessionRef = useRef<ExhibitorSession | null>(null);
   sessionRef.current = session;
   const flushing = useRef(false);
+  /** Bumped by a manual logout, so a send that was already running can't put the cleared scans back. */
+  const logouts = useRef(0);
 
   const store = useCallback(async (next: ExhibitorSession | null) => {
     sessionRef.current = next;
@@ -80,6 +82,7 @@ export function ExhibitorProvider({ children }: { children: React.ReactNode }) {
     setPendingCount(queue.length);
     if (!current || !current.agreementAccepted || queue.length === 0 || flushing.current) return queue.length;
     flushing.current = true;
+    const logoutsAtStart = logouts.current;
     setSending(true);
     try {
       const remaining: QueuedLead[] = [];
@@ -91,6 +94,11 @@ export function ExhibitorProvider({ children }: { children: React.ReactNode }) {
           remaining.push(...queue.slice(queue.indexOf(lead) + 1));
           break;
         }
+      }
+      if (logouts.current !== logoutsAtStart) {
+        // Logged out while sending: the waiting scans were deleted on purpose.
+        setPendingCount(0);
+        return 0;
       }
       // Scans queued while sending are kept too.
       const latest = await loadLeadQueue();
@@ -155,8 +163,16 @@ export function ExhibitorProvider({ children }: { children: React.ReactNode }) {
       },
       logout: async () => {
         const current = sessionRef.current;
-        await store(null);
-        if (current) await exhibitorLogout(current.token).catch(() => {});
+        logouts.current += 1;
+        await signOutExhibitor({
+          token: current?.token ?? null,
+          clearSession: () => store(null),
+          clearQueue: async () => {
+            await saveLeadQueue([]);
+            setPendingCount(0);
+          },
+          notifyServer: exhibitorLogout,
+        });
       },
       accept: async (version) => {
         const res = await withToken((t) => acceptAgreement(t, version));
