@@ -1,0 +1,89 @@
+# Render Blueprint for the UOA Congress API + admin dashboard (one service).
+#
+# Plan: docs/MIGRATION_OFF_REPLIT.md. Nothing here runs until someone creates
+# the Blueprint in the Render dashboard. Replit does not read this file.
+#
+# Cost: one always-on web service, plan 0.5c-512mb (Render's $7/month size,
+# formerly called "starter"). No cron jobs, no Render database, no disk.
+#
+# SECRETS: only names appear here. Every "sync: false" entry is typed into the
+# Render dashboard by Jarf when the Blueprint is first created (Render asks for
+# them only then; later edits are made on the service's Environment page).
+# Never put a value for them in this file: the repository is public.
+
+services:
+  - type: web
+    name: uoa-congress-api
+    runtime: node
+    plan: 0.5c-512mb
+    # Oregon is the closest Render region to Utah. Create the Neon database in
+    # AWS US West 2 (Oregon) too, so every query stays in the same area.
+    region: oregon
+    branch: main
+    numInstances: 1
+    # Deploy only when Jarf presses "Manual Deploy" (never during the business
+    # meeting; see docs/DEPLOYMENT.md).
+    autoDeployTrigger: "off"
+    buildCommand: >-
+      corepack enable &&
+      pnpm install --frozen-lockfile --production=false &&
+      pnpm --filter @workspace/api-server run build &&
+      PORT=10000 BASE_PATH=/admin-dashboard/ pnpm --filter @workspace/admin-dashboard run build
+    # Same command Replit's production run uses (artifacts/api-server/.replit-artifact/artifact.toml).
+    startCommand: node --enable-source-maps artifacts/api-server/dist/index.mjs
+    # Database-free check (/api/livez), so Render's frequent health checks don't
+    # keep the free Neon database awake. /api/healthz still checks the database.
+    healthCheckPath: /api/livez
+    # Custom domain: add uoa-api.odchief.com on the service's Settings page at
+    # switch time (docs/MIGRATION_OFF_REPLIT.md, step "Switch the address").
+    # Not listed here so creating the Blueprint changes nothing about DNS.
+    envVars:
+      # --- Platform ---
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+
+      # --- Secrets (typed in by Jarf; never committed) ---
+      - key: DATABASE_URL
+        sync: false # Neon DIRECT connection string (not the "-pooler" one); see the migration doc
+      - key: ADMIN_PIN
+        sync: false # same admin PIN as on Replit
+      - key: S3_ACCESS_KEY_ID
+        sync: false # Cloudflare R2 API token (Object Read & Write on the one bucket)
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false # https://<account-id>.r2.cloudflarestorage.com
+      - key: SESSION_SECRET
+        generateValue: true # operator sessions; a new value only signs operators out
+      # VOTE_TOKEN_SECRET and EXPO_ACCESS_TOKEN: add on the Environment page ONLY
+      # if Replit's Secrets list has them, with the same values (see the doc).
+
+      # --- Storage: Cloudflare R2 instead of Replit Object Storage ---
+      - key: OBJECT_STORAGE_PROVIDER
+        value: s3
+      - key: S3_BUCKET
+        value: uoa-congress-photos
+      - key: S3_REGION
+        value: auto
+      - key: DRIVE_MIRROR
+        value: "off" # decided by Jarf Dec 16, 2026: no Google Drive copies
+
+      # --- One service serves the dashboard too ---
+      - key: SERVE_ADMIN_DASHBOARD
+        value: "true"
+
+      # --- Timers: built into the always-on server (no cron job) ---
+      - key: PUSH_SCHEDULER_IN_PROCESS
+        value: quiet # lets the free Neon database sleep; see lib/quietScheduler.ts
+
+      # --- Visitor address behind Render's proxies ---
+      # 2 is the expected value (CDN + Render's load balancer). CONFIRM it on
+      # the live service with /api/admin/client-address before the switch.
+      - key: TRUST_PROXY_HOPS
+        value: "2"
+
+      # --- Browser origins allowed to call the API (phones don't need this) ---
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://uoa-api.odchief.com,https://uoa-congress-api.onrender.com
