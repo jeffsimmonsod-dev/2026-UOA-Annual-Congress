@@ -7,7 +7,7 @@ First written 2026-12-16 for PR #6; rewritten 2026-12-16 for the move PR (`featu
 - **Where things go:** the server and the admin dashboard move to **one always-on Render web service** ($7/month). The database moves to **Neon** (free plan). Photos move to a **private Cloudflare R2 bucket** (free at this size). Google Drive photo copies stop (Jarf, Dec 16, 2026).
 - **This PR only prepares the code.** It deploys nothing, creates no accounts, copies no data and touches no DNS. With none of the new settings set, the code behaves exactly as it does on Replit today. **[V]** (unit tests: the default storage is the existing Replit class; Drive copies, proxy hops, the dashboard and the push timer keep today's behavior when their settings are unset.)
 - **Phones can't be redirected later** (over-the-air updates are off). A build that points the app at `uoa-api.odchief.com` may only be made once `scripts/check-api-host.sh uoa-api.odchief.com` prints `RESULT: READY`.
-- **Old phones** (2.0.3 and older) keep calling `expo-conference-hub.replit.app`. Keep Replit running until the new build is in both stores and people have updated, **and point Replit at the same database and photo bucket** on switch day (step 7), so old and new phones see the same data.
+- **Old phones** (2.1.0 and older) keep calling `expo-conference-hub.replit.app`. Keep Replit running until the new build is in both stores and people have updated, **and point Replit at the same database and photo bucket** on switch day (step 7), so old and new phones see the same data.
 
 ## What it costs
 
@@ -104,7 +104,7 @@ Pick a quiet time (not during the business meeting). Freeze admin edits. Then:
    - Already-scheduled announcements are fine: the restart in step 3 reads them.
    - If Replit's scheduled push is driven by a cron job every minute, turn that off (Render's timer does it) so it doesn't keep Neon awake.
 5. Re-run `check-api-host.sh uoa-api.odchief.com` until READY.
-6. Only then make the app build that points at `uoa-api.odchief.com`, and submit it.
+6. Only then make the app build that points at `uoa-api.odchief.com`, and submit it. That build is **2.2.0**: its PR changes the address, and merging it into `main` starts the Android build.
 
 ### 8. Later
 When old versions have aged out: turn Replit off, run the check with `--no-compare`, and remove `.replit`, the Replit sidecar code and `static-build/` in a separate cleanup PR.

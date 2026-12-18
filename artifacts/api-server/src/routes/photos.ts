@@ -8,6 +8,7 @@ import { uploadPhotoToDrive, deleteDriveFile } from "../lib/googleDrive";
 import { pool } from "../lib/db";
 import { checkAdminPin, clientIp, hasAdminAccess, requireAdmin, sendAdminFailure } from "../lib/adminAuth";
 import { ensureConferencesTable } from "../lib/ensureConferences";
+import { findServableObject } from "../lib/storageObjectAccess";
 
 const router = Router();
 // Replit Object Storage unless OBJECT_STORAGE_PROVIDER=s3 (Cloudflare R2); same /objects/... paths either way.
@@ -519,14 +520,12 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
     const objectPath = `/objects/${wildcardPath}`;
     const isAdmin = hasAdminAccess(req);
 
-    // Public access is limited to visible photos; moderators may inspect hidden photos.
-    const dbCheck = await pool.query(
-      `SELECT p.id FROM congress_photos p WHERE p.object_path = $1 AND p.conference_id = $2
-       AND ($3::boolean OR p.hidden = false)
-       LIMIT 1`,
-      [objectPath, req.conferenceId, isAdmin]
-    );
-    if (dbCheck.rows.length === 0) {
+    // Served only if the database says it's meant to be seen: a visible
+    // community photo of this conference (moderators may inspect hidden ones),
+    // or a conference logo / speaker headshot pointing at exactly this file.
+    const conferenceId = req.objectConferenceId === undefined ? req.conferenceId : req.objectConferenceId;
+    const servable = await findServableObject(pool, objectPath, conferenceId, isAdmin);
+    if (!servable) {
       res.status(404).json({ error: "Object not found" });
       return;
     }
