@@ -36,7 +36,7 @@ Work through these in order. Items marked **(Jarf)** need an account owner.
   - `expoSlug` — unique per EAS project, e.g. `acme-2027`
   - `scheme` — deep-link scheme, e.g. `acme2027`
   - `ios.bundleIdentifier` and `android.package` — **permanent once published**, e.g. `org.acme.congress2027`
-  - `serverDomain` — API host (no `https://`); normally `expo-conference-hub.replit.app`
+  - `serverDomain` — API host (no `https://`); normally `uoa-api.odchief.com` (was `expo-conference-hub.replit.app` before 2.2.0)
   - `images.*` and `colors.*`
   - leave `easProjectId` empty until step 3
 - [ ] **`index.ts`** — `config` (conferenceId, names, dates, location, colors,

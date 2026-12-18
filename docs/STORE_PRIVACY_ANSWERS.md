@@ -79,4 +79,4 @@ Not collected: Location, Financial info, Health and fitness, Messages, Audio, Fi
 
 - **New in 2.1.0:** badge claim, privacy level, directory, attendee-to-attendee scans, exhibitor lead scanning and export, "People who scanned me", "Privacy and data" screen.
 - **Removed:** the Android microphone permission (RECORD_AUDIO) and the iOS microphone text; the camera never records audio.
-- **Still in the build but unused:** the location library (expo-location) adds generic location permission text to the iOS and Android files, though the app never asks for location. Answer "Location: not collected". Removing the library is a native change, tracked in `docs/KNOWN_ISSUES.md` for a later build.
+- **Location library removed in 2.2.0:** 2.1.0 still carried `expo-location` (unused), which added generic location text to the iOS and Android files. 2.2.0 removes it; the resolved config shows no location keys or permissions. Answer "Location: not collected" either way.

@@ -27,7 +27,7 @@ Labels: **[V]** verified in code/git/GitHub, **[A]** assumed / from owner notes 
 | Ratings | 1-5 stars + optional comment per course; one rating per signed device token per session (upsert); admin per-session view (average, count, comments) + CSV export. Since 2026-12-16: requires the voting-style signed token (401 otherwise), stores only an HMAC-derived rater key, limit 60/rater/hour and no per-network cap, CSV export neutralizes spreadsheet formulas |
 | Slides links | `slidesUrl` now flows DB -> API -> admin editor/CSV -> app (KNOWN_ISSUES #1); http/https only |
 | Version | 2.0.4 |
-| Server address | Stays `expo-conference-hub.replit.app` (Jarf, Dec 16, 2026; the earlier switch commit was reverted). The move to the new always-on server is a separate change; `scripts/check-api-host.sh` and `docs/MIGRATION_OFF_REPLIT.md` are its readiness check |
+| Server address | 2.2.0 switches the app to `uoa-api.odchief.com` (Render). Merge only after the Replit-to-Neon cutover is finished and `scripts/check-api-host.sh uoa-api.odchief.com` prints READY (`docs/MIGRATION_OFF_REPLIT.md`). Replit stays up for 2.1.0 and older until they age out, then a cleanup PR removes it |
 
 PR #6 status (2026-12-16): typecheck passed; API unit tests 23/23; dashboard CSV test 3/3; `test:voting` 7/7, `test:ratings` 7/7, `test:push`, `test:community`, `test:operator-sessions` passed against a throwaway local Postgres. Not tested on a phone or against the live server. **[V]**
 
