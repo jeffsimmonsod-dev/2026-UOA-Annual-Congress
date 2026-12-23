@@ -60,7 +60,7 @@ lib/api-spec/openapi.yaml   API contract; codegen with `pnpm --filter @workspace
 ## 4. Multi-tenancy (conference model)
 
 - One shared API serves many events, keyed by numeric `conference_id`. The phone app sends header `X-Conference-Id` on every call (`services/apiFetch.ts`); middleware in `app.ts` requires it (exempt: `/api/healthz`, `/api/conferences*`, `/api/admin/qr-codes`, `/api/admin/verify`, `/api/push/run-scheduled`, storage routes). **[V]**
-- UOA 2026 is `conferenceId: 1`; the seeded row is created by `ensureConferences`. The API host the app calls is `EXPO_PUBLIC_DOMAIN` (`expo-conference-hub.replit.app` in `eas.json`). **[V]**
+- UOA 2026 is `conferenceId: 1`; the seeded row is created by `ensureConferences`. The API host the app calls is `EXPO_PUBLIC_DOMAIN` (`uoa-api.odchief.com` in `eas.json` from 2.2.0; 2.1.0 and older call `expo-conference-hub.replit.app`). **[V]**
 - Each event is a separate store app built from `events/<slug>`; the API and database are shared. **[V]** (`docs/NEW_EVENT.md`)
 - Live content (speakers, sessions, sponsors, config) is edited in the admin dashboard and stored in the database; the app falls back to the bundled `events/<slug>/content.ts` if the API is unreachable. **[V]** (commit `dab6445`, context code)
 
@@ -130,7 +130,7 @@ All under `/api`. Public: `/healthz` (checks the database), `/livez` (process on
 | Expo Push API (`exp.host`) | Push delivery | `EXPO_ACCESS_TOKEN` only if "Enhanced push security" is on | **[X]** |
 | Google Drive (via Replit connector) | Copies of uploaded photos | Replit connector | **[X]** |
 | OE Tracker (ARBO) | Launch-only deep link to the store listing *(PR #6)*: iOS id `533351358`, Android `com.saritasa.arbo.oetracker`. No data is exchanged. | In code | **[V]** |
-| Domain | App uses `expo-conference-hub.replit.app`. No custom domain found in repo. | Replit | DNS/custom domain **[X]** |
+| Domain | App 2.2.0+ uses `uoa-api.odchief.com` (Render, custom domain in Cloudflare DNS); 2.1.0 and older use `expo-conference-hub.replit.app`. | Render / Replit | DNS records live in Cloudflare **[X]** |
 
 ## 9. Push notifications **[V]**
 
@@ -162,6 +162,7 @@ In-process timer modes (`PUSH_SCHEDULER_IN_PROCESS`): `true` checks every 30 s; 
 | `test:operator-sessions` | no | operator session signing |
 | `pnpm --filter @workspace/conference-app run test:unit` | no | Phone app pure helpers (`artifacts/conference-app/tests/*.test.mjs`, Node's built-in test runner): QR parsing (badge vs booth), schedule toggle, privacy wording against the spec, QR output identical to the server's, My People, offline lead queue, agreement text, Privacy and data dates against the server schedule |
 | `test:voting`, `test:push`, `test:community` | **yes, disposable** | Integration suites; they write/delete rows |
+| `test:storage-objects` | **yes, disposable** | `GET /api/storage/objects/*`: community photos, conference logos and speaker headshots served; unrelated storage keys refused (own throwaway schema) |
 | `.replit` run button | uses `pnpm test:community` workflow | Replit "community-regressions" workflow |
 
 There is **no CI test job** on GitHub: the only workflow starts an Android build. **[V]**

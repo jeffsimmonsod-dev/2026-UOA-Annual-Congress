@@ -24,8 +24,13 @@ services:
     # Deploy only when Jarf presses "Manual Deploy" (never during the business
     # meeting; see docs/DEPLOYMENT.md).
     autoDeployTrigger: "off"
+    # Render's build container mounts /usr/bin/pnpm read-only, so a plain
+    # `corepack enable` fails with EROFS. Install corepack's pnpm shim into a
+    # writable folder in $HOME and put it first on PATH (verified live on Render).
     buildCommand: >-
-      corepack enable &&
+      mkdir -p "$HOME/.local/bin" &&
+      corepack enable --install-directory "$HOME/.local/bin" &&
+      export PATH="$HOME/.local/bin:$PATH" &&
       pnpm install --frozen-lockfile --production=false &&
       pnpm --filter @workspace/api-server run build &&
       PORT=10000 BASE_PATH=/admin-dashboard/ pnpm --filter @workspace/admin-dashboard run build

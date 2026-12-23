@@ -8,6 +8,7 @@ import { corsOptions } from "./lib/cors";
 import { trustProxyHopsFromEnv } from "./lib/proxyTrust";
 import { installAdminDashboard } from "./lib/adminDashboardStatic";
 import { installJsonParsers } from "./lib/bodyParsers";
+import { objectRequestConference } from "./lib/storageObjectAccess";
 
 const app: Express = express();
 // Proxy hops to trust for the visitor's address: 1 on Replit (unset), set per
@@ -79,14 +80,18 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   const headerConferenceId = parsePositiveConferenceId(raw);
 
   if (isPhotoObjectPath) {
-    const conferenceId = headerConferenceId ?? parsePositiveConferenceId(req.query.conferenceId);
-    if (conferenceId === null) {
+    // Optional here: logos and speaker headshots are public and are shown with
+    // plain image links (KNOWN_ISSUES #26). Community photos still need it.
+    const resolved = objectRequestConference(raw, req.query.conferenceId);
+    if (!resolved.ok) {
       res.status(400).json({
-        error: "X-Conference-Id header or conferenceId query parameter is required and must be a positive integer",
+        error: "X-Conference-Id header or conferenceId query parameter must be a positive integer",
       });
       return;
     }
-    req.conferenceId = conferenceId;
+    req.objectConferenceId = resolved.conferenceId;
+    // No conference has id 0, so nothing conference-scoped matches without one.
+    req.conferenceId = resolved.conferenceId ?? 0;
     return next();
   }
 
