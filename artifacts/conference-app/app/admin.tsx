@@ -22,6 +22,7 @@ import { useColors } from "@/hooks/useColors";
 import { sendPushNotification } from "@/services/pushNotifications";
 
 import conferenceConfig from "@/conference.config";
+import { PhotoViewer } from "@/components/PhotoViewer";
 import { communityImageUrl } from "@/services/community";
 import { apiFetch, apiFetchWithTimeout, RequestTimeoutError } from "@/services/apiFetch";
 const API_BASE = conferenceConfig.apiBaseUrl || `https://${process.env.EXPO_PUBLIC_DOMAIN}`;
@@ -137,8 +138,9 @@ export default function AdminScreen() {
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [expandedAnalyticsId, setExpandedAnalyticsId] = useState<number | null>(null);
 
-  const [adminPhotos, setAdminPhotos] = useState<{ id: string; objectPath: string; uploaderName: string; caption: string; likes: number; photoCount?: number; createdAt: string }[]>([]);
+  const [adminPhotos, setAdminPhotos] = useState<{ id: string; objectPath: string; uploaderName: string; caption: string; likes: number; objectPaths?: string[]; createdAt: string }[]>([]);
   const [photosLoading, setPhotosLoading] = useState(false);
+  const [viewedPhoto, setViewedPhoto] = useState<{ photos: string[]; index: number; name: string } | null>(null);
   const [deletingPhotoId, setDeletingPhotoId] = useState<string | null>(null);
 
   interface VotingResults {
@@ -1380,7 +1382,7 @@ export default function AdminScreen() {
                 <View>
                   <Text style={[styles.label, { color: colors.foreground }]}>Photo Moderation</Text>
                   <Text style={[styles.hint, { color: colors.mutedForeground }]}>
-                    {adminPhotos.length} photo{adminPhotos.length !== 1 ? "s" : ""} uploaded
+                    {adminPhotos.length} photo post{adminPhotos.length !== 1 ? "s" : ""}. Tap one to see all its photos.
                   </Text>
                 </View>
                 <Pressable onPress={fetchAdminPhotos} style={styles.refreshBtn}>
@@ -1388,6 +1390,14 @@ export default function AdminScreen() {
                 </Pressable>
               </View>
 
+              <PhotoViewer
+                photos={viewedPhoto?.photos ?? []}
+                index={viewedPhoto?.index ?? null}
+                name={viewedPhoto?.name ?? ""}
+                headers={{ "X-Admin-Pin": verifiedPin }}
+                onIndexChange={(index) => setViewedPhoto((current) => current && { ...current, index })}
+                onClose={() => setViewedPhoto(null)}
+              />
               {photosLoading ? (
                 <ActivityIndicator color={colors.primary} style={{ marginVertical: 24 }} />
               ) : adminPhotos.length === 0 ? (
@@ -1399,23 +1409,37 @@ export default function AdminScreen() {
                   {adminPhotos.map((photo) => {
                     const uri = communityImageUrl(photo.objectPath);
                     const isDeleting = deletingPhotoId === photo.id;
+                    // Every photo of the post, first one first.
+                    const photos = photo.objectPaths ?? [photo.objectPath];
                     return (
                       <View key={photo.id} style={{ width: "47%", position: "relative" }}>
-                        <Image
-                          source={{ uri, headers: { "X-Admin-Pin": verifiedPin } }}
-                          style={{ width: "100%", aspectRatio: 1, borderRadius: 8, backgroundColor: colors.muted }}
-                          resizeMode="cover"
-                        />
+                        <Pressable
+                          onPress={() => setViewedPhoto({ photos, index: 0, name: photo.uploaderName })}
+                          accessibilityRole="imagebutton"
+                          accessibilityLabel={photos.length > 1 ? `View all ${photos.length} photos by ${photo.uploaderName}` : `View photo by ${photo.uploaderName}`}
+                        >
+                          <Image
+                            source={{ uri, headers: { "X-Admin-Pin": verifiedPin } }}
+                            style={{ width: "100%", aspectRatio: 1, borderRadius: 8, backgroundColor: colors.muted }}
+                            resizeMode="cover"
+                          />
+                          {photos.length > 1 && (
+                            <View style={{ position: "absolute", bottom: 6, left: 6, flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "rgba(0,0,0,0.65)", borderRadius: 10, paddingHorizontal: 7, paddingVertical: 3 }}>
+                              <Ionicons name="images" size={12} color="#fff" />
+                              <Text style={{ color: "#fff", fontSize: 11, fontWeight: "700" }}>{photos.length}</Text>
+                            </View>
+                          )}
+                        </Pressable>
                         {photo.caption ? (
                           <Text style={{ color: colors.mutedForeground, fontSize: 11, marginTop: 2 }} numberOfLines={1}>
                             {photo.caption}
                           </Text>
                         ) : null}
                         <Text style={{ color: colors.mutedForeground, fontSize: 10 }} numberOfLines={1}>
-                          {photo.uploaderName}{(photo.photoCount ?? 1) > 1 ? ` · ${photo.photoCount} photos` : ""}
+                          {photo.uploaderName}{photos.length > 1 ? ` · ${photos.length} photos` : ""}
                         </Text>
                         <Pressable
-                          onPress={() => handleAdminDeletePhoto(photo.id, photo.uploaderName, photo.photoCount)}
+                          onPress={() => handleAdminDeletePhoto(photo.id, photo.uploaderName, photos.length)}
                           disabled={isDeleting}
                           style={{
                             position: "absolute", top: 4, right: 4,

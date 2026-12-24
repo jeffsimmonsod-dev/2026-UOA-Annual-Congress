@@ -25,4 +25,10 @@ export interface CommunityPostInput {
    * @maxItems 6
    */
   photoIds?: string[];
+  /**
+   * Made by the app once per draft. Sending it again returns the post it created (200) instead of a second one.
+   * @minLength 8
+   * @maxLength 64
+   */
+  clientKey?: string;
 }

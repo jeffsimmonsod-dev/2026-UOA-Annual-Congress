@@ -174,6 +174,7 @@ export async function startHarness() {
         path.join(apiDirectory, "src/routes/community.ts"),
         path.join(apiDirectory, "src/routes/photos.ts"),
         path.join(apiDirectory, "src/routes/admin.ts"),
+        path.join(apiDirectory, "src/routes/booths.ts"),
       ],
       outdir: buildDirectory,
       bundle: true,
@@ -212,14 +213,16 @@ export async function startHarness() {
       return timer;
     };
     try {
-      const [communityModule, photosModule, adminModule] = await Promise.all([
+      const [communityModule, photosModule, adminModule, boothsModule] = await Promise.all([
         import(pathToFileURL(path.join(buildDirectory, "community.js")).href),
         import(pathToFileURL(path.join(buildDirectory, "photos.js")).href),
         import(pathToFileURL(path.join(buildDirectory, "admin.js")).href),
+        import(pathToFileURL(path.join(buildDirectory, "booths.js")).href),
       ]);
       app.use(communityModule.default);
       app.use(photosModule.default);
       app.use(adminModule.default);
+      app.use(boothsModule.default);
     } finally {
       globalThis.setInterval = realSetInterval;
     }

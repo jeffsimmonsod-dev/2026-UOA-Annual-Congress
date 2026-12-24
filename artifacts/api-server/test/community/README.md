@@ -29,6 +29,8 @@ Coverage includes:
 
 - `feed.test.mjs`: the combined feed (2.3.0): merging and paging, posts with a
   message and/or photos, what older apps see, scoring, moderation, deletion.
+- `retry-and-limits.test.mjs`: a retried post is not created twice; like,
+  Community session and exhibit hall registration limits.
 
 Object storage is a local stand-in and Google Drive is stubbed: rendered mobile
 or dashboard interactions are not exercised. The conference middleware is

@@ -753,6 +753,9 @@ export const createCommunityPostBodyBodyMax = 5000;
 
 export const createCommunityPostBodyPhotoIdsMax = 6;
 
+export const createCommunityPostBodyClientKeyMin = 8;
+export const createCommunityPostBodyClientKeyMax = 64;
+
 export const CreateCommunityPostBody = zod
   .object({
     sessionToken: zod.string(),
@@ -766,8 +769,35 @@ export const CreateCommunityPostBody = zod
       .describe(
         "Ids from the multipart upload POST \/community\/post-photos (not in this spec, like \/photos\/upload)",
       ),
+    clientKey: zod
+      .string()
+      .min(createCommunityPostBodyClientKeyMin)
+      .max(createCommunityPostBodyClientKeyMax)
+      .optional()
+      .describe(
+        "Made by the app once per draft. Sending it again returns the post it created (200) instead of a second one.",
+      ),
   })
   .describe("Needs a body or at least one photo");
+
+export const CreateCommunityPostResponse = zod.object({
+  post: zod.object({
+    type: zod
+      .enum(["photo", "discussion"])
+      .describe("photo = has photos; discussion = message only"),
+    id: zod.string(),
+    title: zod.string().describe("Empty when the author gave none"),
+    body: zod.string(),
+    authorName: zod.string(),
+    photos: zod.array(zod.string()),
+    likes: zod.number(),
+    likedByMe: zod.boolean(),
+    commentCount: zod.number(),
+    canDelete: zod.boolean(),
+    createdAt: zod.coerce.date(),
+  }),
+  deleteToken: zod.string().optional().describe("Only for posts with photos"),
+});
 
 /**
  * @summary Like or unlike a post without photos (earns no points)

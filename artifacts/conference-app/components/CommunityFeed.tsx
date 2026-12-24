@@ -2,17 +2,16 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, Modal, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { confirmDestructiveAction, errorText, PostComments, ReportDialog, showActionError } from "@/components/CommunityFeatures";
+import { PhotoViewer } from "@/components/PhotoViewer";
 import { Avatar, PostCard, type PostActions } from "@/components/PostCard";
 import { pickPostPhotos, PostComposer } from "@/components/PostComposer";
-import ZoomableImage from "@/components/ZoomableImage";
 import conferenceConfig from "@/conference.config";
 import { useColors } from "@/hooks/useColors";
 import { useTabletLayout } from "@/hooks/useTabletLayout";
-import { communityImageUrl, sessionRequest, setCommunityProfileName } from "@/services/community";
+import { sessionRequest, setCommunityProfileName } from "@/services/community";
 import { appendPage, MAX_POST_PHOTOS, postKey, replacePost, toggledLike, type FeedPost } from "@/utils/communityFeed";
 
 /** Delete tokens of photos shared from this phone (also by older app versions). */
@@ -105,8 +104,8 @@ export function CommunityFeed({ sessionToken, name }: { sessionToken: string | n
     } catch (err) { showActionError("Could not open your photos", err); }
   };
   const closeComposer = () => { setComposerVisible(false); setPickedPhotos(NO_PHOTOS); };
-  const handlePosted = (post: FeedPost, deleteToken?: string) => {
-    closeComposer();
+  const handlePosted = (post: FeedPost, deleteToken: string | undefined, keepOpen: boolean) => {
+    if (!keepOpen) closeComposer();
     setPosts((current) => appendPage([post], current));
     if (deleteToken) {
       const tokens = { ...photoTokens, [post.id]: deleteToken };
@@ -166,32 +165,13 @@ export function CommunityFeed({ sessionToken, name }: { sessionToken: string | n
 
   const reportDialog = <ReportDialog visible={!!reportPost} onClose={() => setReportPost(null)} onSubmit={sendReport} />;
   const photoViewer = (
-    <Modal visible={!!viewer} animationType="fade" transparent statusBarTranslucent onRequestClose={() => setViewer(null)}>
-      <GestureHandlerRootView style={styles.viewer}>
-        {viewer && (
-          <>
-            <ZoomableImage key={viewer.post.photos[viewer.index]} uri={communityImageUrl(viewer.post.photos[viewer.index])} />
-            <View style={styles.viewerInfo} pointerEvents="none">
-              <Text style={styles.viewerName}>{viewer.post.authorName}</Text>
-              <Text style={styles.viewerHint}>{viewer.post.photos.length > 1 ? `Photo ${viewer.index + 1} of ${viewer.post.photos.length} · ` : ""}Pinch to zoom</Text>
-            </View>
-            {viewer.index > 0 && (
-              <Pressable accessibilityRole="button" accessibilityLabel="Previous photo" style={[styles.viewerArrow, { left: 12 }]} onPress={() => setViewer({ ...viewer, index: viewer.index - 1 })}>
-                <Ionicons name="chevron-back" size={26} color="#fff" />
-              </Pressable>
-            )}
-            {viewer.index < viewer.post.photos.length - 1 && (
-              <Pressable accessibilityRole="button" accessibilityLabel="Next photo" style={[styles.viewerArrow, { right: 12 }]} onPress={() => setViewer({ ...viewer, index: viewer.index + 1 })}>
-                <Ionicons name="chevron-forward" size={26} color="#fff" />
-              </Pressable>
-            )}
-            <Pressable accessibilityRole="button" accessibilityLabel="Close photo" style={[styles.viewerClose, { top: Math.max(insets.top, 20) + 6 }]} onPress={() => setViewer(null)}>
-              <Ionicons name="close-circle" size={36} color="rgba(255,255,255,0.85)" />
-            </Pressable>
-          </>
-        )}
-      </GestureHandlerRootView>
-    </Modal>
+    <PhotoViewer
+      photos={viewer?.post.photos ?? NO_PHOTOS}
+      index={viewer?.index ?? null}
+      name={viewer?.post.authorName ?? ""}
+      onIndexChange={(index) => setViewer((current) => current && { ...current, index })}
+      onClose={() => setViewer(null)}
+    />
   );
 
   return (
@@ -276,10 +256,4 @@ const styles = StyleSheet.create({
   emptyText: { fontSize: 14, lineHeight: 20, textAlign: "center" },
   retry: { borderRadius: 10, paddingHorizontal: 16, paddingVertical: 10 },
   retryText: { color: "#fff", fontSize: 13, fontWeight: "700" },
-  viewer: { flex: 1, backgroundColor: "#000", alignItems: "center", justifyContent: "center" },
-  viewerInfo: { position: "absolute", bottom: 50, left: 24, right: 24, alignItems: "center", gap: 4 },
-  viewerName: { color: "#fff", fontSize: 16, fontWeight: "700" },
-  viewerHint: { color: "rgba(255,255,255,0.7)", fontSize: 13 },
-  viewerArrow: { position: "absolute", top: "50%", marginTop: -23, width: 46, height: 46, borderRadius: 23, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center" },
-  viewerClose: { position: "absolute", right: 16 },
 });

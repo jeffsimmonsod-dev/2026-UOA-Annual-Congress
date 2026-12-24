@@ -31,6 +31,21 @@ export function canSharePost(draft: { body: string; photoCount: number }): boole
   return draft.body.trim().length > 0 || draft.photoCount > 0;
 }
 
+/**
+ * Identifies one draft, so the server can tell a retried "Post" tap from a new
+ * post. Only has to be unique among one attendee's posts.
+ */
+export function newDraftKey(): string {
+  const random = () => Math.random().toString(36).slice(2, 12);
+  return `${Date.now().toString(36)}-${random()}${random()}`;
+}
+
+/** False when the server answered with an earlier try's post and the draft was edited since. */
+export function isSamePost(post: Pick<FeedPost, "title" | "body" | "photos">, draft: { title: string; body: string; photos: string[] }): boolean {
+  return post.title === draft.title && post.body === draft.body
+    && post.photos.length === draft.photos.length && post.photos.every((path, index) => path === draft.photos[index]);
+}
+
 /** Adds the next page, skipping posts already shown. */
 export function appendPage(current: FeedPost[], next: FeedPost[]): FeedPost[] {
   const seen = new Set(current.map(postKey));

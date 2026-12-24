@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  appendPage, canSharePost, initials, isLongMessage, photoGrid, postKey, replacePost, timeAgo, toggledLike,
+  appendPage, canSharePost, initials, isLongMessage, isSamePost, newDraftKey, photoGrid, postKey, replacePost, timeAgo, toggledLike,
 } from "../utils/communityFeed.ts";
 
 const post = (id, type = "photo", extra = {}) => ({ type, id, title: "", body: "", authorName: "A", photos: [], likes: 0, likedByMe: false, commentCount: 0, canDelete: false, createdAt: "", ...extra });
@@ -46,4 +46,20 @@ test("long messages, initials and times", () => {
   assert.equal(timeAgo("2027-06-03T11:15:00Z", now), "45m ago");
   assert.equal(timeAgo("2027-06-03T09:00:00Z", now), "3h ago");
   assert.equal(timeAgo("2027-06-01T09:00:00Z", now), "2d ago");
+});
+
+test("draft keys are unique and in the form the server accepts", () => {
+  const keys = Array.from({ length: 2000 }, newDraftKey);
+  assert.equal(new Set(keys).size, keys.length);
+  assert.ok(keys.every((key) => /^[A-Za-z0-9_-]{8,64}$/.test(key)));
+});
+
+test("a draft edited after its first try went through is noticed", () => {
+  const shared = post("1", "photo", { title: "T", body: "Hello", photos: ["/a", "/b"] });
+  const draft = { title: "T", body: "Hello", photos: ["/a", "/b"] };
+  assert.equal(isSamePost(shared, draft), true);
+  assert.equal(isSamePost(shared, { ...draft, title: "" }), false);
+  assert.equal(isSamePost(shared, { ...draft, body: "Hello!" }), false);
+  assert.equal(isSamePost(shared, { ...draft, photos: ["/a"] }), false);
+  assert.equal(isSamePost(shared, { ...draft, photos: ["/a", "/c"] }), false);
 });

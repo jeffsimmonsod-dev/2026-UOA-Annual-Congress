@@ -7,8 +7,8 @@
  */
 import type { CommunityPost } from "./communityPost";
 
-export type CreateCommunityPost201 = {
+export interface CommunityPostResult {
   post: CommunityPost;
   /** Only for posts with photos */
   deleteToken?: string;
-};
+}

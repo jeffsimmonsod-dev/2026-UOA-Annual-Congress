@@ -170,11 +170,13 @@ export function communityImageUrl(objectPath: string): string {
   return `${API_BASE}/api/storage${objectPath}${objectPath.includes("?") ? "&" : "?"}conferenceId=${encodeURIComponent(String(conferenceConfig.conferenceId))}`;
 }
 
+export interface PostUpload { id: string; objectPath: string }
+
 /**
- * Uploads one photo for a post being written and returns its upload id. It
+ * Uploads one photo for a post being written. It
  * stays private until POST /api/community/posts shares the post.
  */
-export function uploadPostPhoto(uri: string): Promise<string> {
+export function uploadPostPhoto(uri: string): Promise<PostUpload> {
   // withPhotoSession retries once with a new token if the server rejected the stored one.
   return withPhotoSession(async (sessionToken) => {
     const url = `${API_BASE}/api/community/post-photos`;
@@ -199,11 +201,11 @@ export function uploadPostPhoto(uri: string): Promise<string> {
       status = result.status;
       text = result.body;
     }
-    let payload: { id?: unknown; error?: unknown } = {};
+    let payload: { id?: unknown; objectPath?: unknown; error?: unknown } = {};
     try { payload = JSON.parse(text || "{}"); } catch { /* not JSON */ }
-    if (status < 200 || status >= 300 || typeof payload.id !== "string") {
+    if (status < 200 || status >= 300 || typeof payload.id !== "string" || typeof payload.objectPath !== "string") {
       throw new CommunityRequestError(String(payload.error || `Upload failed (${status})`), status);
     }
-    return payload.id;
+    return { id: payload.id, objectPath: payload.objectPath };
   });
 }

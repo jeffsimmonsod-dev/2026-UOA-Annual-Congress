@@ -366,29 +366,19 @@ function decodeCursor(value: unknown): FeedCursor | null {
   }
 }
 
-router.get("/community/feed", async (req: Request, res: Response): Promise<void> => {
-  try {
-    const token = await validSession(req, res, req.query.sessionToken);
-    if (!token) return;
-    const limit = pageSize(req.query.limit, 20);
-    const cursor = req.query.before === undefined ? null : decodeCursor(req.query.before);
-    if (req.query.before !== undefined && !cursor) { res.status(400).json({ error: "before is not a valid feed position" }); return; }
-    // The cursor keeps the database's microseconds (UTC), which JS dates would drop.
-    const result = await pool.query(
-      `WITH posts AS (
+// Every post of conference $1, hidden ones included: callers filter.
+const POSTS_SQL = `
          SELECT 'photo' AS type, p.id AS id, p.title, p.caption AS body, p.uploader_name AS author,
-                p.uploader_device_id AS owner, p.object_path, p.created_at
-         FROM congress_photos p WHERE p.conference_id = $1 AND p.hidden = false
+                p.uploader_device_id AS owner, p.object_path, p.created_at, p.hidden
+         FROM congress_photos p WHERE p.conference_id = $1
          UNION ALL
-         SELECT 'discussion', d.id::text, d.title, d.body, pr.name, d.session_token, NULL, d.created_at
+         SELECT 'discussion', d.id::text, d.title, d.body, pr.name, d.session_token, NULL, d.created_at, d.hidden
          FROM community_discussions d
          JOIN community_profiles pr ON pr.conference_id = d.conference_id AND pr.session_token = d.session_token
-         WHERE d.conference_id = $1 AND d.hidden = false
-       ), page AS (
-         SELECT * FROM posts
-         WHERE $3::text IS NULL OR (created_at, type, id) < ($3::timestamp AT TIME ZONE 'UTC', $4::text, $5::text)
-         ORDER BY created_at DESC, type DESC, id DESC LIMIT $6
-       )
+         WHERE d.conference_id = $1`;
+
+// What the app gets for each row of `page`, as seen by session $2.
+const POST_COLUMNS_SQL = `
        SELECT type, id, title, body, author AS "authorName", (owner = $2) AS "canDelete", created_at AS "createdAt",
               to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') AS at,
               CASE WHEN type = 'photo' THEN ARRAY[object_path] || ARRAY(
@@ -405,7 +395,23 @@ router.get("/community/feed", async (req: Request, res: Response): Promise<void>
               CASE WHEN type = 'photo'
                 THEN (SELECT COUNT(*)::int FROM community_photo_comments c WHERE c.photo_id = page.id AND c.hidden = false)
                 ELSE (SELECT COUNT(*)::int FROM community_replies r WHERE r.discussion_id = page.id::int AND r.hidden = false)
-              END AS "commentCount"
+              END AS "commentCount"`;
+
+router.get("/community/feed", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const token = await validSession(req, res, req.query.sessionToken);
+    if (!token) return;
+    const limit = pageSize(req.query.limit, 20);
+    const cursor = req.query.before === undefined ? null : decodeCursor(req.query.before);
+    if (req.query.before !== undefined && !cursor) { res.status(400).json({ error: "before is not a valid feed position" }); return; }
+    // The cursor keeps the database's microseconds (UTC), which JS dates would drop.
+    const result = await pool.query(
+      `WITH posts AS (${POSTS_SQL}), page AS (
+         SELECT * FROM posts
+         WHERE hidden = false AND ($3::text IS NULL OR (created_at, type, id) < ($3::timestamp AT TIME ZONE 'UTC', $4::text, $5::text))
+         ORDER BY created_at DESC, type DESC, id DESC LIMIT $6
+       )
+       ${POST_COLUMNS_SQL}
        FROM page ORDER BY created_at DESC, type DESC, id DESC`,
       [req.conferenceId, token, cursor?.at ?? null, cursor?.type ?? null, cursor?.id ?? null, limit + 1],
     );
@@ -429,11 +435,40 @@ function optionalString(value: unknown, max: number): string | null {
   return result.length <= max ? result : null;
 }
 
+/** Answers with one of the caller's own posts, in the feed's shape. */
+async function sendOwnPost(req: Request, res: Response, token: string, post: { type: string; id: string }, status: number): Promise<void> {
+  const result = await pool.query(
+    `WITH posts AS (${POSTS_SQL}), page AS (SELECT * FROM posts WHERE type = $3 AND id = $4 AND owner = $2)
+     ${POST_COLUMNS_SQL}, (SELECT p.delete_token FROM congress_photos p WHERE type = 'photo' AND p.id = page.id) AS delete_token
+     FROM page`,
+    [req.conferenceId, token, post.type, post.id],
+  );
+  if (!result.rows[0]) { res.status(410).json({ error: "This post was already shared and then deleted. Tap Post to share it again." }); return; }
+  const { at: _at, delete_token: deleteToken, ...body } = result.rows[0];
+  res.status(status).json({ post: body, ...(deleteToken ? { deleteToken } : {}) });
+}
+
+/** A retried "Post" tap gets the post its first try created (200). False if there was none. */
+async function sendEarlierPost(req: Request, res: Response, token: string, clientKey: string): Promise<boolean> {
+  const earlier = await pool.query(
+    "SELECT post_type AS type, post_id AS id FROM community_post_keys WHERE conference_id = $1 AND session_token = $2 AND client_key = $3",
+    [req.conferenceId, token, clientKey],
+  );
+  if (!earlier.rows[0]) return false;
+  await sendOwnPost(req, res, token, earlier.rows[0], 200);
+  return true;
+}
+
 router.post("/community/posts", async (req: Request, res: Response): Promise<void> => {
   try {
-    const { sessionToken, name, title, body, photoIds = [] } = req.body ?? {};
+    const { sessionToken, name, title, body, photoIds = [], clientKey } = req.body ?? {};
     const token = await validSession(req, res, sessionToken);
     if (!token) return;
+    if (clientKey !== undefined && (typeof clientKey !== "string" || !/^[A-Za-z0-9_-]{8,64}$/.test(clientKey))) {
+      res.status(400).json({ error: "clientKey must be 8-64 letters, digits, - or _" }); return;
+    }
+    // Before the limits and checks below: the post already went through once.
+    if (clientKey && await sendEarlierPost(req, res, token, clientKey)) return;
     const cleanName = cleanString(name, 50);
     const cleanTitle = optionalString(title, 120);
     const cleanBody = optionalString(body, 5000);
@@ -453,56 +488,69 @@ router.post("/community/posts", async (req: Request, res: Response): Promise<voi
     );
     if ((await profileFor(req, token))?.restricted) { res.status(403).json({ error: "Community posting is restricted" }); return; }
 
-    const base = { title: cleanTitle, body: cleanBody, authorName: cleanName, canDelete: true, likes: 0, likedByMe: false, commentCount: 0 };
-    if (photoIds.length === 0) {
-      const created = await pool.query(
-        `INSERT INTO community_discussions (conference_id, session_token, title, body)
-         VALUES ($1, $2, $3, $4) RETURNING id::text, created_at AS "createdAt"`,
-        [req.conferenceId, token, cleanTitle, cleanBody],
-      );
-      res.status(201).json({ post: { ...base, ...created.rows[0], type: "discussion", photos: [] } });
-      return;
-    }
-
-    // One congress_photos row however many photos the post has, so the
-    // leaderboard counts it as one photo against the existing daily limit.
+    const post: { type: "photo" | "discussion"; id: string } = photoIds.length
+      ? { type: "photo", id: Date.now().toString() + Math.random().toString(36).slice(2, 7) }
+      : { type: "discussion", id: "" };
     const client = await pool.connect();
+    let created = false;
     try {
       await client.query("BEGIN");
-      const uploads = await client.query(
-        `SELECT id, object_path FROM community_post_photos
-         WHERE id = ANY($1::text[]) AND conference_id = $2 AND session_token = $3 AND photo_id IS NULL
-         FOR UPDATE`,
-        [photoIds, req.conferenceId, token],
-      );
-      const paths = new Map<string, string>(uploads.rows.map((row) => [row.id, row.object_path]));
-      if (paths.size !== photoIds.length) {
-        await client.query("ROLLBACK");
-        res.status(409).json({ error: "A photo in this post needs to be uploaded again. Please tap Post again." });
-        return;
-      }
-      const id = Date.now().toString() + Math.random().toString(36).slice(2, 7);
-      const deleteToken = randomUUID();
-      const created = await client.query(
-        `INSERT INTO congress_photos (id, object_path, uploader_name, uploader_device_id, title, caption, delete_token, conference_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING created_at AS "createdAt"`,
-        [id, paths.get(photoIds[0]), cleanName, token, cleanTitle, cleanBody, deleteToken, req.conferenceId],
-      );
-      await client.query("DELETE FROM community_post_photos WHERE id = $1", [photoIds[0]]);
-      for (let position = 1; position < photoIds.length; position += 1) {
-        await client.query("UPDATE community_post_photos SET photo_id = $1, position = $2 WHERE id = $3", [id, position, photoIds[position]]);
+      // Claimed in the same transaction as the post: a second try arriving
+      // meanwhile waits here, then finds the first one's post.
+      const claimed = !clientKey || (await client.query(
+        `INSERT INTO community_post_keys (conference_id, session_token, client_key, post_type, post_id)
+         VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
+        [req.conferenceId, token, clientKey, post.type, post.id],
+      )).rowCount;
+      if (claimed) {
+        if (post.type === "discussion") {
+          const inserted = await client.query(
+            "INSERT INTO community_discussions (conference_id, session_token, title, body) VALUES ($1, $2, $3, $4) RETURNING id::text",
+            [req.conferenceId, token, cleanTitle, cleanBody],
+          );
+          post.id = inserted.rows[0].id;
+          if (clientKey) {
+            await client.query(
+              "UPDATE community_post_keys SET post_id = $4 WHERE conference_id = $1 AND session_token = $2 AND client_key = $3",
+              [req.conferenceId, token, clientKey, post.id],
+            );
+          }
+        } else {
+          // One congress_photos row however many photos the post has, so the
+          // leaderboard counts it as one photo against the existing daily limit.
+          const uploads = await client.query(
+            `SELECT id, object_path FROM community_post_photos
+             WHERE id = ANY($1::text[]) AND conference_id = $2 AND session_token = $3 AND photo_id IS NULL
+             FOR UPDATE`,
+            [photoIds, req.conferenceId, token],
+          );
+          const paths = new Map<string, string>(uploads.rows.map((row) => [row.id, row.object_path]));
+          if (paths.size !== photoIds.length) {
+            await client.query("ROLLBACK");
+            res.status(409).json({ error: "A photo in this post needs to be uploaded again. Please tap Post again." });
+            return;
+          }
+          await client.query(
+            `INSERT INTO congress_photos (id, object_path, uploader_name, uploader_device_id, title, caption, delete_token, conference_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+            [post.id, paths.get(photoIds[0]), cleanName, token, cleanTitle, cleanBody, randomUUID(), req.conferenceId],
+          );
+          await client.query("DELETE FROM community_post_photos WHERE id = $1", [photoIds[0]]);
+          for (let position = 1; position < photoIds.length; position += 1) {
+            await client.query("UPDATE community_post_photos SET photo_id = $1, position = $2 WHERE id = $3", [post.id, position, photoIds[position]]);
+          }
+        }
+        created = true;
       }
       await client.query("COMMIT");
-      res.status(201).json({
-        post: { ...base, ...created.rows[0], id, type: "photo", photos: photoIds.map((photoId: string) => paths.get(photoId)) },
-        deleteToken,
-      });
     } catch (err) {
       await client.query("ROLLBACK").catch(() => {});
       throw err;
     } finally {
       client.release();
     }
+    if (created) await sendOwnPost(req, res, token, post, 201);
+    else await sendEarlierPost(req, res, token, clientKey);
   } catch (err) {
     req.log.error({ err }, "community post create failed");
     res.status(500).json({ error: "Failed to share your post" });

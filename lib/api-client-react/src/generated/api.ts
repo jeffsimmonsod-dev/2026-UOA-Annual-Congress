@@ -33,6 +33,7 @@ import type {
   CommunityLeaderboard,
   CommunityLeaderboardExport,
   CommunityPostInput,
+  CommunityPostResult,
   CommunityProfileInput,
   CommunityReportInput,
   CommunityReportStatusInput,
@@ -49,7 +50,6 @@ import type {
   ConferenceRow,
   ConferenceUpdate,
   CreateCommunityDiscussion201,
-  CreateCommunityPost201,
   CreateCommunityReply201,
   CreatePhotoComment201,
   ExhibitorEnvelope,
@@ -2612,8 +2612,8 @@ export const getCreateCommunityPostUrl = () => {
 export const createCommunityPost = async (
   communityPostInput: CommunityPostInput,
   options?: RequestInit,
-): Promise<CreateCommunityPost201> => {
-  return customFetch<CreateCommunityPost201>(getCreateCommunityPostUrl(), {
+): Promise<CommunityPostResult> => {
+  return customFetch<CommunityPostResult>(getCreateCommunityPostUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
@@ -2622,7 +2622,7 @@ export const createCommunityPost = async (
 };
 
 export const getCreateCommunityPostMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -2663,13 +2663,13 @@ export type CreateCommunityPostMutationResult = NonNullable<
   Awaited<ReturnType<typeof createCommunityPost>>
 >;
 export type CreateCommunityPostMutationBody = BodyType<CommunityPostInput>;
-export type CreateCommunityPostMutationError = ErrorType<unknown>;
+export type CreateCommunityPostMutationError = ErrorType<void>;
 
 /**
  * @summary Share a post with a message, photos, or both
  */
 export const useCreateCommunityPost = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<

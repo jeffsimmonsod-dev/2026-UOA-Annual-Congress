@@ -169,6 +169,20 @@ export const communityDiscussionLikes = pgTable(
   (table) => [primaryKey({ columns: [table.discussionId, table.sessionToken] })]
 );
 
+/** The post each "Post" tap created, so a retried tap doesn't create a second one. */
+export const communityPostKeys = pgTable(
+  "community_post_keys",
+  {
+    conferenceId: integer("conference_id").notNull(),
+    sessionToken: text("session_token").notNull(),
+    clientKey: text("client_key").notNull(),
+    postType: text("post_type").notNull(),
+    postId: text("post_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.conferenceId, table.sessionToken, table.clientKey] })]
+);
+
 export const communityReplies = pgTable("community_replies", {
   id: serial("id").primaryKey(),
   conferenceId: integer("conference_id").notNull(),

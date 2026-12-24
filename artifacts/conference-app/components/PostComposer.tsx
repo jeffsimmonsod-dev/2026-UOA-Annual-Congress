@@ -9,8 +9,8 @@ import { Avatar } from "@/components/PostCard";
 import { showActionError } from "@/components/CommunityFeatures";
 import conferenceConfig from "@/conference.config";
 import { useColors } from "@/hooks/useColors";
-import { CommunityRequestError, sessionRequest, uploadPostPhoto } from "@/services/community";
-import { canSharePost, MAX_POST_BODY, MAX_POST_PHOTOS, MAX_POST_TITLE, type FeedPost } from "@/utils/communityFeed";
+import { CommunityRequestError, sessionRequest, uploadPostPhoto, type PostUpload } from "@/services/community";
+import { canSharePost, isSamePost, MAX_POST_BODY, MAX_POST_PHOTOS, MAX_POST_TITLE, newDraftKey, type FeedPost } from "@/utils/communityFeed";
 
 /** Photo-library picker for posts. Returns [] when cancelled or not allowed. */
 export async function pickPostPhotos(limit: number): Promise<string[]> {
@@ -35,7 +35,7 @@ export async function pickPostPhotos(limit: number): Promise<string[]> {
   return result.canceled ? [] : result.assets.slice(0, limit).map((asset) => asset.uri);
 }
 
-interface DraftPhoto { uri: string; uploadId?: string }
+interface DraftPhoto { uri: string; upload?: PostUpload }
 
 export function PostComposer({
   visible, initialPhotos, name, onClose, onPosted,
@@ -45,7 +45,8 @@ export function PostComposer({
   initialPhotos: string[];
   name: string;
   onClose: () => void;
-  onPosted: (post: FeedPost, deleteToken?: string) => void;
+  /** `keepOpen`: the draft still holds something that was not posted. */
+  onPosted: (post: FeedPost, deleteToken: string | undefined, keepOpen: boolean) => void;
 }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -54,6 +55,9 @@ export function PostComposer({
   const [photos, setPhotos] = useState<DraftPhoto[]>([]);
   const [progress, setProgress] = useState("");
   const busy = useRef(false);
+  // Same key for every try of this draft: if a try went through but its answer
+  // got lost, the server returns that post instead of creating a second one.
+  const draftKey = useRef("");
   const sending = progress !== "";
   const ready = canSharePost({ body, photoCount: photos.length }) && !!name.trim() && !sending;
 
@@ -70,23 +74,37 @@ export function PostComposer({
   const share = async () => {
     if (!ready || busy.current) return;
     busy.current = true;
-    // Already-uploaded photos keep their id, so trying again doesn't send them twice.
+    // Already-uploaded photos keep their upload, so trying again doesn't send them twice.
     const uploaded = photos.map((photo) => ({ ...photo }));
     try {
       for (let index = 0; index < uploaded.length; index += 1) {
         setProgress(uploaded.length === 1 ? "Uploading photo…" : `Uploading photo ${index + 1} of ${uploaded.length}…`);
-        uploaded[index].uploadId ??= await uploadPostPhoto(uploaded[index].uri);
+        uploaded[index].upload ??= await uploadPostPhoto(uploaded[index].uri);
       }
       setProgress("Posting…");
+      const uploads = uploaded.flatMap((photo) => photo.upload ?? []);
+      const draft = { title: title.trim(), body: body.trim() };
+      draftKey.current ||= newDraftKey();
       const data = await sessionRequest<{ post: FeedPost; deleteToken?: string }>("/api/community/posts", {
         method: "POST",
-        body: { name: name.trim(), title: title.trim(), body: body.trim(), photoIds: uploaded.map((photo) => photo.uploadId) },
+        body: { name: name.trim(), ...draft, photoIds: uploads.map((upload) => upload.id), clientKey: draftKey.current },
       });
-      setTitle(""); setBody(""); setPhotos([]);
-      onPosted(data.post, data.deleteToken);
+      draftKey.current = "";
+      if (isSamePost(data.post, { ...draft, photos: uploads.map((upload) => upload.objectPath) })) {
+        setTitle(""); setBody(""); setPhotos([]);
+        onPosted(data.post, data.deleteToken, false);
+      } else {
+        // Those uploads can't be used in another post; a new one sends the photos again.
+        setPhotos(uploaded.map(({ uri }) => ({ uri })));
+        onPosted(data.post, data.deleteToken, true);
+        showActionError("Already posted", new Error("Your first try went through, so that post is in the feed without your latest changes. Your draft is still here if you want to share it as a new post."));
+      }
     } catch (error) {
       // 409: the server no longer has these uploads; send them again next time.
-      const expired = error instanceof CommunityRequestError && error.status === 409;
+      // 410: an earlier try was shared, then deleted; the next tap is a new post.
+      const status = error instanceof CommunityRequestError ? error.status : 0;
+      if (status === 410) draftKey.current = "";
+      const expired = status === 409 || status === 410;
       setPhotos(expired ? uploaded.map(({ uri }) => ({ uri })) : uploaded);
       showActionError("Not posted yet", error);
     } finally {

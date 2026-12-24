@@ -9,6 +9,7 @@ import { pool } from "../lib/db";
 import { checkAdminPin, clientIp, hasAdminAccess, requireAdmin, sendAdminFailure } from "../lib/adminAuth";
 import { ensureConferencesTable } from "../lib/ensureConferences";
 import { findServableObject } from "../lib/storageObjectAccess";
+import { envInt } from "../lib/rateLimit";
 import { ensureCommunityFeedTables } from "../lib/communityFeedTables";
 
 const router = Router();
@@ -170,9 +171,13 @@ setInterval(() => {
 // Issue a new server-generated session token
 // Rate-limited: max 30 sessions per IP per hour to prevent Sybil identity farming
 // while allowing conference NAT environments where many users share an IP
+const MAX_SESSIONS_PER_IP_PER_HOUR = envInt("COMMUNITY_SESSIONS_PER_IP_PER_HOUR", 1000);
+
 router.post("/photos/session", async (req: Request, res: Response) => {
   const ip = `${req.conferenceId}:${clientIp(req)}`;
-  if (isRateLimited(`session:${ip}`, 30, 3_600_000)) {
+  // No attendee is known yet, so this can only count per network. The whole
+  // venue shares one address: it must fit everyone's first visit in one hour.
+  if (isRateLimited(`session:${ip}`, MAX_SESSIONS_PER_IP_PER_HOUR, 3_600_000)) {
     res.status(429).json({ error: "Too many session requests. Please try again later." });
     return;
   }
@@ -278,7 +283,7 @@ router.post(
         `INSERT INTO community_post_photos (id, conference_id, session_token, object_path) VALUES ($1, $2, $3, $4)`,
         [id, req.conferenceId, sessionToken, stored.objectPath],
       );
-      res.status(201).json({ id });
+      res.status(201).json({ id, objectPath: stored.objectPath });
       void removeAbandonedPostPhotos(req.conferenceId, req.log)
         .catch((err) => req.log.error({ err }, "abandoned post photo cleanup failed"));
     } catch (err) {
@@ -452,12 +457,6 @@ router.post("/photos/:id/like", async (req: Request, res: Response) => {
     res.status(400).json({ error: "sessionToken required" });
     return;
   }
-  // Rate-limit like operations: max 60 per IP per 10 minutes
-  const ip = `${req.conferenceId}:${clientIp(req)}`;
-  if (isRateLimited(`like:${ip}`, 60, 600_000)) {
-    res.status(429).json({ error: "Too many like requests. Please slow down." });
-    return;
-  }
   try {
     // Validate the session token was issued by this server for this conference
     const sessionCheck = await pool.query(
@@ -466,6 +465,12 @@ router.post("/photos/:id/like", async (req: Request, res: Response) => {
     );
     if (sessionCheck.rows.length === 0) {
       res.status(403).json({ error: "Invalid session token" });
+      return;
+    }
+    // Per attendee, not per network (everyone at the venue shares one address);
+    // same limit as likes on posts without photos.
+    if (isRateLimited(`like:${req.conferenceId}:${sessionToken}`, 60, 600_000)) {
+      res.status(429).json({ error: "Too many like requests. Please slow down." });
       return;
     }
     const profileCheck = await pool.query(
@@ -601,7 +606,7 @@ router.get("/photos/admin", async (req: Request, res: Response) => {
   try {
     const result = await pool.query(
       `SELECT p.id, p.object_path, p.uploader_name, p.title, p.caption, p.hidden, p.created_at,
-              (SELECT COUNT(*)::int FROM community_post_photos e WHERE e.photo_id = p.id) AS extra_photos,
+              ARRAY(SELECT e.object_path FROM community_post_photos e WHERE e.photo_id = p.id ORDER BY e.position) AS extra_paths,
               COUNT(l.photo_id)::int AS likes
        FROM congress_photos p
        LEFT JOIN congress_photo_likes l ON l.photo_id = p.id
@@ -610,7 +615,7 @@ router.get("/photos/admin", async (req: Request, res: Response) => {
        ORDER BY p.created_at DESC`,
       [req.conferenceId]
     );
-    res.json({ photos: result.rows.map((r) => ({ ...photoToJSON(r), photoCount: 1 + r.extra_photos })) });
+    res.json({ photos: result.rows.map((r) => ({ ...photoToJSON(r), objectPaths: [r.object_path, ...r.extra_paths] })) });
   } catch (err) {
     req.log.error({ err }, "photo list error");
     res.status(500).json({ error: "Failed to fetch photos" });

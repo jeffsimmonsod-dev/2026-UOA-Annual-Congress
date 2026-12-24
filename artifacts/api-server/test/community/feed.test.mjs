@@ -166,7 +166,7 @@ test("moderators hide a whole post; restricted attendees cannot upload, post or 
   assert.equal(item.body, "Hide\nme");
   assert.deepEqual([item.objectPath, ...item.extraObjectPaths], created.data.post.photos, "moderators see every photo");
   assert.equal(admin.content.find((c) => c.type === "discussion" && c.id === text.id).body, "Plain");
-  assert.equal((await api(context, "/photos/admin", { admin: true })).data.photos.find((p) => p.id === id).photoCount, 2);
+  assert.deepEqual((await api(context, "/photos/admin", { admin: true })).data.photos.find((p) => p.id === id).objectPaths, created.data.post.photos);
 
   const hide = (hidden) => api(context, "/community/admin/content", { admin: true, method: "PATCH", body: { type: "photo", id, hidden } });
   const visible = async () => (await feed("mod-reader", "&limit=100")).data.posts.some((p) => p.id === id);

@@ -590,6 +590,12 @@ export interface CommunityPost {
   createdAt: string;
 }
 
+export interface CommunityPostResult {
+  post: CommunityPost;
+  /** Only for posts with photos */
+  deleteToken?: string;
+}
+
 /**
  * Needs a body or at least one photo
  */
@@ -609,6 +615,12 @@ export interface CommunityPostInput {
    * @maxItems 6
    */
   photoIds?: string[];
+  /**
+   * Made by the app once per draft. Sending it again returns the post it created (200) instead of a second one.
+   * @minLength 8
+   * @maxLength 64
+   */
+  clientKey?: string;
 }
 
 export interface CommunityComment {
@@ -1271,12 +1283,6 @@ export type ListCommunityFeed200 = {
   posts: CommunityPost[];
   /** @nullable */
   nextBefore: string | null;
-};
-
-export type CreateCommunityPost201 = {
-  post: CommunityPost;
-  /** Only for posts with photos */
-  deleteToken?: string;
 };
 
 export type ToggleCommunityDiscussionLike200 = {

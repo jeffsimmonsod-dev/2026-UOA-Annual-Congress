@@ -847,16 +847,18 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/CommunityPostInput" }
       responses:
+        "200":
+          description: Already shared by an earlier try with the same clientKey; the original post
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommunityPostResult" }
+        "410":
+          description: Shared by an earlier try and deleted since
         "201":
           description: Shared post
           content:
             application/json:
-              schema:
-                type: object
-                required: [post]
-                properties:
-                  post: { $ref: "#/components/schemas/CommunityPost" }
-                  deleteToken: { type: string, description: Only for posts with photos }
+              schema: { $ref: "#/components/schemas/CommunityPostResult" }
 
   /community/discussions/{id}/like:
     post:
@@ -2137,6 +2139,13 @@ components:
         canDelete: { type: boolean }
         createdAt: { type: string, format: date-time }
 
+    CommunityPostResult:
+      type: object
+      required: [post]
+      properties:
+        post: { $ref: "#/components/schemas/CommunityPost" }
+        deleteToken: { type: string, description: Only for posts with photos }
+
     CommunityPostInput:
       type: object
       required: [sessionToken, name]
@@ -2147,6 +2156,7 @@ components:
         title: { type: string, maxLength: 120 }
         body: { type: string, maxLength: 5000 }
         photoIds: { type: array, maxItems: 6, items: { type: string }, description: "Ids from the multipart upload POST /community/post-photos (not in this spec, like /photos/upload)" }
+        clientKey: { type: string, minLength: 8, maxLength: 64, description: "Made by the app once per draft. Sending it again returns the post it created (200) instead of a second one." }
 
     CommunityComment:
       type: object
