@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { pool } from "../lib/db";
 import type { PoolClient } from "pg";
@@ -8,6 +9,7 @@ const router: IRouter = Router();
 const validTypes = new Set(["photo", "comment", "discussion", "reply"]);
 const writeWindows = new Map<string, number[]>();
 const reportWindows = new Map<string, number[]>();
+const likeWindows = new Map<string, number[]>();
 
 type CommunityType = "photo" | "comment" | "discussion" | "reply";
 
@@ -168,6 +170,10 @@ router.post("/community/profile", async (req: Request, res: Response): Promise<v
   }
 });
 
+// Titles became optional in app 2.3.0. Older versions (these two routes) always
+// show one, so they get the start of the message instead of a blank line.
+const LEGACY_TITLE_SQL = String.raw`COALESCE(NULLIF(d.title, ''), LEFT(REGEXP_REPLACE(d.body, '\s+', ' ', 'g'), 60))`;
+
 router.get("/community/discussions", async (req: Request, res: Response): Promise<void> => {
   try {
     const token = await validSession(req, res, req.query.sessionToken);
@@ -175,7 +181,7 @@ router.get("/community/discussions", async (req: Request, res: Response): Promis
     const limit = pageSize(req.query.limit);
     const offset = Math.max(0, Number.parseInt(String(req.query.offset ?? "0"), 10) || 0);
     const result = await pool.query(
-      `SELECT d.id, d.title, d.body, p.name AS "authorName", COUNT(r.id)::int AS "replyCount", d.created_at AS "createdAt"
+      `SELECT d.id, ${LEGACY_TITLE_SQL} AS title, d.body, p.name AS "authorName", COUNT(r.id)::int AS "replyCount", d.created_at AS "createdAt"
        FROM community_discussions d
        JOIN community_profiles p ON p.conference_id = d.conference_id AND p.session_token = d.session_token
        LEFT JOIN community_replies r ON r.discussion_id = d.id AND r.hidden = false
@@ -198,7 +204,7 @@ router.get("/community/discussions/:id", async (req: Request, res: Response): Pr
     const numericId = positiveIntegerId(id);
     if (numericId === null) { res.status(400).json({ error: "Discussion id must be a positive integer" }); return; }
     const discussion = await pool.query(
-      `SELECT d.id, d.title, d.body, p.name AS "authorName", (d.session_token = $3) AS "canDelete",
+      `SELECT d.id, ${LEGACY_TITLE_SQL} AS title, d.body, p.name AS "authorName", (d.session_token = $3) AS "canDelete",
               (SELECT COUNT(*)::int FROM community_replies rc WHERE rc.discussion_id = d.id AND rc.hidden = false) AS "replyCount",
               d.created_at AS "createdAt"
        FROM community_discussions d
@@ -332,6 +338,198 @@ router.post("/community/photos/:id/comments", async (req: Request, res: Response
   } catch (err) {
     req.log.error({ err }, "photo comment create failed");
     res.status(500).json({ error: "Failed to create photo comment" });
+  }
+});
+
+// ── Combined feed (app 2.3.0+) ───────────────────────────────────────────────
+// Photos and discussions stay in their own tables (lib/communityFeedTables.ts)
+// and are merged here, newest first. Comments, reports, deletes and photo likes
+// keep using the routes for the post's `type` ("photo" or "discussion").
+const MAX_POST_PHOTOS = 6;
+
+type FeedCursor = { at: string; type: string; id: string };
+
+function encodeCursor(cursor: FeedCursor): string {
+  return Buffer.from(JSON.stringify([cursor.at, cursor.type, cursor.id])).toString("base64url");
+}
+
+function decodeCursor(value: unknown): FeedCursor | null {
+  if (typeof value !== "string" || value.length > 400) return null;
+  try {
+    const parts: unknown = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
+    if (!Array.isArray(parts) || parts.length !== 3 || !parts.every((part) => typeof part === "string")) return null;
+    const [at, type, id] = parts as string[];
+    if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,6})?$/.test(at) || !Number.isFinite(Date.parse(`${at.replace(" ", "T").slice(0, 19)}Z`))) return null;
+    return { at, type, id };
+  } catch {
+    return null;
+  }
+}
+
+router.get("/community/feed", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const token = await validSession(req, res, req.query.sessionToken);
+    if (!token) return;
+    const limit = pageSize(req.query.limit, 20);
+    const cursor = req.query.before === undefined ? null : decodeCursor(req.query.before);
+    if (req.query.before !== undefined && !cursor) { res.status(400).json({ error: "before is not a valid feed position" }); return; }
+    // The cursor keeps the database's microseconds (UTC), which JS dates would drop.
+    const result = await pool.query(
+      `WITH posts AS (
+         SELECT 'photo' AS type, p.id AS id, p.title, p.caption AS body, p.uploader_name AS author,
+                p.uploader_device_id AS owner, p.object_path, p.created_at
+         FROM congress_photos p WHERE p.conference_id = $1 AND p.hidden = false
+         UNION ALL
+         SELECT 'discussion', d.id::text, d.title, d.body, pr.name, d.session_token, NULL, d.created_at
+         FROM community_discussions d
+         JOIN community_profiles pr ON pr.conference_id = d.conference_id AND pr.session_token = d.session_token
+         WHERE d.conference_id = $1 AND d.hidden = false
+       ), page AS (
+         SELECT * FROM posts
+         WHERE $3::text IS NULL OR (created_at, type, id) < ($3::timestamp AT TIME ZONE 'UTC', $4::text, $5::text)
+         ORDER BY created_at DESC, type DESC, id DESC LIMIT $6
+       )
+       SELECT type, id, title, body, author AS "authorName", (owner = $2) AS "canDelete", created_at AS "createdAt",
+              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') AS at,
+              CASE WHEN type = 'photo' THEN ARRAY[object_path] || ARRAY(
+                SELECT e.object_path FROM community_post_photos e WHERE e.photo_id = page.id ORDER BY e.position
+              ) ELSE ARRAY[]::text[] END AS photos,
+              CASE WHEN type = 'photo'
+                THEN (SELECT COUNT(*)::int FROM congress_photo_likes l WHERE l.photo_id = page.id)
+                ELSE (SELECT COUNT(*)::int FROM community_discussion_likes l WHERE l.discussion_id = page.id::int)
+              END AS likes,
+              CASE WHEN type = 'photo'
+                THEN EXISTS(SELECT 1 FROM congress_photo_likes l WHERE l.photo_id = page.id AND l.device_id = $2)
+                ELSE EXISTS(SELECT 1 FROM community_discussion_likes l WHERE l.discussion_id = page.id::int AND l.session_token = $2)
+              END AS "likedByMe",
+              CASE WHEN type = 'photo'
+                THEN (SELECT COUNT(*)::int FROM community_photo_comments c WHERE c.photo_id = page.id AND c.hidden = false)
+                ELSE (SELECT COUNT(*)::int FROM community_replies r WHERE r.discussion_id = page.id::int AND r.hidden = false)
+              END AS "commentCount"
+       FROM page ORDER BY created_at DESC, type DESC, id DESC`,
+      [req.conferenceId, token, cursor?.at ?? null, cursor?.type ?? null, cursor?.id ?? null, limit + 1],
+    );
+    const rows = result.rows.slice(0, limit);
+    const last = rows[rows.length - 1];
+    res.json({
+      posts: rows.map(({ at: _at, ...post }) => post),
+      nextBefore: result.rows.length > limit && last ? encodeCursor({ at: last.at, type: last.type, id: last.id }) : null,
+    });
+  } catch (err) {
+    req.log.error({ err }, "community feed fetch failed");
+    res.status(500).json({ error: "Failed to fetch the community feed" });
+  }
+});
+
+// Optional text: missing or blank is "", too long or not text is null.
+function optionalString(value: unknown, max: number): string | null {
+  if (value === undefined || value === null) return "";
+  if (typeof value !== "string") return null;
+  const result = value.trim();
+  return result.length <= max ? result : null;
+}
+
+router.post("/community/posts", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { sessionToken, name, title, body, photoIds = [] } = req.body ?? {};
+    const token = await validSession(req, res, sessionToken);
+    if (!token) return;
+    const cleanName = cleanString(name, 50);
+    const cleanTitle = optionalString(title, 120);
+    const cleanBody = optionalString(body, 5000);
+    if (!cleanName || cleanTitle === null || cleanBody === null) {
+      res.status(400).json({ error: "name (1-50) is required; title (up to 120) and body (up to 5000) are optional" }); return;
+    }
+    if (!Array.isArray(photoIds) || photoIds.length > MAX_POST_PHOTOS
+      || photoIds.some((id) => typeof id !== "string" || !id || id.length > 64) || new Set(photoIds).size !== photoIds.length) {
+      res.status(400).json({ error: `A post can have up to ${MAX_POST_PHOTOS} photos` }); return;
+    }
+    if (!cleanBody && photoIds.length === 0) { res.status(400).json({ error: "Write a message or add a photo" }); return; }
+    if (writeLimited(req, token)) { res.status(429).json({ error: "Too many community posts; please try again later" }); return; }
+    await pool.query(
+      `INSERT INTO community_profiles (conference_id, session_token, name) VALUES ($1, $2, $3)
+       ON CONFLICT (conference_id, session_token) DO UPDATE SET name = EXCLUDED.name, updated_at = NOW()`,
+      [req.conferenceId, token, cleanName],
+    );
+    if ((await profileFor(req, token))?.restricted) { res.status(403).json({ error: "Community posting is restricted" }); return; }
+
+    const base = { title: cleanTitle, body: cleanBody, authorName: cleanName, canDelete: true, likes: 0, likedByMe: false, commentCount: 0 };
+    if (photoIds.length === 0) {
+      const created = await pool.query(
+        `INSERT INTO community_discussions (conference_id, session_token, title, body)
+         VALUES ($1, $2, $3, $4) RETURNING id::text, created_at AS "createdAt"`,
+        [req.conferenceId, token, cleanTitle, cleanBody],
+      );
+      res.status(201).json({ post: { ...base, ...created.rows[0], type: "discussion", photos: [] } });
+      return;
+    }
+
+    // One congress_photos row however many photos the post has, so the
+    // leaderboard counts it as one photo against the existing daily limit.
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const uploads = await client.query(
+        `SELECT id, object_path FROM community_post_photos
+         WHERE id = ANY($1::text[]) AND conference_id = $2 AND session_token = $3 AND photo_id IS NULL
+         FOR UPDATE`,
+        [photoIds, req.conferenceId, token],
+      );
+      const paths = new Map<string, string>(uploads.rows.map((row) => [row.id, row.object_path]));
+      if (paths.size !== photoIds.length) {
+        await client.query("ROLLBACK");
+        res.status(409).json({ error: "A photo in this post needs to be uploaded again. Please tap Post again." });
+        return;
+      }
+      const id = Date.now().toString() + Math.random().toString(36).slice(2, 7);
+      const deleteToken = randomUUID();
+      const created = await client.query(
+        `INSERT INTO congress_photos (id, object_path, uploader_name, uploader_device_id, title, caption, delete_token, conference_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING created_at AS "createdAt"`,
+        [id, paths.get(photoIds[0]), cleanName, token, cleanTitle, cleanBody, deleteToken, req.conferenceId],
+      );
+      await client.query("DELETE FROM community_post_photos WHERE id = $1", [photoIds[0]]);
+      for (let position = 1; position < photoIds.length; position += 1) {
+        await client.query("UPDATE community_post_photos SET photo_id = $1, position = $2 WHERE id = $3", [id, position, photoIds[position]]);
+      }
+      await client.query("COMMIT");
+      res.status(201).json({
+        post: { ...base, ...created.rows[0], id, type: "photo", photos: photoIds.map((photoId: string) => paths.get(photoId)) },
+        deleteToken,
+      });
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  } catch (err) {
+    req.log.error({ err }, "community post create failed");
+    res.status(500).json({ error: "Failed to share your post" });
+  }
+});
+
+// Likes on posts without photos. They never earn leaderboard points: only photo
+// likes do, as before (see calculateLeaderboard).
+router.post("/community/discussions/:id/like", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const token = await validSession(req, res, req.body?.sessionToken);
+    if (!token) return;
+    const id = positiveIntegerId(req.params.id);
+    if (id === null) { res.status(400).json({ error: "Discussion id must be a positive integer" }); return; }
+    // Per attendee, not per network: everyone at the venue shares one address.
+    if (limited(likeWindows, `${req.conferenceId}:${token}`, 60, 10 * 60_000)) { res.status(429).json({ error: "Too many like requests. Please slow down." }); return; }
+    if ((await profileFor(req, token))?.restricted) { res.status(403).json({ error: "Community posting is restricted" }); return; }
+    if (!await publicTargetAllowed(req, "discussion", String(id))) { res.status(404).json({ error: "Post not found" }); return; }
+    const removed = await pool.query("DELETE FROM community_discussion_likes WHERE discussion_id = $1 AND session_token = $2", [id, token]);
+    if (!removed.rowCount) {
+      await pool.query("INSERT INTO community_discussion_likes (discussion_id, session_token) VALUES ($1, $2) ON CONFLICT DO NOTHING", [id, token]);
+    }
+    const count = await pool.query("SELECT COUNT(*)::int AS likes FROM community_discussion_likes WHERE discussion_id = $1", [id]);
+    res.json({ id: String(id), likes: count.rows[0].likes, likedByMe: !removed.rowCount });
+  } catch (err) {
+    req.log.error({ err }, "community post like failed");
+    res.status(500).json({ error: "Failed to update like" });
   }
 });
 
@@ -566,8 +764,8 @@ router.get("/community/admin", async (req: Request, res: Response): Promise<void
          WHERE r.conference_id = $1 ORDER BY r.created_at DESC LIMIT 500`,
         [req.conferenceId],
       ),
-      pool.query(`SELECT 'photo' AS type, id, caption AS body, object_path AS "objectPath", uploader_name AS "authorName", uploader_device_id AS "sessionToken", hidden, created_at AS "createdAt" FROM congress_photos WHERE conference_id = $1`, [req.conferenceId]),
-      pool.query(`SELECT 'discussion' AS type, id::text, title || E'\\n' || body AS body, p.name AS "authorName", d.session_token AS "sessionToken", d.hidden, d.created_at AS "createdAt" FROM community_discussions d JOIN community_profiles p ON p.conference_id = d.conference_id AND p.session_token = d.session_token WHERE d.conference_id = $1`, [req.conferenceId]),
+      pool.query(`SELECT 'photo' AS type, id, CONCAT_WS(E'\\n', NULLIF(title, ''), caption) AS body, object_path AS "objectPath", ARRAY(SELECT e.object_path FROM community_post_photos e WHERE e.photo_id = congress_photos.id ORDER BY e.position) AS "extraObjectPaths", uploader_name AS "authorName", uploader_device_id AS "sessionToken", hidden, created_at AS "createdAt" FROM congress_photos WHERE conference_id = $1`, [req.conferenceId]),
+      pool.query(`SELECT 'discussion' AS type, id::text, CONCAT_WS(E'\\n', NULLIF(d.title, ''), d.body) AS body, p.name AS "authorName", d.session_token AS "sessionToken", d.hidden, d.created_at AS "createdAt" FROM community_discussions d JOIN community_profiles p ON p.conference_id = d.conference_id AND p.session_token = d.session_token WHERE d.conference_id = $1`, [req.conferenceId]),
       pool.query(`SELECT 'reply' AS type, id::text, body, p.name AS "authorName", r.session_token AS "sessionToken", r.hidden, r.created_at AS "createdAt" FROM community_replies r JOIN community_profiles p ON p.conference_id = r.conference_id AND p.session_token = r.session_token WHERE r.conference_id = $1`, [req.conferenceId]),
       pool.query(`SELECT 'comment' AS type, id::text, body, p.name AS "authorName", c.session_token AS "sessionToken", c.hidden, c.created_at AS "createdAt" FROM community_photo_comments c JOIN community_profiles p ON p.conference_id = c.conference_id AND p.session_token = c.session_token WHERE c.conference_id = $1`, [req.conferenceId]),
       pool.query(

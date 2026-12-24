@@ -12,6 +12,8 @@ export type CommunityAdminDataContentItem = {
   id: string | number;
   body: string;
   objectPath?: string;
+  /** Other photos of the same post (photo content only) */
+  extraObjectPaths?: string[];
   authorName: string;
   sessionToken: string;
   hidden: boolean;

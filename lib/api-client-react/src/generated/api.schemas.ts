@@ -563,6 +563,54 @@ export interface CommunityDiscussion {
   createdAt: string;
 }
 
+/**
+ * photo = has photos; discussion = message only
+ */
+export type CommunityPostType =
+  (typeof CommunityPostType)[keyof typeof CommunityPostType];
+
+export const CommunityPostType = {
+  photo: "photo",
+  discussion: "discussion",
+} as const;
+
+export interface CommunityPost {
+  /** photo = has photos; discussion = message only */
+  type: CommunityPostType;
+  id: string;
+  /** Empty when the author gave none */
+  title: string;
+  body: string;
+  authorName: string;
+  photos: string[];
+  likes: number;
+  likedByMe: boolean;
+  commentCount: number;
+  canDelete: boolean;
+  createdAt: string;
+}
+
+/**
+ * Needs a body or at least one photo
+ */
+export interface CommunityPostInput {
+  sessionToken: string;
+  /**
+   * @minLength 1
+   * @maxLength 50
+   */
+  name: string;
+  /** @maxLength 120 */
+  title?: string;
+  /** @maxLength 5000 */
+  body?: string;
+  /**
+   * Ids from the multipart upload POST /community/post-photos (not in this spec, like /photos/upload)
+   * @maxItems 6
+   */
+  photoIds?: string[];
+}
+
 export interface CommunityComment {
   id: number;
   body: string;
@@ -734,6 +782,8 @@ export type CommunityAdminDataContentItem = {
   id: string | number;
   body: string;
   objectPath?: string;
+  /** Other photos of the same post (photo content only) */
+  extraObjectPaths?: string[];
   authorName: string;
   sessionToken: string;
   hidden: boolean;
@@ -1202,6 +1252,37 @@ export type GetConferencePhotoObjectParams = {
 export type SaveCommunityProfile200 = {
   name: string;
   restricted: boolean;
+};
+
+export type ListCommunityFeedParams = {
+  sessionToken: CommunitySessionTokenParameter;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * nextBefore of the previous page
+   */
+  before?: string;
+};
+
+export type ListCommunityFeed200 = {
+  posts: CommunityPost[];
+  /** @nullable */
+  nextBefore: string | null;
+};
+
+export type CreateCommunityPost201 = {
+  post: CommunityPost;
+  /** Only for posts with photos */
+  deleteToken?: string;
+};
+
+export type ToggleCommunityDiscussionLike200 = {
+  id: string;
+  likes: number;
+  likedByMe: boolean;
 };
 
 export type ListCommunityDiscussionsParams = {

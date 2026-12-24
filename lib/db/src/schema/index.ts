@@ -107,6 +107,7 @@ export const congressPhotos = pgTable("congress_photos", {
   objectPath: text("object_path").notNull(),
   uploaderName: text("uploader_name").notNull(),
   uploaderDeviceId: text("uploader_device_id").notNull(),
+  title: text("title").notNull().default(""),
   caption: text("caption").notNull().default(""),
   hidden: boolean("hidden").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -146,6 +147,27 @@ export const communityDiscussions = pgTable("community_discussions", {
   hidden: boolean("hidden").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** 2nd, 3rd... photo of a post; photoId is null until the post is shared. */
+export const communityPostPhotos = pgTable("community_post_photos", {
+  id: text("id").primaryKey(),
+  conferenceId: integer("conference_id").notNull(),
+  sessionToken: text("session_token").notNull(),
+  photoId: text("photo_id").references(() => congressPhotos.id, { onDelete: "cascade" }),
+  position: integer("position").notNull().default(0),
+  objectPath: text("object_path").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const communityDiscussionLikes = pgTable(
+  "community_discussion_likes",
+  {
+    discussionId: integer("discussion_id").notNull().references(() => communityDiscussions.id, { onDelete: "cascade" }),
+    sessionToken: text("session_token").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.discussionId, table.sessionToken] })]
+);
 
 export const communityReplies = pgTable("community_replies", {
   id: serial("id").primaryKey(),

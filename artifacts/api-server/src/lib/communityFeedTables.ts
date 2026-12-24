@@ -1,0 +1,37 @@
+import type { Pool } from "pg";
+
+/*
+ * Additive storage for the combined Community feed (app 2.3.0). Nothing that
+ * exists is moved or rewritten:
+ *   - a post without photos is a community_discussions row, as before;
+ *   - a post with photos is ONE congress_photos row (its first photo; the
+ *     message is the caption), as before, so likes, comments, reports,
+ *     moderation and leaderboard scoring all treat it as one photo;
+ *   - community_post_photos holds only the 2nd, 3rd... photo of such a post.
+ *     photo_id is NULL while the author is still writing it.
+ *   - community_discussion_likes: likes on posts without photos (no points).
+ */
+export async function ensureCommunityFeedTables(pool: Pick<Pool, "query">): Promise<void> {
+  await pool.query(`ALTER TABLE congress_photos ADD COLUMN IF NOT EXISTS title TEXT NOT NULL DEFAULT ''`);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS community_post_photos (
+      id            TEXT PRIMARY KEY,
+      conference_id INTEGER NOT NULL,
+      session_token TEXT NOT NULL,
+      photo_id      TEXT REFERENCES congress_photos(id) ON DELETE CASCADE,
+      position      INTEGER NOT NULL DEFAULT 0,
+      object_path   TEXT NOT NULL,
+      created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_community_post_photos_photo ON community_post_photos(photo_id);
+    CREATE INDEX IF NOT EXISTS idx_community_post_photos_path ON community_post_photos(object_path);
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS community_discussion_likes (
+      discussion_id INTEGER NOT NULL REFERENCES community_discussions(id) ON DELETE CASCADE,
+      session_token TEXT NOT NULL,
+      created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (discussion_id, session_token)
+    );
+  `);
+}

@@ -32,6 +32,7 @@ import type {
   CommunityDiscussionInput,
   CommunityLeaderboard,
   CommunityLeaderboardExport,
+  CommunityPostInput,
   CommunityProfileInput,
   CommunityReportInput,
   CommunityReportStatusInput,
@@ -48,6 +49,7 @@ import type {
   ConferenceRow,
   ConferenceUpdate,
   CreateCommunityDiscussion201,
+  CreateCommunityPost201,
   CreateCommunityReply201,
   CreatePhotoComment201,
   ExhibitorEnvelope,
@@ -77,6 +79,8 @@ import type {
   ListCommunityAdminActionsParams,
   ListCommunityDiscussions200,
   ListCommunityDiscussionsParams,
+  ListCommunityFeed200,
+  ListCommunityFeedParams,
   ListPhotoComments200,
   ListPhotoCommentsParams,
   ListRegistrantEvents200,
@@ -108,6 +112,7 @@ import type {
   SpeakerUpdate,
   SponsorBulkInput,
   SponsorList,
+  ToggleCommunityDiscussionLike200,
   UpdateCommunitySettings200,
   UploadUrlRequest,
   UploadUrlResponse,
@@ -2498,6 +2503,280 @@ export const useSaveCommunityProfile = <
   TContext
 > => {
   return useMutation(getSaveCommunityProfileMutationOptions(options));
+};
+
+/**
+ * @summary Photos and discussions together, newest first (app 2.3.0+)
+ */
+export const getListCommunityFeedUrl = (params: ListCommunityFeedParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/community/feed?${stringifiedParams}`
+    : `/api/community/feed`;
+};
+
+export const listCommunityFeed = async (
+  params: ListCommunityFeedParams,
+  options?: RequestInit,
+): Promise<ListCommunityFeed200> => {
+  return customFetch<ListCommunityFeed200>(getListCommunityFeedUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListCommunityFeedQueryKey = (
+  params?: ListCommunityFeedParams,
+) => {
+  return [`/api/community/feed`, ...(params ? [params] : [])] as const;
+};
+
+export const getListCommunityFeedQueryOptions = <
+  TData = Awaited<ReturnType<typeof listCommunityFeed>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ListCommunityFeedParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listCommunityFeed>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListCommunityFeedQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listCommunityFeed>>
+  > = ({ signal }) => listCommunityFeed(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listCommunityFeed>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListCommunityFeedQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listCommunityFeed>>
+>;
+export type ListCommunityFeedQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Photos and discussions together, newest first (app 2.3.0+)
+ */
+
+export function useListCommunityFeed<
+  TData = Awaited<ReturnType<typeof listCommunityFeed>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ListCommunityFeedParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listCommunityFeed>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListCommunityFeedQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Share a post with a message, photos, or both
+ */
+export const getCreateCommunityPostUrl = () => {
+  return `/api/community/posts`;
+};
+
+export const createCommunityPost = async (
+  communityPostInput: CommunityPostInput,
+  options?: RequestInit,
+): Promise<CreateCommunityPost201> => {
+  return customFetch<CreateCommunityPost201>(getCreateCommunityPostUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(communityPostInput),
+  });
+};
+
+export const getCreateCommunityPostMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createCommunityPost>>,
+    TError,
+    { data: BodyType<CommunityPostInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createCommunityPost>>,
+  TError,
+  { data: BodyType<CommunityPostInput> },
+  TContext
+> => {
+  const mutationKey = ["createCommunityPost"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createCommunityPost>>,
+    { data: BodyType<CommunityPostInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createCommunityPost(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateCommunityPostMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createCommunityPost>>
+>;
+export type CreateCommunityPostMutationBody = BodyType<CommunityPostInput>;
+export type CreateCommunityPostMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Share a post with a message, photos, or both
+ */
+export const useCreateCommunityPost = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createCommunityPost>>,
+    TError,
+    { data: BodyType<CommunityPostInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createCommunityPost>>,
+  TError,
+  { data: BodyType<CommunityPostInput> },
+  TContext
+> => {
+  return useMutation(getCreateCommunityPostMutationOptions(options));
+};
+
+/**
+ * @summary Like or unlike a post without photos (earns no points)
+ */
+export const getToggleCommunityDiscussionLikeUrl = (id: number) => {
+  return `/api/community/discussions/${id}/like`;
+};
+
+export const toggleCommunityDiscussionLike = async (
+  id: number,
+  communityDeleteInput: CommunityDeleteInput,
+  options?: RequestInit,
+): Promise<ToggleCommunityDiscussionLike200> => {
+  return customFetch<ToggleCommunityDiscussionLike200>(
+    getToggleCommunityDiscussionLikeUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(communityDeleteInput),
+    },
+  );
+};
+
+export const getToggleCommunityDiscussionLikeMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof toggleCommunityDiscussionLike>>,
+    TError,
+    { id: number; data: BodyType<CommunityDeleteInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof toggleCommunityDiscussionLike>>,
+  TError,
+  { id: number; data: BodyType<CommunityDeleteInput> },
+  TContext
+> => {
+  const mutationKey = ["toggleCommunityDiscussionLike"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof toggleCommunityDiscussionLike>>,
+    { id: number; data: BodyType<CommunityDeleteInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return toggleCommunityDiscussionLike(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ToggleCommunityDiscussionLikeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof toggleCommunityDiscussionLike>>
+>;
+export type ToggleCommunityDiscussionLikeMutationBody =
+  BodyType<CommunityDeleteInput>;
+export type ToggleCommunityDiscussionLikeMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Like or unlike a post without photos (earns no points)
+ */
+export const useToggleCommunityDiscussionLike = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof toggleCommunityDiscussionLike>>,
+    TError,
+    { id: number; data: BodyType<CommunityDeleteInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof toggleCommunityDiscussionLike>>,
+  TError,
+  { id: number; data: BodyType<CommunityDeleteInput> },
+  TContext
+> => {
+  return useMutation(getToggleCommunityDiscussionLikeMutationOptions(options));
 };
 
 export const getListCommunityDiscussionsUrl = (

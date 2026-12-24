@@ -186,6 +186,7 @@ export async function startHarness() {
           const shims = new Map([
             ["../lib/db", dbShimPath],
             ["../lib/objectStorage", externalStubsPath],
+            ["../lib/storageProvider", externalStubsPath],
             ["../lib/googleDrive", externalStubsPath],
             ["../lib/ensureConferences", externalStubsPath],
           ]);

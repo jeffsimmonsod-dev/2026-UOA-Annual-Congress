@@ -22,6 +22,7 @@ import { useColors } from "@/hooks/useColors";
 import { sendPushNotification } from "@/services/pushNotifications";
 
 import conferenceConfig from "@/conference.config";
+import { communityImageUrl } from "@/services/community";
 import { apiFetch, apiFetchWithTimeout, RequestTimeoutError } from "@/services/apiFetch";
 const API_BASE = conferenceConfig.apiBaseUrl || `https://${process.env.EXPO_PUBLIC_DOMAIN}`;
 /** Generous enough for a server cold start, but never an endless spinner. */
@@ -136,7 +137,7 @@ export default function AdminScreen() {
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [expandedAnalyticsId, setExpandedAnalyticsId] = useState<number | null>(null);
 
-  const [adminPhotos, setAdminPhotos] = useState<{ id: string; objectPath: string; uploaderName: string; caption: string; likes: number; createdAt: string }[]>([]);
+  const [adminPhotos, setAdminPhotos] = useState<{ id: string; objectPath: string; uploaderName: string; caption: string; likes: number; photoCount?: number; createdAt: string }[]>([]);
   const [photosLoading, setPhotosLoading] = useState(false);
   const [deletingPhotoId, setDeletingPhotoId] = useState<string | null>(null);
 
@@ -422,10 +423,12 @@ export default function AdminScreen() {
     fetchVotingResults();
   };
 
-  const handleAdminDeletePhoto = (photoId: string, uploaderName: string) => {
+  const handleAdminDeletePhoto = (photoId: string, uploaderName: string, photoCount = 1) => {
     Alert.alert(
       "Remove Photo",
-      `Remove this photo by ${uploaderName}? It will be deleted for everyone immediately.`,
+      photoCount > 1
+        ? `Remove this post by ${uploaderName}, with all ${photoCount} photos? It will be deleted for everyone immediately.`
+        : `Remove this photo by ${uploaderName}? It will be deleted for everyone immediately.`,
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -1394,12 +1397,12 @@ export default function AdminScreen() {
               ) : (
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
                   {adminPhotos.map((photo) => {
-                    const uri = `${API_BASE}/api/storage/objects${photo.objectPath}`;
+                    const uri = communityImageUrl(photo.objectPath);
                     const isDeleting = deletingPhotoId === photo.id;
                     return (
                       <View key={photo.id} style={{ width: "47%", position: "relative" }}>
                         <Image
-                          source={{ uri }}
+                          source={{ uri, headers: { "X-Admin-Pin": verifiedPin } }}
                           style={{ width: "100%", aspectRatio: 1, borderRadius: 8, backgroundColor: colors.muted }}
                           resizeMode="cover"
                         />
@@ -1409,10 +1412,10 @@ export default function AdminScreen() {
                           </Text>
                         ) : null}
                         <Text style={{ color: colors.mutedForeground, fontSize: 10 }} numberOfLines={1}>
-                          {photo.uploaderName}
+                          {photo.uploaderName}{(photo.photoCount ?? 1) > 1 ? ` · ${photo.photoCount} photos` : ""}
                         </Text>
                         <Pressable
-                          onPress={() => handleAdminDeletePhoto(photo.id, photo.uploaderName)}
+                          onPress={() => handleAdminDeletePhoto(photo.id, photo.uploaderName, photo.photoCount)}
                           disabled={isDeleting}
                           style={{
                             position: "absolute", top: 4, right: 4,

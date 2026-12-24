@@ -703,6 +703,89 @@ export const SaveCommunityProfileResponse = zod.object({
   restricted: zod.boolean(),
 });
 
+/**
+ * @summary Photos and discussions together, newest first (app 2.3.0+)
+ */
+export const listCommunityFeedQueryLimitMax = 100;
+
+export const ListCommunityFeedQueryParams = zod.object({
+  sessionToken: zod.coerce.string(),
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(listCommunityFeedQueryLimitMax)
+    .optional(),
+  before: zod.coerce
+    .string()
+    .optional()
+    .describe("nextBefore of the previous page"),
+});
+
+export const ListCommunityFeedResponse = zod.object({
+  posts: zod.array(
+    zod.object({
+      type: zod
+        .enum(["photo", "discussion"])
+        .describe("photo = has photos; discussion = message only"),
+      id: zod.string(),
+      title: zod.string().describe("Empty when the author gave none"),
+      body: zod.string(),
+      authorName: zod.string(),
+      photos: zod.array(zod.string()),
+      likes: zod.number(),
+      likedByMe: zod.boolean(),
+      commentCount: zod.number(),
+      canDelete: zod.boolean(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+  nextBefore: zod.string().nullable(),
+});
+
+/**
+ * @summary Share a post with a message, photos, or both
+ */
+export const createCommunityPostBodyNameMax = 50;
+
+export const createCommunityPostBodyTitleMax = 120;
+
+export const createCommunityPostBodyBodyMax = 5000;
+
+export const createCommunityPostBodyPhotoIdsMax = 6;
+
+export const CreateCommunityPostBody = zod
+  .object({
+    sessionToken: zod.string(),
+    name: zod.string().min(1).max(createCommunityPostBodyNameMax),
+    title: zod.string().max(createCommunityPostBodyTitleMax).optional(),
+    body: zod.string().max(createCommunityPostBodyBodyMax).optional(),
+    photoIds: zod
+      .array(zod.string())
+      .max(createCommunityPostBodyPhotoIdsMax)
+      .optional()
+      .describe(
+        "Ids from the multipart upload POST \/community\/post-photos (not in this spec, like \/photos\/upload)",
+      ),
+  })
+  .describe("Needs a body or at least one photo");
+
+/**
+ * @summary Like or unlike a post without photos (earns no points)
+ */
+export const ToggleCommunityDiscussionLikeParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ToggleCommunityDiscussionLikeBody = zod.object({
+  sessionToken: zod.string(),
+});
+
+export const ToggleCommunityDiscussionLikeResponse = zod.object({
+  id: zod.string(),
+  likes: zod.number(),
+  likedByMe: zod.boolean(),
+});
+
 export const listCommunityDiscussionsQueryLimitMax = 100;
 
 export const listCommunityDiscussionsQueryOffsetMin = 0;
@@ -910,6 +993,10 @@ export const GetCommunityAdminDataResponse = zod.object({
       id: zod.union([zod.string(), zod.number()]),
       body: zod.string(),
       objectPath: zod.string().optional(),
+      extraObjectPaths: zod
+        .array(zod.string())
+        .optional()
+        .describe("Other photos of the same post (photo content only)"),
       authorName: zod.string(),
       sessionToken: zod.string(),
       hidden: zod.boolean(),

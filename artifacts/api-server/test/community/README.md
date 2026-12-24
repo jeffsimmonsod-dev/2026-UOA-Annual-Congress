@@ -27,7 +27,10 @@ Coverage includes:
 - Owner-only deletions and mobile `canDelete` response flags.
 - Public leaderboard privacy and admin response compatibility.
 
-Object storage and Google Drive are stubbed: file transfers and rendered mobile
+- `feed.test.mjs`: the combined feed (2.3.0): merging and paging, posts with a
+  message and/or photos, what older apps see, scoring, moderation, deletion.
+
+Object storage is a local stand-in and Google Drive is stubbed: rendered mobile
 or dashboard interactions are not exercised. The conference middleware is
 replaced with a test header; these checks verify route-level isolation, not
 conference resolution. The fixture DDL represents the relevant database subset,
