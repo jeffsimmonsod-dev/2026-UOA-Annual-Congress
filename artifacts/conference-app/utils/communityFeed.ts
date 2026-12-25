@@ -60,6 +60,54 @@ export function toggledLike(post: FeedPost): FeedPost {
   return { ...post, likedByMe: !post.likedByMe, likes: Math.max(0, post.likes + (post.likedByMe ? -1 : 1)) };
 }
 
+export function countLabel(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+/** Answer of GET /api/community/posts/:type/:id/likes: the likers with a name, and all likes. */
+export interface PostLikes { total: number; likers: { name: string; likedAt: string }[] }
+
+/** Note for likes that can't be listed (made before the person had a profile name), or "". */
+export function unnamedLikesNote({ total, likers }: PostLikes): string {
+  const unnamed = total - likers.length;
+  if (unnamed <= 0) return "";
+  if (!likers.length) return `${countLabel(unnamed, "like")} from people who hadn't added a name.`;
+  return `Plus ${countLabel(unnamed, "earlier like")} from people who hadn't added a name.`;
+}
+
+/** A comment on a post. `parentId` = the top-level comment it answers. */
+export interface PostComment {
+  id: number;
+  body: string;
+  authorName: string;
+  createdAt: string;
+  canDelete: boolean;
+  /** Missing from servers older than threaded replies. */
+  parentId?: number | null;
+}
+
+export interface CommentRow { comment: PostComment; isReply: boolean; replyCount: number }
+
+/** Comments in display order: each top-level comment followed by its replies, oldest first. */
+export function threadComments(comments: PostComment[]): CommentRow[] {
+  const ids = new Set(comments.map((comment) => comment.id));
+  const replies = new Map<number, PostComment[]>();
+  const top: PostComment[] = [];
+  for (const comment of comments) {
+    const parentId = comment.parentId ?? null;
+    // A reply whose comment isn't here still shows, as an ordinary comment.
+    if (parentId === null || parentId === comment.id || !ids.has(parentId)) top.push(comment);
+    else replies.set(parentId, [...(replies.get(parentId) ?? []), comment]);
+  }
+  return top.flatMap((comment) => {
+    const own = replies.get(comment.id) ?? [];
+    return [
+      { comment, isReply: false, replyCount: own.length },
+      ...own.map((reply) => ({ comment: reply, isReply: true, replyCount: 0 })),
+    ];
+  });
+}
+
 /** Rows of photo indexes for a post's grid; `more` = photos not shown (badge on the last tile). */
 export function photoGrid(count: number): { rows: number[][]; more: number } {
   if (count <= 0) return { rows: [], more: 0 };

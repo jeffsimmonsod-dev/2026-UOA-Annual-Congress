@@ -12,6 +12,9 @@ import type { Pool } from "pg";
  *   - community_discussion_likes: likes on posts without photos (no points).
  *   - community_post_keys: which post each "Post" tap created, so a retry after
  *     a lost response gets that post back instead of creating a second one.
+ *   - parent_id on both comment tables: the comment a reply belongs to, always a
+ *     top-level one (one level deep). NULL for ordinary comments. Deleting a
+ *     comment keeps other people's replies: they become ordinary comments.
  */
 export async function ensureCommunityFeedTables(pool: Pick<Pool, "query">): Promise<void> {
   await pool.query(`ALTER TABLE congress_photos ADD COLUMN IF NOT EXISTS title TEXT NOT NULL DEFAULT ''`);
@@ -45,4 +48,10 @@ export async function ensureCommunityFeedTables(pool: Pick<Pool, "query">): Prom
       PRIMARY KEY (conference_id, session_token, client_key)
     );
   `);
+  for (const table of ["community_photo_comments", "community_replies"]) {
+    await pool.query(`
+      ALTER TABLE IF EXISTS ${table}
+        ADD COLUMN IF NOT EXISTS parent_id INTEGER REFERENCES ${table}(id) ON DELETE SET NULL
+    `);
+  }
 }

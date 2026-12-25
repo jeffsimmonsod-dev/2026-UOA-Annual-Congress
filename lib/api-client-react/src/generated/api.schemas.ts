@@ -629,7 +629,20 @@ export interface CommunityComment {
   authorName: string;
   createdAt: string;
   canDelete: boolean;
+  /**
+   * Top-level comment this one answers; null for a top-level comment or when that comment was deleted or hidden
+   * @nullable
+   */
+  parentId: number | null;
 }
+
+export type CommunityCommentInput = CommunityTextInput & {
+  /**
+   * Visible comment of the same post to reply to. Replying to a reply attaches to its top-level comment.
+   * @nullable
+   */
+  parentId?: number | null;
+};
 
 export type CommunityReportInputType =
   (typeof CommunityReportInputType)[keyof typeof CommunityReportInputType];
@@ -1285,6 +1298,20 @@ export type ListCommunityFeed200 = {
   nextBefore: string | null;
 };
 
+export type ListCommunityPostLikesParams = {
+  sessionToken: CommunitySessionTokenParameter;
+};
+
+export type ListCommunityPostLikes200LikersItem = {
+  name: string;
+  likedAt: string;
+};
+
+export type ListCommunityPostLikes200 = {
+  total: number;
+  likers: ListCommunityPostLikes200LikersItem[];
+};
+
 export type ToggleCommunityDiscussionLike200 = {
   id: string;
   likes: number;
@@ -1314,6 +1341,11 @@ export type CreateCommunityDiscussion201 = {
 
 export type GetCommunityDiscussionParams = {
   sessionToken: CommunitySessionTokenParameter;
+  /**
+   * Replies to skip (100 are returned at a time)
+   * @minimum 0
+   */
+  offset?: number;
 };
 
 export type GetCommunityDiscussion200Discussion = CommunityDiscussion & {

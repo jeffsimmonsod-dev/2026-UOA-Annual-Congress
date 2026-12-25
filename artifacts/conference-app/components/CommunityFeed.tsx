@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { confirmDestructiveAction, errorText, PostComments, ReportDialog, showActionError } from "@/components/CommunityFeatures";
+import { LikersSheet } from "@/components/LikersSheet";
 import { PhotoViewer } from "@/components/PhotoViewer";
 import { Avatar, PostCard, type PostActions } from "@/components/PostCard";
 import { pickPostPhotos, PostComposer } from "@/components/PostComposer";
@@ -37,6 +38,7 @@ export function CommunityFeed({ sessionToken, name }: { sessionToken: string | n
   const [pickedPhotos, setPickedPhotos] = useState<string[]>(NO_PHOTOS);
   const [commentsKey, setCommentsKey] = useState<string | null>(null);
   const [reportPost, setReportPost] = useState<FeedPost | null>(null);
+  const [likesPost, setLikesPost] = useState<FeedPost | null>(null);
   const [viewer, setViewer] = useState<{ post: FeedPost; index: number } | null>(null);
   const shownCount = useRef(0);
   const request = useRef(0);
@@ -157,6 +159,7 @@ export function CommunityFeed({ sessionToken, name }: { sessionToken: string | n
     onLike: (post) => { void latest.current.like(post); },
     onDelete: (post) => latest.current.remove(post),
     onComment: (post) => setCommentsKey(postKey(post)),
+    onShowLikes: setLikesPost,
     onReport: setReportPost,
     onOpenPhoto: (post, index) => setViewer({ post, index }),
   }), []);
@@ -164,6 +167,7 @@ export function CommunityFeed({ sessionToken, name }: { sessionToken: string | n
   const commentsPost = commentsKey ? posts.find((post) => postKey(post) === commentsKey) : undefined;
 
   const reportDialog = <ReportDialog visible={!!reportPost} onClose={() => setReportPost(null)} onSubmit={sendReport} />;
+  const likersSheet = <LikersSheet post={likesPost} onClose={() => setLikesPost(null)} />;
   const photoViewer = (
     <PhotoViewer
       photos={viewer?.post.photos ?? NO_PHOTOS}
@@ -239,8 +243,9 @@ export function CommunityFeed({ sessionToken, name }: { sessionToken: string | n
           {/* iOS shows a second sheet only from inside the open one. */}
           {photoViewer}
           {reportDialog}
+          {likersSheet}
         </PostComments>
-      ) : <>{photoViewer}{reportDialog}</>}
+      ) : <>{photoViewer}{reportDialog}{likersSheet}</>}
     </View>
   );
 }

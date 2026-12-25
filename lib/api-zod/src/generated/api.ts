@@ -800,6 +800,28 @@ export const CreateCommunityPostResponse = zod.object({
 });
 
 /**
+ * @summary Who liked a post, newest first
+ */
+export const ListCommunityPostLikesParams = zod.object({
+  type: zod.enum(["photo", "discussion"]),
+  id: zod.coerce.string(),
+});
+
+export const ListCommunityPostLikesQueryParams = zod.object({
+  sessionToken: zod.coerce.string(),
+});
+
+export const ListCommunityPostLikesResponse = zod.object({
+  total: zod.number(),
+  likers: zod.array(
+    zod.object({
+      name: zod.string(),
+      likedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
  * @summary Like or unlike a post without photos (earns no points)
  */
 export const ToggleCommunityDiscussionLikeParams = zod.object({
@@ -868,8 +890,15 @@ export const GetCommunityDiscussionParams = zod.object({
   id: zod.coerce.number(),
 });
 
+export const getCommunityDiscussionQueryOffsetMin = 0;
+
 export const GetCommunityDiscussionQueryParams = zod.object({
   sessionToken: zod.coerce.string(),
+  offset: zod.coerce
+    .number()
+    .min(getCommunityDiscussionQueryOffsetMin)
+    .optional()
+    .describe("Replies to skip (100 are returned at a time)"),
 });
 
 export const GetCommunityDiscussionResponse = zod.object({
@@ -892,6 +921,12 @@ export const GetCommunityDiscussionResponse = zod.object({
             authorName: zod.string(),
             createdAt: zod.coerce.date(),
             canDelete: zod.boolean(),
+            parentId: zod
+              .number()
+              .nullable()
+              .describe(
+                "Top-level comment this one answers; null for a top-level comment or when that comment was deleted or hidden",
+              ),
           }),
         ),
       }),
@@ -902,15 +937,26 @@ export const CreateCommunityReplyParams = zod.object({
   id: zod.coerce.number(),
 });
 
-export const createCommunityReplyBodyNameMax = 50;
+export const createCommunityReplyBodyOneNameMax = 50;
 
-export const createCommunityReplyBodyBodyMax = 3000;
+export const createCommunityReplyBodyOneBodyMax = 3000;
 
-export const CreateCommunityReplyBody = zod.object({
-  sessionToken: zod.string(),
-  name: zod.string().min(1).max(createCommunityReplyBodyNameMax),
-  body: zod.string().min(1).max(createCommunityReplyBodyBodyMax),
-});
+export const CreateCommunityReplyBody = zod
+  .object({
+    sessionToken: zod.string(),
+    name: zod.string().min(1).max(createCommunityReplyBodyOneNameMax),
+    body: zod.string().min(1).max(createCommunityReplyBodyOneBodyMax),
+  })
+  .and(
+    zod.object({
+      parentId: zod
+        .number()
+        .nullish()
+        .describe(
+          "Visible comment of the same post to reply to. Replying to a reply attaches to its top-level comment.",
+        ),
+    }),
+  );
 
 export const ListPhotoCommentsParams = zod.object({
   id: zod.coerce.string(),
@@ -938,6 +984,12 @@ export const ListPhotoCommentsResponse = zod.object({
       authorName: zod.string(),
       createdAt: zod.coerce.date(),
       canDelete: zod.boolean(),
+      parentId: zod
+        .number()
+        .nullable()
+        .describe(
+          "Top-level comment this one answers; null for a top-level comment or when that comment was deleted or hidden",
+        ),
     }),
   ),
 });
@@ -946,15 +998,26 @@ export const CreatePhotoCommentParams = zod.object({
   id: zod.coerce.string(),
 });
 
-export const createPhotoCommentBodyNameMax = 50;
+export const createPhotoCommentBodyOneNameMax = 50;
 
-export const createPhotoCommentBodyBodyMax = 3000;
+export const createPhotoCommentBodyOneBodyMax = 3000;
 
-export const CreatePhotoCommentBody = zod.object({
-  sessionToken: zod.string(),
-  name: zod.string().min(1).max(createPhotoCommentBodyNameMax),
-  body: zod.string().min(1).max(createPhotoCommentBodyBodyMax),
-});
+export const CreatePhotoCommentBody = zod
+  .object({
+    sessionToken: zod.string(),
+    name: zod.string().min(1).max(createPhotoCommentBodyOneNameMax),
+    body: zod.string().min(1).max(createPhotoCommentBodyOneBodyMax),
+  })
+  .and(
+    zod.object({
+      parentId: zod
+        .number()
+        .nullish()
+        .describe(
+          "Visible comment of the same post to reply to. Replying to a reply attaches to its top-level comment.",
+        ),
+    }),
+  );
 
 export const DeleteCommunityContentParams = zod.object({
   type: zod.enum(["comment", "reply", "discussion"]),

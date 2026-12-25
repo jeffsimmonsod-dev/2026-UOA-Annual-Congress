@@ -5,5 +5,6 @@ export * from "./generated/types";
 export {
   GetCommunityDiscussionParams,
   GetConferencePhotoObjectParams,
+  ListCommunityPostLikesParams,
   ListPhotoCommentsParams,
 } from "./generated/api";

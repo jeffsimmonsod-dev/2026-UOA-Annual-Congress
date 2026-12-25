@@ -4,7 +4,11 @@ import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
 import { communityImageUrl } from "@/services/community";
-import { initials, isLongMessage, photoGrid, timeAgo, type FeedPost } from "@/utils/communityFeed";
+import { countLabel, initials, isLongMessage, photoGrid, timeAgo, type FeedPost } from "@/utils/communityFeed";
+
+const LIKE_RED = "#ef4444";
+// Not downward: just below are the Like and Comment buttons.
+const SUMMARY_HIT_SLOP = { top: 10, bottom: 0, left: 10, right: 10 };
 
 export function Avatar({ name }: { name: string }) {
   const colors = useColors();
@@ -43,7 +47,9 @@ function PhotoGrid({ post, onOpen }: { post: FeedPost; onOpen: (index: number) =
 }
 
 export interface PostActions {
+  /** Only toggles your own like. */
   onLike: (post: FeedPost) => void;
+  onShowLikes: (post: FeedPost) => void;
   onComment: (post: FeedPost) => void;
   onReport: (post: FeedPost) => void;
   onDelete: (post: FeedPost) => void;
@@ -57,7 +63,7 @@ export const PostCard = React.memo(function PostCard({
   const colors = useColors();
   const [expanded, setExpanded] = useState(false);
   const shorten = !detail && !expanded && isLongMessage(post.body);
-  const likeColor = post.likedByMe ? "#ef4444" : colors.mutedForeground;
+  const likeColor = post.likedByMe ? LIKE_RED : colors.mutedForeground;
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <View style={styles.top}>
@@ -87,26 +93,30 @@ export const PostCard = React.memo(function PostCard({
         </View>
       )}
       <PhotoGrid post={post} onOpen={(index) => actions.onOpenPhoto(post, index)} />
+      {(post.likes > 0 || post.commentCount > 0) && (
+        <View style={styles.summary}>
+          {post.likes > 0 && (
+            <Pressable onPress={() => actions.onShowLikes(post)} hitSlop={SUMMARY_HIT_SLOP} accessibilityRole="button" accessibilityLabel={`${countLabel(post.likes, "like")}. See who liked this`} style={styles.summaryItem}>
+              <Ionicons name="heart" size={15} color={LIKE_RED} />
+              <Text style={[styles.summaryText, { color: colors.mutedForeground }]}>{countLabel(post.likes, "like")}</Text>
+            </Pressable>
+          )}
+          {post.commentCount > 0 && (
+            <Pressable disabled={detail} onPress={() => actions.onComment(post)} hitSlop={SUMMARY_HIT_SLOP} accessibilityRole={detail ? "text" : "button"} style={[styles.summaryItem, { marginLeft: "auto" }]}>
+              <Text style={[styles.summaryText, { color: colors.mutedForeground }]}>{countLabel(post.commentCount, "comment")}</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
       <View style={[styles.actions, { borderTopColor: colors.border }]}>
-        <Pressable
-          onPress={() => actions.onLike(post)}
-          accessibilityRole="button"
-          accessibilityState={{ selected: post.likedByMe }}
-          accessibilityLabel={`Like, ${post.likes} ${post.likes === 1 ? "like" : "likes"}`}
-          style={styles.action}
-        >
+        <Pressable onPress={() => actions.onLike(post)} accessibilityRole="button" accessibilityState={{ selected: post.likedByMe }} accessibilityLabel="Like" style={styles.action}>
           <Ionicons name={post.likedByMe ? "heart" : "heart-outline"} size={21} color={likeColor} />
-          <Text style={[styles.actionText, { color: likeColor }]}>Like{post.likes > 0 ? ` · ${post.likes}` : ""}</Text>
+          <Text style={[styles.actionText, { color: likeColor }]}>Like</Text>
         </Pressable>
         {!detail && (
-          <Pressable
-            onPress={() => actions.onComment(post)}
-            accessibilityRole="button"
-            accessibilityLabel={`Comment, ${post.commentCount} ${post.commentCount === 1 ? "comment" : "comments"}`}
-            style={styles.action}
-          >
+          <Pressable onPress={() => actions.onComment(post)} accessibilityRole="button" accessibilityLabel="Comment" style={styles.action}>
             <Ionicons name="chatbubble-outline" size={19} color={colors.mutedForeground} />
-            <Text style={[styles.actionText, { color: colors.mutedForeground }]}>Comment{post.commentCount > 0 ? ` · ${post.commentCount}` : ""}</Text>
+            <Text style={[styles.actionText, { color: colors.mutedForeground }]}>Comment</Text>
           </Pressable>
         )}
       </View>
@@ -129,6 +139,9 @@ const styles = StyleSheet.create({
   tile: { flex: 1, overflow: "hidden" },
   more: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center" },
   moreText: { color: "#fff", fontSize: 26, fontWeight: "700" },
+  summary: { flexDirection: "row", alignItems: "center", paddingHorizontal: 14 },
+  summaryItem: { minHeight: 38, flexDirection: "row", alignItems: "center", gap: 6 },
+  summaryText: { fontSize: 13 },
   actions: { flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth },
   action: { flex: 1, minHeight: 46, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7 },
   actionText: { fontSize: 14, fontWeight: "600" },

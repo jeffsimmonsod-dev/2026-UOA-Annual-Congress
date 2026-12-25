@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  appendPage, canSharePost, initials, isLongMessage, isSamePost, newDraftKey, photoGrid, postKey, replacePost, timeAgo, toggledLike,
+  appendPage, canSharePost, countLabel, initials, isLongMessage, isSamePost, newDraftKey, photoGrid, postKey, replacePost, threadComments, timeAgo, toggledLike, unnamedLikesNote,
 } from "../utils/communityFeed.ts";
 
 const post = (id, type = "photo", extra = {}) => ({ type, id, title: "", body: "", authorName: "A", photos: [], likes: 0, likedByMe: false, commentCount: 0, canDelete: false, createdAt: "", ...extra });
@@ -62,4 +62,27 @@ test("a draft edited after its first try went through is noticed", () => {
   assert.equal(isSamePost(shared, { ...draft, body: "Hello!" }), false);
   assert.equal(isSamePost(shared, { ...draft, photos: ["/a"] }), false);
   assert.equal(isSamePost(shared, { ...draft, photos: ["/a", "/c"] }), false);
+});
+
+const comment = (id, parentId) => ({ id, parentId, body: `c${id}`, authorName: "A", createdAt: "", canDelete: false });
+
+test("replies sit right under their comment, in order", () => {
+  const rows = threadComments([comment(1, null), comment(2, null), comment(3, 1), comment(4, 2), comment(5, 1), comment(6, null)]);
+  assert.deepEqual(rows.map((r) => [r.comment.id, r.isReply, r.replyCount]),
+    [[1, false, 2], [3, true, 0], [5, true, 0], [2, false, 1], [4, true, 0], [6, false, 0]]);
+});
+
+test("no comment is ever lost: missing parent, older server, odd data", () => {
+  assert.deepEqual(threadComments([comment(3, 99), comment(4, undefined), comment(5, 5)]).map((r) => [r.comment.id, r.isReply]),
+    [[3, false], [4, false], [5, false]]);
+  assert.deepEqual(threadComments([]), []);
+});
+
+test("like and comment counts, and the note for likes without a name", () => {
+  assert.deepEqual([countLabel(1, "like"), countLabel(2, "comment")], ["1 like", "2 comments"]);
+  const likers = [{ name: "Ana", likedAt: "" }];
+  assert.equal(unnamedLikesNote({ total: 1, likers }), "");
+  assert.equal(unnamedLikesNote({ total: 2, likers }), "Plus 1 earlier like from people who hadn't added a name.");
+  assert.equal(unnamedLikesNote({ total: 3, likers: [] }), "3 likes from people who hadn't added a name.");
+  assert.equal(unnamedLikesNote({ total: 0, likers: [] }), "");
 });

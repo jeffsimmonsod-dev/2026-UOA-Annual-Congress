@@ -8,6 +8,7 @@ import {
   timestamp,
   primaryKey,
   unique,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 export const conferences = pgTable("conferences", {
@@ -187,6 +188,8 @@ export const communityReplies = pgTable("community_replies", {
   id: serial("id").primaryKey(),
   conferenceId: integer("conference_id").notNull(),
   discussionId: integer("discussion_id").notNull().references(() => communityDiscussions.id, { onDelete: "cascade" }),
+  /** Top-level reply this one answers; null for a top-level reply. */
+  parentId: integer("parent_id").references((): AnyPgColumn => communityReplies.id, { onDelete: "set null" }),
   sessionToken: text("session_token").notNull(),
   body: text("body").notNull(),
   hidden: boolean("hidden").notNull().default(false),
@@ -197,6 +200,8 @@ export const communityPhotoComments = pgTable("community_photo_comments", {
   id: serial("id").primaryKey(),
   conferenceId: integer("conference_id").notNull(),
   photoId: text("photo_id").notNull().references(() => congressPhotos.id, { onDelete: "cascade" }),
+  /** Top-level comment this one answers; null for a top-level comment. */
+  parentId: integer("parent_id").references((): AnyPgColumn => communityPhotoComments.id, { onDelete: "set null" }),
   sessionToken: text("session_token").notNull(),
   body: text("body").notNull(),
   hidden: boolean("hidden").notNull().default(false),

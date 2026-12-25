@@ -860,6 +860,40 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/CommunityPostResult" }
 
+  /community/posts/{type}/{id}/likes:
+    get:
+      operationId: listCommunityPostLikes
+      tags: [community]
+      summary: Who liked a post, newest first
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema: { type: string, enum: [photo, discussion] }
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: "#/components/parameters/CommunitySessionToken"
+      responses:
+        "200":
+          description: Likers with a name; total also counts older likes without one
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total, likers]
+                properties:
+                  total: { type: integer }
+                  likers:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, likedAt]
+                      properties:
+                        name: { type: string }
+                        likedAt: { type: string, format: date-time }
+
   /community/discussions/{id}/like:
     post:
       operationId: toggleCommunityDiscussionLike
@@ -941,6 +975,10 @@ paths:
           required: true
           schema: { type: integer }
         - $ref: "#/components/parameters/CommunitySessionToken"
+        - name: offset
+          in: query
+          description: Replies to skip (100 are returned at a time)
+          schema: { type: integer, minimum: 0 }
       responses:
         "200":
           description: Discussion with replies
@@ -979,7 +1017,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/CommunityTextInput" }
+            schema: { $ref: "#/components/schemas/CommunityCommentInput" }
       responses:
         "201":
           description: Created reply
@@ -1031,7 +1069,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/CommunityTextInput" }
+            schema: { $ref: "#/components/schemas/CommunityCommentInput" }
       responses:
         "201":
           description: Created photo comment
@@ -2160,13 +2198,21 @@ components:
 
     CommunityComment:
       type: object
-      required: [id, body, authorName, createdAt, canDelete]
+      required: [id, body, authorName, createdAt, canDelete, parentId]
       properties:
         id: { type: integer }
         body: { type: string }
         authorName: { type: string }
         createdAt: { type: string, format: date-time }
         canDelete: { type: boolean }
+        parentId: { type: [integer, "null"], description: Top-level comment this one answers; null for a top-level comment or when that comment was deleted or hidden }
+
+    CommunityCommentInput:
+      allOf:
+        - $ref: "#/components/schemas/CommunityTextInput"
+        - type: object
+          properties:
+            parentId: { type: [integer, "null"], description: Visible comment of the same post to reply to. Replying to a reply attaches to its top-level comment. }
 
     CommunityReportInput:
       type: object

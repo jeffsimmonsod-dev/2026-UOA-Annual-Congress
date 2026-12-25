@@ -1,9 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Keyboard,
   Modal,
   Platform,
   Pressable,
@@ -18,10 +19,11 @@ import { useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useColors } from "@/hooks/useColors";
-import { sessionRequest, setCommunityProfileName } from "@/services/community";
-import { timeAgo, type FeedPost } from "@/utils/communityFeed";
+import { CommunityRequestError, sessionRequest, setCommunityProfileName } from "@/services/community";
+import { threadComments, timeAgo, type CommentRow, type FeedPost, type PostComment } from "@/utils/communityFeed";
 
-interface CommunityComment { id: string | number; body: string; authorName: string; createdAt: string; canDelete: boolean; }
+/** The server returns comments in pages of this size. */
+const COMMENTS_PAGE = 100;
 
 export function errorText(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong. Please try again.";
@@ -134,7 +136,7 @@ export function PostComments({
     : `/api/community/discussions/${encodeURIComponent(id)}/replies`;
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const [comments, setComments] = useState<CommunityComment[]>([]);
+  const [comments, setComments] = useState<PostComment[]>([]);
   const [body, setBody] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -142,20 +144,30 @@ export function PostComments({
   const [restricted, setRestricted] = useState(false);
   const [error, setError] = useState("");
   const [reportTarget, setReportTarget] = useState<string | null>(null);
+  const [replyTo, setReplyTo] = useState<PostComment | null>(null);
+  const input = useRef<TextInput>(null);
+  const rows = useMemo(() => threadComments(comments), [comments]);
   const canPost = !!name.trim() && !restricted;
 
   const load = useCallback(async () => {
     if (!sessionToken) { setError("Your photo session is not ready. Please try again."); setLoading(false); return; }
     try {
       setError("");
-      let loaded: CommunityComment[];
-      if (type === "photo") {
-        loaded = (await sessionRequest<{ comments?: CommunityComment[] }>(postPath)).comments ?? [];
-      } else {
-        const data = await sessionRequest<{ discussion: { replies?: CommunityComment[] } }>(`/api/community/discussions/${encodeURIComponent(id)}`);
-        loaded = data.discussion.replies ?? [];
+      const loaded: PostComment[] = [];
+      for (;;) {
+        const page = `limit=${COMMENTS_PAGE}&offset=${loaded.length}`;
+        const next = type === "photo"
+          ? (await sessionRequest<{ comments?: PostComment[] }>(`${postPath}?${page}`)).comments ?? []
+          : (await sessionRequest<{ discussion: { replies?: PostComment[] } }>(`/api/community/discussions/${encodeURIComponent(id)}?${page}`)).discussion.replies ?? [];
+        // A server without paging for this post repeats the first page.
+        const known = new Set(loaded.map((comment) => comment.id));
+        const fresh = next.filter((comment) => !known.has(comment.id));
+        loaded.push(...fresh);
+        if (next.length < COMMENTS_PAGE || fresh.length === 0) break;
       }
       setComments(loaded);
+      // The comment being answered was deleted or hidden meanwhile.
+      setReplyTo((current) => (current && loaded.some((comment) => comment.id === current.id) ? current : null));
       return loaded.length;
     } catch (err) { setError(errorText(err)); }
     finally { setLoading(false); setRefreshing(false); }
@@ -179,13 +191,25 @@ export function PostComments({
     if (!sessionToken || !name.trim() || !body.trim()) return;
     setSending(true);
     try {
-      await sessionRequest(postPath, { method: "POST", body: { name: name.trim(), body: body.trim() } });
+      await sessionRequest(postPath, { method: "POST", body: { name: name.trim(), body: body.trim(), ...(replyTo ? { parentId: replyTo.id } : {}) } });
       setBody("");
+      setReplyTo(null);
       await reload();
-    } catch (err) { Alert.alert("Comment not sent", errorText(err)); }
+    } catch (err) {
+      showActionError(replyTo ? "Reply not sent" : "Comment not sent", err);
+      // The text stays; reloading shows whether the comment is still there.
+      if (err instanceof CommunityRequestError && err.status === 404) await reload();
+    }
     finally { setSending(false); }
   };
-  const removeComment = (comment: CommunityComment) => confirmDestructiveAction("Delete comment", "Remove this comment?", async () => {
+  const startReply = (comment: PostComment) => {
+    setReplyTo(comment);
+    // Android: after the back button closes the keyboard the field keeps focus,
+    // and focusing it again would not reopen the keyboard.
+    if (input.current?.isFocused() && !Keyboard.isVisible()) input.current.blur();
+    setTimeout(() => input.current?.focus(), 50);
+  };
+  const removeComment = ({ comment, replyCount }: CommentRow) => confirmDestructiveAction("Delete comment", replyCount > 0 ? "Remove this comment? Replies to it will stay." : "Remove this comment?", async () => {
       try {
         await sessionRequest(`/api/community/${entity}/${encodeURIComponent(comment.id)}`, { method: "DELETE" });
         await reload();
@@ -200,39 +224,57 @@ export function PostComments({
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" style={[styles.screen, { backgroundColor: colors.background, paddingTop: Platform.OS === "web" ? 67 : insets.top }]}>
         <View style={[styles.navHeader, { borderBottomColor: colors.border }]}>
-          <Pressable onPress={onClose} style={styles.navSide}><Ionicons name="chevron-back" size={25} color={colors.primary} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onClose} style={styles.navSide}><Ionicons name="chevron-back" size={25} color={colors.primary} /></Pressable>
           <Text style={[styles.navTitle, { color: colors.foreground }]}>Comments</Text>
-          <Pressable onPress={() => { setRefreshing(true); load(); }} style={styles.navSide}><Ionicons name="refresh" size={20} color={colors.primary} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Refresh comments" onPress={() => { setRefreshing(true); void reload(); }} style={styles.navSide}><Ionicons name="refresh" size={20} color={colors.primary} /></Pressable>
         </View>
         {restricted && <Text style={[styles.restrictionBanner, { color: colors.destructive ?? colors.primary, backgroundColor: colors.muted }]}>Your community account is restricted. You can read comments but cannot post.</Text>}
         {!name.trim() && <Text style={[styles.restrictionBanner, { color: colors.mutedForeground, backgroundColor: colors.muted }]}>Complete your attendee profile to join the conversation.</Text>}
         {!!error && <Text style={[styles.errorText, { color: colors.destructive ?? "#b42318" }]}>{error}</Text>}
         <FlatList
-          data={comments}
-          keyExtractor={(item) => String(item.id)}
+          data={rows}
+          keyExtractor={({ comment }) => String(comment.id)}
           keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={colors.primary} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void reload(); }} tintColor={colors.primary} />}
           contentContainerStyle={{ padding: 16, paddingBottom: 16, flexGrow: 1 }}
           ListHeaderComponent={header}
           ListEmptyComponent={loading ? <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} /> : <Text style={[styles.emptyMessage, { color: colors.mutedForeground }]}>No comments yet. Start the conversation.</Text>}
-          renderItem={({ item }) => (
-            <View style={[styles.commentCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <View style={styles.commentTop}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.author, { color: colors.foreground }]}>{item.authorName}</Text>
-                  <Text style={[styles.time, { color: colors.mutedForeground }]}>{timeAgo(item.createdAt)}</Text>
+          renderItem={({ item }) => {
+            const { comment, isReply } = item;
+            const kind = isReply ? "reply" : "comment";
+            return (
+              <View style={isReply ? [styles.replyRow, { borderLeftColor: colors.border }] : undefined}>
+                <View style={[styles.commentCard, isReply && styles.replyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <View style={styles.commentTop}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.author, { color: colors.foreground }]}>{comment.authorName}</Text>
+                      <Text style={[styles.time, { color: colors.mutedForeground }]}>{timeAgo(comment.createdAt)}</Text>
+                    </View>
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Report ${kind}`} hitSlop={8} onPress={() => setReportTarget(String(comment.id))}><Ionicons name="flag-outline" size={19} color={colors.mutedForeground} /></Pressable>
+                    {comment.canDelete && <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${kind}`} hitSlop={8} onPress={() => removeComment(item)}><Ionicons name="trash-outline" size={18} color={colors.mutedForeground} /></Pressable>}
+                  </View>
+                  <Text style={[styles.bodyText, { color: colors.foreground }]}>{comment.body}</Text>
+                  {canPost && (
+                    <Pressable onPress={() => startReply(comment)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Reply to ${comment.authorName}`} style={styles.replyButton}>
+                      <Ionicons name="arrow-undo-outline" size={15} color={colors.primary} />
+                      <Text style={[styles.replyButtonText, { color: colors.primary }]}>Reply</Text>
+                    </Pressable>
+                  )}
                 </View>
-                <Pressable accessibilityLabel="Report comment" hitSlop={8} onPress={() => setReportTarget(String(item.id))}><Ionicons name="flag-outline" size={19} color={colors.mutedForeground} /></Pressable>
-                {item.canDelete && <Pressable accessibilityLabel="Delete comment" hitSlop={8} onPress={() => removeComment(item)}><Ionicons name="trash-outline" size={18} color={colors.mutedForeground} /></Pressable>}
               </View>
-              <Text style={[styles.bodyText, { color: colors.foreground }]}>{item.body}</Text>
-            </View>
-          )}
+            );
+          }}
         />
+        {replyTo && canPost && (
+          <View style={[styles.replyBar, { backgroundColor: colors.muted, borderTopColor: colors.border }]}>
+            <Text numberOfLines={1} style={[styles.replyBarText, { color: colors.mutedForeground }]}>Replying to <Text style={{ color: colors.foreground, fontWeight: "700" }}>{replyTo.authorName}</Text></Text>
+            <Pressable onPress={() => setReplyTo(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cancel reply"><Ionicons name="close" size={20} color={colors.mutedForeground} /></Pressable>
+          </View>
+        )}
         <View style={[styles.composer, { borderTopColor: colors.border, paddingBottom: Platform.OS === "web" ? 34 : insets.bottom + 10, backgroundColor: colors.background }]}>
-          <TextInput value={body} onChangeText={setBody} maxLength={1000} multiline editable={canPost} placeholder={restricted ? "Posting is currently unavailable" : !name.trim() ? "Profile name required to comment" : "Add a comment"} placeholderTextColor={colors.mutedForeground} style={[styles.input, styles.commentInput, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.border }]} />
-          <Pressable accessibilityRole="button" accessibilityLabel="Send comment" disabled={sending || !canPost || !body.trim()} onPress={submit} style={[styles.sendButton, { backgroundColor: colors.primary, opacity: sending || !canPost || !body.trim() ? 0.5 : 1 }]}><Ionicons name="send" size={18} color="#fff" /></Pressable>
+          <TextInput ref={input} value={body} onChangeText={setBody} maxLength={1000} multiline editable={canPost} placeholder={restricted ? "Posting is currently unavailable" : !name.trim() ? "Profile name required to comment" : replyTo ? "Write a reply" : "Add a comment"} placeholderTextColor={colors.mutedForeground} style={[styles.input, styles.commentInput, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.border }]} />
+          <Pressable accessibilityRole="button" accessibilityLabel={replyTo ? "Send reply" : "Send comment"} disabled={sending || !canPost || !body.trim()} onPress={submit} style={[styles.sendButton, { backgroundColor: colors.primary, opacity: sending || !canPost || !body.trim() ? 0.5 : 1 }]}><Ionicons name="send" size={18} color="#fff" /></Pressable>
         </View>
         <ReportDialog visible={!!reportTarget} onClose={() => setReportTarget(null)} onSubmit={sendReport} />
         {children}
@@ -360,6 +402,12 @@ const styles = StyleSheet.create({
   errorText: { marginHorizontal: 16, marginTop: 10, fontSize: 13, lineHeight: 19 },
   emptyMessage: { textAlign: "center", padding: 26, fontSize: 14, lineHeight: 20 },
   commentCard: { borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 10, gap: 9 },
+  replyRow: { marginLeft: 14, paddingLeft: 12, borderLeftWidth: 2 },
+  replyCard: { padding: 12, gap: 7 },
+  replyButton: { flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "flex-start", minHeight: 24 },
+  replyButtonText: { fontSize: 13, fontWeight: "600" },
+  replyBar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 9, borderTopWidth: StyleSheet.hairlineWidth },
+  replyBarText: { flex: 1, fontSize: 13 },
   commentTop: { flexDirection: "row", alignItems: "center", gap: 14 },
   author: { fontSize: 14, fontWeight: "700" },
   time: { fontSize: 12, marginTop: 3 },

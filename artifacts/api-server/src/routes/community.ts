@@ -149,6 +149,61 @@ async function publicTargetAllowed(req: Request, type: CommunityType, id: string
   return found.rows.length > 0;
 }
 
+type CommentThread = { table: "community_photo_comments" | "community_replies"; postColumn: "photo_id" | "discussion_id" };
+const PHOTO_COMMENTS: CommentThread = { table: "community_photo_comments", postColumn: "photo_id" };
+const DISCUSSION_REPLIES: CommentThread = { table: "community_replies", postColumn: "discussion_id" };
+
+const COMMENT_GONE = "The comment you replied to is no longer available";
+
+/** Optional parentId of a new comment: null when absent, undefined when not a valid id. */
+function optionalParentId(value: unknown): number | null | undefined {
+  if (value === undefined || value === null) return null;
+  return typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 2_147_483_647 ? value : undefined;
+}
+
+/**
+ * Adds a comment to a post. A reply must answer a visible comment of the same
+ * post and conference (else null), and threads are one level deep: answering a
+ * reply attaches to that reply's top-level comment.
+ */
+async function insertComment(
+  req: Request, { table, postColumn }: CommentThread, postId: string | number, token: string, body: string, parentId: number | null,
+): Promise<{ id: number; body: string; createdAt: Date; parentId: number | null } | null> {
+  let threadId: number | null = null;
+  // What the app is told: null while the top-level comment is hidden (see below).
+  let shownParentId: number | null = null;
+  if (parentId !== null) {
+    const parent = await pool.query(
+      `SELECT COALESCE(c.parent_id, c.id) AS "threadId", COALESCE(top.hidden, false) AS "topHidden"
+       FROM ${table} c LEFT JOIN ${table} top ON top.id = c.parent_id
+       WHERE c.id = $1 AND c.${postColumn} = $2 AND c.conference_id = $3 AND c.hidden = false`,
+      [parentId, postId, req.conferenceId],
+    );
+    if (!parent.rows[0]) return null;
+    threadId = parent.rows[0].threadId;
+    shownParentId = parent.rows[0].topHidden ? null : threadId;
+  }
+  try {
+    const result = await pool.query(
+      `INSERT INTO ${table} (conference_id, ${postColumn}, session_token, body, parent_id)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id, body, created_at AS "createdAt"`,
+      [req.conferenceId, postId, token, body, threadId],
+    );
+    return { ...result.rows[0], parentId: shownParentId };
+  } catch (err) {
+    // The comment was deleted between the check and the insert.
+    if (threadId !== null && (err as { code?: string }).code === "23503") return null;
+    throw err;
+  }
+}
+
+// Replies stay when their comment is deleted or hidden, and are then listed as
+// ordinary comments (parentId null), so nobody loses their words or points.
+// Restoring a hidden comment puts its replies back under it.
+function visibleParentSql({ table }: CommentThread, alias: string): string {
+  return `(SELECT parent.id FROM ${table} parent WHERE parent.id = ${alias}.parent_id AND parent.hidden = false) AS "parentId"`;
+}
+
 router.post("/community/profile", async (req: Request, res: Response): Promise<void> => {
   try {
     const token = await validSession(req, res, req.body?.sessionToken);
@@ -214,12 +269,13 @@ router.get("/community/discussions/:id", async (req: Request, res: Response): Pr
     );
     if (!discussion.rows[0]) { res.status(404).json({ error: "Discussion not found" }); return; }
     const replies = await pool.query(
-      `SELECT r.id, r.body, p.name AS "authorName", r.created_at AS "createdAt", (r.session_token = $3) AS "canDelete"
+      `SELECT r.id, r.body, p.name AS "authorName", r.created_at AS "createdAt", (r.session_token = $3) AS "canDelete",
+              ${visibleParentSql(DISCUSSION_REPLIES, "r")}
        FROM community_replies r
        JOIN community_profiles p ON p.conference_id = r.conference_id AND p.session_token = r.session_token
        WHERE r.discussion_id = $1 AND r.conference_id = $2 AND r.hidden = false
-       ORDER BY r.created_at, r.id LIMIT 100`,
-      [numericId, req.conferenceId, token],
+       ORDER BY r.created_at, r.id LIMIT 100 OFFSET $4`,
+      [numericId, req.conferenceId, token, Math.max(0, Number.parseInt(String(req.query.offset ?? "0"), 10) || 0)],
     );
     res.json({ discussion: { ...discussion.rows[0], replies: replies.rows } });
   } catch (err) {
@@ -264,13 +320,14 @@ router.post("/community/discussions/:id/replies", async (req: Request, res: Resp
     const cleanName = cleanString(name, 50);
     const cleanBody = cleanString(body, 3000);
     if (!cleanName || !cleanBody) { res.status(400).json({ error: "name (1-50) and body (1-3000) are required" }); return; }
+    const parentId = optionalParentId(req.body?.parentId);
+    if (parentId === undefined) { res.status(400).json({ error: "parentId must be a comment id" }); return; }
     if (writeLimited(req, token)) { res.status(429).json({ error: "Too many community posts; please try again later" }); return; }
-    const parentId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-    const numericParentId = positiveIntegerId(parentId);
-    if (numericParentId === null) { res.status(400).json({ error: "Discussion id must be a positive integer" }); return; }
+    const numericId = positiveIntegerId(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
+    if (numericId === null) { res.status(400).json({ error: "Discussion id must be a positive integer" }); return; }
     const visible = await pool.query(
       `SELECT 1 FROM community_discussions d WHERE d.id = $1 AND d.conference_id = $2 AND d.hidden = false`,
-      [numericParentId, req.conferenceId],
+      [numericId, req.conferenceId],
     );
     if (!visible.rowCount) { res.status(404).json({ error: "Discussion not found" }); return; }
     await pool.query(
@@ -279,12 +336,9 @@ router.post("/community/discussions/:id/replies", async (req: Request, res: Resp
       [req.conferenceId, token, cleanName],
     );
     if ((await profileFor(req, token))?.restricted) { res.status(403).json({ error: "Community posting is restricted" }); return; }
-    const result = await pool.query(
-      `INSERT INTO community_replies (conference_id, discussion_id, session_token, body)
-       VALUES ($1, $2, $3, $4) RETURNING id, body, created_at AS "createdAt"`,
-      [req.conferenceId, numericParentId, token, cleanBody],
-    );
-    res.status(201).json({ reply: { ...result.rows[0], authorName: cleanName, canDelete: true } });
+    const reply = await insertComment(req, DISCUSSION_REPLIES, numericId, token, cleanBody, parentId);
+    if (!reply) { res.status(404).json({ error: COMMENT_GONE }); return; }
+    res.status(201).json({ reply: { ...reply, authorName: cleanName, canDelete: true } });
   } catch (err) {
     req.log.error({ err }, "community reply create failed");
     res.status(500).json({ error: "Failed to create reply" });
@@ -298,7 +352,8 @@ router.get("/community/photos/:id/comments", async (req: Request, res: Response)
     const photoId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
     if (!await publicTargetAllowed(req, "photo", photoId)) { res.status(404).json({ error: "Photo not found" }); return; }
     const result = await pool.query(
-      `SELECT c.id, c.body, p.name AS "authorName", c.created_at AS "createdAt", (c.session_token = $3) AS "canDelete"
+      `SELECT c.id, c.body, p.name AS "authorName", c.created_at AS "createdAt", (c.session_token = $3) AS "canDelete",
+              ${visibleParentSql(PHOTO_COMMENTS, "c")}
        FROM community_photo_comments c
        JOIN community_profiles p ON p.conference_id = c.conference_id AND p.session_token = c.session_token
        WHERE c.photo_id = $1 AND c.conference_id = $2 AND c.hidden = false
@@ -320,6 +375,8 @@ router.post("/community/photos/:id/comments", async (req: Request, res: Response
     const cleanName = cleanString(name, 50);
     const cleanBody = cleanString(body, 3000);
     if (!cleanName || !cleanBody) { res.status(400).json({ error: "name (1-50) and body (1-3000) are required" }); return; }
+    const parentId = optionalParentId(req.body?.parentId);
+    if (parentId === undefined) { res.status(400).json({ error: "parentId must be a comment id" }); return; }
     if (writeLimited(req, token)) { res.status(429).json({ error: "Too many community posts; please try again later" }); return; }
     const photoId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
     if (!await publicTargetAllowed(req, "photo", photoId)) { res.status(404).json({ error: "Photo not found" }); return; }
@@ -329,12 +386,9 @@ router.post("/community/photos/:id/comments", async (req: Request, res: Response
       [req.conferenceId, token, cleanName],
     );
     if ((await profileFor(req, token))?.restricted) { res.status(403).json({ error: "Community posting is restricted" }); return; }
-    const result = await pool.query(
-      `INSERT INTO community_photo_comments (conference_id, photo_id, session_token, body)
-       VALUES ($1, $2, $3, $4) RETURNING id, body, created_at AS "createdAt"`,
-      [req.conferenceId, photoId, token, cleanBody],
-    );
-    res.status(201).json({ comment: { ...result.rows[0], authorName: cleanName, canDelete: true } });
+    const comment = await insertComment(req, PHOTO_COMMENTS, photoId, token, cleanBody, parentId);
+    if (!comment) { res.status(404).json({ error: COMMENT_GONE }); return; }
+    res.status(201).json({ comment: { ...comment, authorName: cleanName, canDelete: true } });
   } catch (err) {
     req.log.error({ err }, "photo comment create failed");
     res.status(500).json({ error: "Failed to create photo comment" });
@@ -554,6 +608,33 @@ router.post("/community/posts", async (req: Request, res: Response): Promise<voi
   } catch (err) {
     req.log.error({ err }, "community post create failed");
     res.status(500).json({ error: "Failed to share your post" });
+  }
+});
+
+// Who liked a post, newest first. Older apps let people like a photo before
+// they had a community profile: those count in `total` but have no name to show.
+router.get("/community/posts/:type/:id/likes", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const token = await validSession(req, res, req.query.sessionToken);
+    if (!token) return;
+    const type = String(req.params.type);
+    const id = String(req.params.id);
+    if (type !== "photo" && type !== "discussion") { res.status(400).json({ error: "type must be photo or discussion" }); return; }
+    if (!await publicTargetAllowed(req, type, id)) { res.status(404).json({ error: "Post not found" }); return; }
+    const likes = type === "photo"
+      ? "SELECT device_id AS token, created_at FROM congress_photo_likes WHERE photo_id = $2"
+      : "SELECT session_token AS token, created_at FROM community_discussion_likes WHERE discussion_id = $2::int";
+    const result = await pool.query<{ name: string | null; likedAt: Date }>(
+      `SELECT NULLIF(BTRIM(p.name), '') AS name, l.created_at AS "likedAt"
+       FROM (${likes}) l
+       LEFT JOIN community_profiles p ON p.conference_id = $1 AND p.session_token = l.token
+       ORDER BY l.created_at DESC, l.token`,
+      [req.conferenceId, id],
+    );
+    res.json({ total: result.rows.length, likers: result.rows.filter((row) => row.name) });
+  } catch (err) {
+    req.log.error({ err }, "community post likers fetch failed");
+    res.status(500).json({ error: "Failed to load who liked this post" });
   }
 });
 

@@ -29,6 +29,8 @@ Coverage includes:
 
 - `feed.test.mjs`: the combined feed (2.3.0): merging and paging, posts with a
   message and/or photos, what older apps see, scoring, moderation, deletion.
+- `likes-and-threads.test.mjs`: the liked-by list and one-level replies, for both
+  kinds of post: names, conference limits, parent rules, delete, hide, restore.
 - `retry-and-limits.test.mjs`: a retried post is not created twice; like,
   Community session and exhibit hall registration limits.
 
