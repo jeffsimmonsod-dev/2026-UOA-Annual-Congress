@@ -563,13 +563,86 @@ export interface CommunityDiscussion {
   createdAt: string;
 }
 
+/**
+ * photo = has photos; discussion = message only
+ */
+export type CommunityPostType =
+  (typeof CommunityPostType)[keyof typeof CommunityPostType];
+
+export const CommunityPostType = {
+  photo: "photo",
+  discussion: "discussion",
+} as const;
+
+export interface CommunityPost {
+  /** photo = has photos; discussion = message only */
+  type: CommunityPostType;
+  id: string;
+  /** Empty when the author gave none */
+  title: string;
+  body: string;
+  authorName: string;
+  photos: string[];
+  likes: number;
+  likedByMe: boolean;
+  commentCount: number;
+  canDelete: boolean;
+  createdAt: string;
+}
+
+export interface CommunityPostResult {
+  post: CommunityPost;
+  /** Only for posts with photos */
+  deleteToken?: string;
+}
+
+/**
+ * Needs a body or at least one photo
+ */
+export interface CommunityPostInput {
+  sessionToken: string;
+  /**
+   * @minLength 1
+   * @maxLength 50
+   */
+  name: string;
+  /** @maxLength 120 */
+  title?: string;
+  /** @maxLength 5000 */
+  body?: string;
+  /**
+   * Ids from the multipart upload POST /community/post-photos (not in this spec, like /photos/upload)
+   * @maxItems 6
+   */
+  photoIds?: string[];
+  /**
+   * Made by the app once per draft. Sending it again returns the post it created (200) instead of a second one.
+   * @minLength 8
+   * @maxLength 64
+   */
+  clientKey?: string;
+}
+
 export interface CommunityComment {
   id: number;
   body: string;
   authorName: string;
   createdAt: string;
   canDelete: boolean;
+  /**
+   * Top-level comment this one answers; null for a top-level comment or when that comment was deleted or hidden
+   * @nullable
+   */
+  parentId: number | null;
 }
+
+export type CommunityCommentInput = CommunityTextInput & {
+  /**
+   * Visible comment of the same post to reply to. Replying to a reply attaches to its top-level comment.
+   * @nullable
+   */
+  parentId?: number | null;
+};
 
 export type CommunityReportInputType =
   (typeof CommunityReportInputType)[keyof typeof CommunityReportInputType];
@@ -734,6 +807,8 @@ export type CommunityAdminDataContentItem = {
   id: string | number;
   body: string;
   objectPath?: string;
+  /** Other photos of the same post (photo content only) */
+  extraObjectPaths?: string[];
   authorName: string;
   sessionToken: string;
   hidden: boolean;
@@ -1204,6 +1279,45 @@ export type SaveCommunityProfile200 = {
   restricted: boolean;
 };
 
+export type ListCommunityFeedParams = {
+  sessionToken: CommunitySessionTokenParameter;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * nextBefore of the previous page
+   */
+  before?: string;
+};
+
+export type ListCommunityFeed200 = {
+  posts: CommunityPost[];
+  /** @nullable */
+  nextBefore: string | null;
+};
+
+export type ListCommunityPostLikesParams = {
+  sessionToken: CommunitySessionTokenParameter;
+};
+
+export type ListCommunityPostLikes200LikersItem = {
+  name: string;
+  likedAt: string;
+};
+
+export type ListCommunityPostLikes200 = {
+  total: number;
+  likers: ListCommunityPostLikes200LikersItem[];
+};
+
+export type ToggleCommunityDiscussionLike200 = {
+  id: string;
+  likes: number;
+  likedByMe: boolean;
+};
+
 export type ListCommunityDiscussionsParams = {
   sessionToken: CommunitySessionTokenParameter;
   /**
@@ -1227,6 +1341,11 @@ export type CreateCommunityDiscussion201 = {
 
 export type GetCommunityDiscussionParams = {
   sessionToken: CommunitySessionTokenParameter;
+  /**
+   * Replies to skip (100 are returned at a time)
+   * @minimum 0
+   */
+  offset?: number;
 };
 
 export type GetCommunityDiscussion200Discussion = CommunityDiscussion & {

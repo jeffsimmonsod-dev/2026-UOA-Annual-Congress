@@ -1,10 +1,10 @@
 import React from "react";
 import { Image, StyleSheet } from "react-native";
 
-export default function ZoomableImage({ uri }: { uri: string }) {
+export default function ZoomableImage({ uri, headers }: { uri: string; headers?: Record<string, string> }) {
   return (
     <Image
-      source={{ uri }}
+      source={{ uri, headers }}
       style={styles.fsImage}
       resizeMode="contain"
     />

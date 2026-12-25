@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { pool } from "../lib/db";
 import { logger } from "../lib/logger";
 import { checkAdminPin, clientIp, requireAdmin, safeEqual, sendAdminFailure } from "../lib/adminAuth";
-import { SlidingWindowLimiter } from "../lib/rateLimit";
+import { envInt, SlidingWindowLimiter } from "../lib/rateLimit";
 import {
   checkReceipts,
   ensurePushTables,
@@ -26,7 +26,9 @@ const schedulerMode = pushSchedulerModeFromEnv();
 if (schedulerMode === "regular") startInProcessScheduler();
 else if (schedulerMode === "quiet") startQuietScheduler();
 
-const registerLimiter = new SlidingWindowLimiter(120, 10 * 60 * 1000);
+// Per conference + network address: phones sign up on every app launch, and the
+// whole venue shares one address (raised from 120 by Jarf, Dec 24, 2026).
+const registerLimiter = new SlidingWindowLimiter(envInt("PUSH_REGISTRATIONS_PER_IP_PER_10_MIN", 1000), 10 * 60 * 1000);
 setInterval(() => registerLimiter.prune(), 5 * 60 * 1000).unref();
 
 async function conferenceExists(id: number): Promise<boolean> {

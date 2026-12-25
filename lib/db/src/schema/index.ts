@@ -8,6 +8,7 @@ import {
   timestamp,
   primaryKey,
   unique,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 export const conferences = pgTable("conferences", {
@@ -107,6 +108,7 @@ export const congressPhotos = pgTable("congress_photos", {
   objectPath: text("object_path").notNull(),
   uploaderName: text("uploader_name").notNull(),
   uploaderDeviceId: text("uploader_device_id").notNull(),
+  title: text("title").notNull().default(""),
   caption: text("caption").notNull().default(""),
   hidden: boolean("hidden").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -147,10 +149,47 @@ export const communityDiscussions = pgTable("community_discussions", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** 2nd, 3rd... photo of a post; photoId is null until the post is shared. */
+export const communityPostPhotos = pgTable("community_post_photos", {
+  id: text("id").primaryKey(),
+  conferenceId: integer("conference_id").notNull(),
+  sessionToken: text("session_token").notNull(),
+  photoId: text("photo_id").references(() => congressPhotos.id, { onDelete: "cascade" }),
+  position: integer("position").notNull().default(0),
+  objectPath: text("object_path").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const communityDiscussionLikes = pgTable(
+  "community_discussion_likes",
+  {
+    discussionId: integer("discussion_id").notNull().references(() => communityDiscussions.id, { onDelete: "cascade" }),
+    sessionToken: text("session_token").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.discussionId, table.sessionToken] })]
+);
+
+/** The post each "Post" tap created, so a retried tap doesn't create a second one. */
+export const communityPostKeys = pgTable(
+  "community_post_keys",
+  {
+    conferenceId: integer("conference_id").notNull(),
+    sessionToken: text("session_token").notNull(),
+    clientKey: text("client_key").notNull(),
+    postType: text("post_type").notNull(),
+    postId: text("post_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.conferenceId, table.sessionToken, table.clientKey] })]
+);
+
 export const communityReplies = pgTable("community_replies", {
   id: serial("id").primaryKey(),
   conferenceId: integer("conference_id").notNull(),
   discussionId: integer("discussion_id").notNull().references(() => communityDiscussions.id, { onDelete: "cascade" }),
+  /** Top-level reply this one answers; null for a top-level reply. */
+  parentId: integer("parent_id").references((): AnyPgColumn => communityReplies.id, { onDelete: "set null" }),
   sessionToken: text("session_token").notNull(),
   body: text("body").notNull(),
   hidden: boolean("hidden").notNull().default(false),
@@ -161,6 +200,8 @@ export const communityPhotoComments = pgTable("community_photo_comments", {
   id: serial("id").primaryKey(),
   conferenceId: integer("conference_id").notNull(),
   photoId: text("photo_id").notNull().references(() => congressPhotos.id, { onDelete: "cascade" }),
+  /** Top-level comment this one answers; null for a top-level comment. */
+  parentId: integer("parent_id").references((): AnyPgColumn => communityPhotoComments.id, { onDelete: "set null" }),
   sessionToken: text("session_token").notNull(),
   body: text("body").notNull(),
   hidden: boolean("hidden").notNull().default(false),

@@ -703,6 +703,141 @@ export const SaveCommunityProfileResponse = zod.object({
   restricted: zod.boolean(),
 });
 
+/**
+ * @summary Photos and discussions together, newest first (app 2.3.0+)
+ */
+export const listCommunityFeedQueryLimitMax = 100;
+
+export const ListCommunityFeedQueryParams = zod.object({
+  sessionToken: zod.coerce.string(),
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(listCommunityFeedQueryLimitMax)
+    .optional(),
+  before: zod.coerce
+    .string()
+    .optional()
+    .describe("nextBefore of the previous page"),
+});
+
+export const ListCommunityFeedResponse = zod.object({
+  posts: zod.array(
+    zod.object({
+      type: zod
+        .enum(["photo", "discussion"])
+        .describe("photo = has photos; discussion = message only"),
+      id: zod.string(),
+      title: zod.string().describe("Empty when the author gave none"),
+      body: zod.string(),
+      authorName: zod.string(),
+      photos: zod.array(zod.string()),
+      likes: zod.number(),
+      likedByMe: zod.boolean(),
+      commentCount: zod.number(),
+      canDelete: zod.boolean(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+  nextBefore: zod.string().nullable(),
+});
+
+/**
+ * @summary Share a post with a message, photos, or both
+ */
+export const createCommunityPostBodyNameMax = 50;
+
+export const createCommunityPostBodyTitleMax = 120;
+
+export const createCommunityPostBodyBodyMax = 5000;
+
+export const createCommunityPostBodyPhotoIdsMax = 6;
+
+export const createCommunityPostBodyClientKeyMin = 8;
+export const createCommunityPostBodyClientKeyMax = 64;
+
+export const CreateCommunityPostBody = zod
+  .object({
+    sessionToken: zod.string(),
+    name: zod.string().min(1).max(createCommunityPostBodyNameMax),
+    title: zod.string().max(createCommunityPostBodyTitleMax).optional(),
+    body: zod.string().max(createCommunityPostBodyBodyMax).optional(),
+    photoIds: zod
+      .array(zod.string())
+      .max(createCommunityPostBodyPhotoIdsMax)
+      .optional()
+      .describe(
+        "Ids from the multipart upload POST \/community\/post-photos (not in this spec, like \/photos\/upload)",
+      ),
+    clientKey: zod
+      .string()
+      .min(createCommunityPostBodyClientKeyMin)
+      .max(createCommunityPostBodyClientKeyMax)
+      .optional()
+      .describe(
+        "Made by the app once per draft. Sending it again returns the post it created (200) instead of a second one.",
+      ),
+  })
+  .describe("Needs a body or at least one photo");
+
+export const CreateCommunityPostResponse = zod.object({
+  post: zod.object({
+    type: zod
+      .enum(["photo", "discussion"])
+      .describe("photo = has photos; discussion = message only"),
+    id: zod.string(),
+    title: zod.string().describe("Empty when the author gave none"),
+    body: zod.string(),
+    authorName: zod.string(),
+    photos: zod.array(zod.string()),
+    likes: zod.number(),
+    likedByMe: zod.boolean(),
+    commentCount: zod.number(),
+    canDelete: zod.boolean(),
+    createdAt: zod.coerce.date(),
+  }),
+  deleteToken: zod.string().optional().describe("Only for posts with photos"),
+});
+
+/**
+ * @summary Who liked a post, newest first
+ */
+export const ListCommunityPostLikesParams = zod.object({
+  type: zod.enum(["photo", "discussion"]),
+  id: zod.coerce.string(),
+});
+
+export const ListCommunityPostLikesQueryParams = zod.object({
+  sessionToken: zod.coerce.string(),
+});
+
+export const ListCommunityPostLikesResponse = zod.object({
+  total: zod.number(),
+  likers: zod.array(
+    zod.object({
+      name: zod.string(),
+      likedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Like or unlike a post without photos (earns no points)
+ */
+export const ToggleCommunityDiscussionLikeParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ToggleCommunityDiscussionLikeBody = zod.object({
+  sessionToken: zod.string(),
+});
+
+export const ToggleCommunityDiscussionLikeResponse = zod.object({
+  id: zod.string(),
+  likes: zod.number(),
+  likedByMe: zod.boolean(),
+});
+
 export const listCommunityDiscussionsQueryLimitMax = 100;
 
 export const listCommunityDiscussionsQueryOffsetMin = 0;
@@ -755,8 +890,15 @@ export const GetCommunityDiscussionParams = zod.object({
   id: zod.coerce.number(),
 });
 
+export const getCommunityDiscussionQueryOffsetMin = 0;
+
 export const GetCommunityDiscussionQueryParams = zod.object({
   sessionToken: zod.coerce.string(),
+  offset: zod.coerce
+    .number()
+    .min(getCommunityDiscussionQueryOffsetMin)
+    .optional()
+    .describe("Replies to skip (100 are returned at a time)"),
 });
 
 export const GetCommunityDiscussionResponse = zod.object({
@@ -779,6 +921,12 @@ export const GetCommunityDiscussionResponse = zod.object({
             authorName: zod.string(),
             createdAt: zod.coerce.date(),
             canDelete: zod.boolean(),
+            parentId: zod
+              .number()
+              .nullable()
+              .describe(
+                "Top-level comment this one answers; null for a top-level comment or when that comment was deleted or hidden",
+              ),
           }),
         ),
       }),
@@ -789,15 +937,26 @@ export const CreateCommunityReplyParams = zod.object({
   id: zod.coerce.number(),
 });
 
-export const createCommunityReplyBodyNameMax = 50;
+export const createCommunityReplyBodyOneNameMax = 50;
 
-export const createCommunityReplyBodyBodyMax = 3000;
+export const createCommunityReplyBodyOneBodyMax = 3000;
 
-export const CreateCommunityReplyBody = zod.object({
-  sessionToken: zod.string(),
-  name: zod.string().min(1).max(createCommunityReplyBodyNameMax),
-  body: zod.string().min(1).max(createCommunityReplyBodyBodyMax),
-});
+export const CreateCommunityReplyBody = zod
+  .object({
+    sessionToken: zod.string(),
+    name: zod.string().min(1).max(createCommunityReplyBodyOneNameMax),
+    body: zod.string().min(1).max(createCommunityReplyBodyOneBodyMax),
+  })
+  .and(
+    zod.object({
+      parentId: zod
+        .number()
+        .nullish()
+        .describe(
+          "Visible comment of the same post to reply to. Replying to a reply attaches to its top-level comment.",
+        ),
+    }),
+  );
 
 export const ListPhotoCommentsParams = zod.object({
   id: zod.coerce.string(),
@@ -825,6 +984,12 @@ export const ListPhotoCommentsResponse = zod.object({
       authorName: zod.string(),
       createdAt: zod.coerce.date(),
       canDelete: zod.boolean(),
+      parentId: zod
+        .number()
+        .nullable()
+        .describe(
+          "Top-level comment this one answers; null for a top-level comment or when that comment was deleted or hidden",
+        ),
     }),
   ),
 });
@@ -833,15 +998,26 @@ export const CreatePhotoCommentParams = zod.object({
   id: zod.coerce.string(),
 });
 
-export const createPhotoCommentBodyNameMax = 50;
+export const createPhotoCommentBodyOneNameMax = 50;
 
-export const createPhotoCommentBodyBodyMax = 3000;
+export const createPhotoCommentBodyOneBodyMax = 3000;
 
-export const CreatePhotoCommentBody = zod.object({
-  sessionToken: zod.string(),
-  name: zod.string().min(1).max(createPhotoCommentBodyNameMax),
-  body: zod.string().min(1).max(createPhotoCommentBodyBodyMax),
-});
+export const CreatePhotoCommentBody = zod
+  .object({
+    sessionToken: zod.string(),
+    name: zod.string().min(1).max(createPhotoCommentBodyOneNameMax),
+    body: zod.string().min(1).max(createPhotoCommentBodyOneBodyMax),
+  })
+  .and(
+    zod.object({
+      parentId: zod
+        .number()
+        .nullish()
+        .describe(
+          "Visible comment of the same post to reply to. Replying to a reply attaches to its top-level comment.",
+        ),
+    }),
+  );
 
 export const DeleteCommunityContentParams = zod.object({
   type: zod.enum(["comment", "reply", "discussion"]),
@@ -910,6 +1086,10 @@ export const GetCommunityAdminDataResponse = zod.object({
       id: zod.union([zod.string(), zod.number()]),
       body: zod.string(),
       objectPath: zod.string().optional(),
+      extraObjectPaths: zod
+        .array(zod.string())
+        .optional()
+        .describe("Other photos of the same post (photo content only)"),
       authorName: zod.string(),
       sessionToken: zod.string(),
       hidden: zod.boolean(),

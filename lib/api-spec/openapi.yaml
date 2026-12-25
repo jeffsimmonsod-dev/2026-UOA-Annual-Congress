@@ -808,6 +808,120 @@ paths:
                   name: { type: string }
                   restricted: { type: boolean }
 
+  /community/feed:
+    get:
+      operationId: listCommunityFeed
+      tags: [community]
+      summary: Photos and discussions together, newest first (app 2.3.0+)
+      parameters:
+        - $ref: "#/components/parameters/CommunitySessionToken"
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100 }
+        - name: before
+          in: query
+          description: nextBefore of the previous page
+          schema: { type: string }
+      responses:
+        "200":
+          description: One page of posts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [posts, nextBefore]
+                properties:
+                  posts:
+                    type: array
+                    items: { $ref: "#/components/schemas/CommunityPost" }
+                  nextBefore: { type: [string, "null"] }
+
+  /community/posts:
+    post:
+      operationId: createCommunityPost
+      tags: [community]
+      summary: Share a post with a message, photos, or both
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CommunityPostInput" }
+      responses:
+        "200":
+          description: Already shared by an earlier try with the same clientKey; the original post
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommunityPostResult" }
+        "410":
+          description: Shared by an earlier try and deleted since
+        "201":
+          description: Shared post
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommunityPostResult" }
+
+  /community/posts/{type}/{id}/likes:
+    get:
+      operationId: listCommunityPostLikes
+      tags: [community]
+      summary: Who liked a post, newest first
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema: { type: string, enum: [photo, discussion] }
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: "#/components/parameters/CommunitySessionToken"
+      responses:
+        "200":
+          description: Likers with a name; total also counts older likes without one
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total, likers]
+                properties:
+                  total: { type: integer }
+                  likers:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, likedAt]
+                      properties:
+                        name: { type: string }
+                        likedAt: { type: string, format: date-time }
+
+  /community/discussions/{id}/like:
+    post:
+      operationId: toggleCommunityDiscussionLike
+      tags: [community]
+      summary: Like or unlike a post without photos (earns no points)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CommunityDeleteInput" }
+      responses:
+        "200":
+          description: Like count after the change
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, likes, likedByMe]
+                properties:
+                  id: { type: string }
+                  likes: { type: integer }
+                  likedByMe: { type: boolean }
+
   /community/discussions:
     get:
       operationId: listCommunityDiscussions
@@ -861,6 +975,10 @@ paths:
           required: true
           schema: { type: integer }
         - $ref: "#/components/parameters/CommunitySessionToken"
+        - name: offset
+          in: query
+          description: Replies to skip (100 are returned at a time)
+          schema: { type: integer, minimum: 0 }
       responses:
         "200":
           description: Discussion with replies
@@ -899,7 +1017,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/CommunityTextInput" }
+            schema: { $ref: "#/components/schemas/CommunityCommentInput" }
       responses:
         "201":
           description: Created reply
@@ -951,7 +1069,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/CommunityTextInput" }
+            schema: { $ref: "#/components/schemas/CommunityCommentInput" }
       responses:
         "201":
           description: Created photo comment
@@ -2043,15 +2161,58 @@ components:
         replyCount: { type: integer }
         createdAt: { type: string, format: date-time }
 
+    CommunityPost:
+      type: object
+      required: [type, id, title, body, authorName, photos, likes, likedByMe, commentCount, canDelete, createdAt]
+      properties:
+        type: { type: string, enum: [photo, discussion], description: "photo = has photos; discussion = message only" }
+        id: { type: string }
+        title: { type: string, description: Empty when the author gave none }
+        body: { type: string }
+        authorName: { type: string }
+        photos: { type: array, items: { type: string } }
+        likes: { type: integer }
+        likedByMe: { type: boolean }
+        commentCount: { type: integer }
+        canDelete: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    CommunityPostResult:
+      type: object
+      required: [post]
+      properties:
+        post: { $ref: "#/components/schemas/CommunityPost" }
+        deleteToken: { type: string, description: Only for posts with photos }
+
+    CommunityPostInput:
+      type: object
+      required: [sessionToken, name]
+      description: Needs a body or at least one photo
+      properties:
+        sessionToken: { type: string }
+        name: { type: string, minLength: 1, maxLength: 50 }
+        title: { type: string, maxLength: 120 }
+        body: { type: string, maxLength: 5000 }
+        photoIds: { type: array, maxItems: 6, items: { type: string }, description: "Ids from the multipart upload POST /community/post-photos (not in this spec, like /photos/upload)" }
+        clientKey: { type: string, minLength: 8, maxLength: 64, description: "Made by the app once per draft. Sending it again returns the post it created (200) instead of a second one." }
+
     CommunityComment:
       type: object
-      required: [id, body, authorName, createdAt, canDelete]
+      required: [id, body, authorName, createdAt, canDelete, parentId]
       properties:
         id: { type: integer }
         body: { type: string }
         authorName: { type: string }
         createdAt: { type: string, format: date-time }
         canDelete: { type: boolean }
+        parentId: { type: [integer, "null"], description: Top-level comment this one answers; null for a top-level comment or when that comment was deleted or hidden }
+
+    CommunityCommentInput:
+      allOf:
+        - $ref: "#/components/schemas/CommunityTextInput"
+        - type: object
+          properties:
+            parentId: { type: [integer, "null"], description: Visible comment of the same post to reply to. Replying to a reply attaches to its top-level comment. }
 
     CommunityReportInput:
       type: object
@@ -2172,6 +2333,10 @@ components:
               id: { type: [string, integer] }
               body: { type: string }
               objectPath: { type: string }
+              extraObjectPaths:
+                type: array
+                description: Other photos of the same post (photo content only)
+                items: { type: string }
               authorName: { type: string }
               sessionToken: { type: string }
               hidden: { type: boolean }

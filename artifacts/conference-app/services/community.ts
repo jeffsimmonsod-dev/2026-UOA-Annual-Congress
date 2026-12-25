@@ -1,4 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as FileSystem from "expo-file-system/legacy";
+import { Platform } from "react-native";
 import conferenceConfig from "@/conference.config";
 import { apiFetch } from "@/services/apiFetch";
 
@@ -160,5 +162,50 @@ export function sessionRequest<T>(
       return rawCommunityRequest<T>(`${path}${separator}sessionToken=${encodeURIComponent(sessionToken)}`);
     }
     return rawCommunityRequest<T>(path, jsonRequest(method, { ...(options.body ?? {}), sessionToken }));
+  });
+}
+
+/** Address of a community photo. The conference goes in the link because image views send no headers. */
+export function communityImageUrl(objectPath: string): string {
+  return `${API_BASE}/api/storage${objectPath}${objectPath.includes("?") ? "&" : "?"}conferenceId=${encodeURIComponent(String(conferenceConfig.conferenceId))}`;
+}
+
+export interface PostUpload { id: string; objectPath: string }
+
+/**
+ * Uploads one photo for a post being written. It
+ * stays private until POST /api/community/posts shares the post.
+ */
+export function uploadPostPhoto(uri: string): Promise<PostUpload> {
+  // withPhotoSession retries once with a new token if the server rejected the stored one.
+  return withPhotoSession(async (sessionToken) => {
+    const url = `${API_BASE}/api/community/post-photos`;
+    let status: number;
+    let text: string;
+    if (Platform.OS === "web") {
+      const form = new FormData();
+      form.append("sessionToken", sessionToken);
+      form.append("photo", await (await fetch(uri)).blob(), "photo.jpg");
+      const response = await apiFetch(url, { method: "POST", body: form });
+      status = response.status;
+      text = await response.text();
+    } else {
+      // Native: FileSystem.uploadAsync is the reliable multipart upload on phones.
+      const result = await FileSystem.uploadAsync(url, uri, {
+        fieldName: "photo",
+        httpMethod: "POST",
+        uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+        headers: { "X-Conference-Id": String(conferenceConfig.conferenceId) },
+        parameters: { sessionToken },
+      });
+      status = result.status;
+      text = result.body;
+    }
+    let payload: { id?: unknown; objectPath?: unknown; error?: unknown } = {};
+    try { payload = JSON.parse(text || "{}"); } catch { /* not JSON */ }
+    if (status < 200 || status >= 300 || typeof payload.id !== "string" || typeof payload.objectPath !== "string") {
+      throw new CommunityRequestError(String(payload.error || `Upload failed (${status})`), status);
+    }
+    return { id: payload.id, objectPath: payload.objectPath };
   });
 }
