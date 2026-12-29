@@ -9,4 +9,9 @@ import type { CommunitySessionTokenParameter } from "./communitySessionTokenPara
 
 export type GetCommunityDiscussionParams = {
   sessionToken: CommunitySessionTokenParameter;
+  /**
+   * Replies to skip (100 are returned at a time)
+   * @minimum 0
+   */
+  offset?: number;
 };

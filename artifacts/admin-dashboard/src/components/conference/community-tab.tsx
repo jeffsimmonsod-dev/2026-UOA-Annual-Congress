@@ -65,7 +65,7 @@ function ContentPreview({ item, conferenceId, pin }: { item: CommunityContent; c
         {item.hidden && <Badge variant="secondary">Hidden</Badge>}
       </div>
       {(item.body || !item.objectPath) && <p className="whitespace-pre-wrap break-words leading-relaxed">{item.body || "No text content"}</p>}
-      {item.objectPath && <AdminPhotoPreview objectPath={item.objectPath} conferenceId={conferenceId} pin={pin} alt={`Photo posted by ${item.authorName || "an attendee"}`} />}
+      {[item.objectPath, ...(item.extraObjectPaths ?? [])].map(path => path && <AdminPhotoPreview key={path} objectPath={path} conferenceId={conferenceId} pin={pin} alt={`Photo posted by ${item.authorName || "an attendee"}`} />)}
     </div>
   );
 }

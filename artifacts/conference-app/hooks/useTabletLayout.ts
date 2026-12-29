@@ -12,7 +12,5 @@ export function useTabletLayout() {
     alignSelf: "center" as const,
   };
 
-  const numPhotoColumns = isTablet ? 4 : 2;
-
-  return { isTablet, contentStyle, numPhotoColumns };
+  return { isTablet, contentStyle };
 }

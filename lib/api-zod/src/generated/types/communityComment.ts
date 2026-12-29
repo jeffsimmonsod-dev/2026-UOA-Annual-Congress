@@ -12,4 +12,9 @@ export interface CommunityComment {
   authorName: string;
   createdAt: Date;
   canDelete: boolean;
+  /**
+   * Top-level comment this one answers; null for a top-level comment or when that comment was deleted or hidden
+   * @nullable
+   */
+  parentId: number | null;
 }

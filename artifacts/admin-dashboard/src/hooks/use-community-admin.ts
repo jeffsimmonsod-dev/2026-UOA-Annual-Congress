@@ -17,6 +17,8 @@ export interface CommunityContent {
   authorName: string;
   sessionToken: string;
   objectPath?: string | null;
+  /** Other photos of the same post (app 2.3.0+). */
+  extraObjectPaths?: string[];
   hidden: boolean;
   createdAt: string;
 }

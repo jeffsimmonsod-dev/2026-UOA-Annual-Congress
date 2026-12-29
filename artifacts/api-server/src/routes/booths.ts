@@ -7,9 +7,10 @@ import { envInt } from "../lib/rateLimit";
 const router = Router();
 
 // Conference wifi puts many attendees behind one IP, so this stays fairly
-// generous; it mainly stops one person scripting thousands of passports.
+// generous (the whole venue can register in the same hour); it mainly stops
+// one person scripting thousands of passports.
 // Counted per conference + IP. Override with ATTENDEE_REGISTRATIONS_PER_IP_PER_HOUR.
-const MAX_REGISTRATIONS_PER_IP_PER_HOUR = envInt("ATTENDEE_REGISTRATIONS_PER_IP_PER_HOUR", 200);
+const MAX_REGISTRATIONS_PER_IP_PER_HOUR = envInt("ATTENDEE_REGISTRATIONS_PER_IP_PER_HOUR", 1000);
 const SCAN_CODE_TTL_SECONDS = 30;
 
 // Velocity limit on *new* booth stamps per attendee. Walking the hall takes

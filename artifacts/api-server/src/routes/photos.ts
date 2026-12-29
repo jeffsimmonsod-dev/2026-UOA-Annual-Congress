@@ -1,4 +1,4 @@
-import { Router, type Request, type Response } from "express";
+import { Router, type NextFunction, type Request, type Response } from "express";
 import { Readable } from "stream";
 import { randomUUID } from "crypto";
 import multer from "multer";
@@ -9,6 +9,8 @@ import { pool } from "../lib/db";
 import { checkAdminPin, clientIp, hasAdminAccess, requireAdmin, sendAdminFailure } from "../lib/adminAuth";
 import { ensureConferencesTable } from "../lib/ensureConferences";
 import { findServableObject } from "../lib/storageObjectAccess";
+import { envInt } from "../lib/rateLimit";
+import { ensureCommunityFeedTables } from "../lib/communityFeedTables";
 
 const router = Router();
 // Replit Object Storage unless OBJECT_STORAGE_PROVIDER=s3 (Cloudflare R2); same /objects/... paths either way.
@@ -111,16 +113,25 @@ async function ensureTables() {
   await pool.query(`
     UPDATE congress_photos SET delete_token = gen_random_uuid()::text WHERE delete_token IS NULL;
   `);
+  await ensureCommunityFeedTables(pool);
 }
 
 ensureTables().catch(console.error);
+
+// App versions before 2.3.0 show only a caption, so a post's title is folded
+// into it (and long messages are shortened for their two-line cards).
+const LEGACY_CAPTION_MAX = 300;
+function legacyCaption(title: unknown, caption: unknown): string {
+  const text = [title, caption].filter((part) => typeof part === "string" && part).join("\n");
+  return text.length > LEGACY_CAPTION_MAX ? `${text.slice(0, LEGACY_CAPTION_MAX - 1)}…` : text;
+}
 
 function photoToJSON(row: any, deviceId?: string) {
   return {
     id: row.id,
     objectPath: row.object_path,
     uploaderName: row.uploader_name,
-    caption: row.caption,
+    caption: legacyCaption(row.title, row.caption),
     hidden: row.hidden === true,
     likes: parseInt(row.likes ?? "0", 10),
     likedByMe: deviceId ? (row.liked_by_me === true || row.liked_by_me === "true") : false,
@@ -160,9 +171,13 @@ setInterval(() => {
 // Issue a new server-generated session token
 // Rate-limited: max 30 sessions per IP per hour to prevent Sybil identity farming
 // while allowing conference NAT environments where many users share an IP
+const MAX_SESSIONS_PER_IP_PER_HOUR = envInt("COMMUNITY_SESSIONS_PER_IP_PER_HOUR", 1000);
+
 router.post("/photos/session", async (req: Request, res: Response) => {
   const ip = `${req.conferenceId}:${clientIp(req)}`;
-  if (isRateLimited(`session:${ip}`, 30, 3_600_000)) {
+  // No attendee is known yet, so this can only count per network. The whole
+  // venue shares one address: it must fit everyone's first visit in one hour.
+  if (isRateLimited(`session:${ip}`, MAX_SESSIONS_PER_IP_PER_HOUR, 3_600_000)) {
     res.status(429).json({ error: "Too many session requests. Please try again later." });
     return;
   }
@@ -179,7 +194,107 @@ router.post("/photos/session", async (req: Request, res: Response) => {
   }
 });
 
+/** Puts an image in object storage and returns its internal "/objects/..." path. */
+async function storeImage(
+  buffer: Buffer,
+  mime: string,
+  log: Request["log"],
+): Promise<{ objectPath: string } | { status: number; error: string }> {
+  const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+  const u = new URL(uploadURL);
+  const rawUrl = `${u.protocol}//${u.host}${u.pathname}`;
+  // Upload with the server-detected MIME type
+  const putResp = await fetch(uploadURL, {
+    method: "PUT",
+    headers: { "Content-Type": mime },
+    body: buffer,
+  });
+  if (!putResp.ok) return { status: 502, error: `GCS upload failed: ${putResp.status}` };
+  const objectPath = objectStorageService.normalizeObjectEntityPath(rawUrl);
+  if (!objectPath.startsWith("/objects/")) {
+    log.error({ rawUrl, objectPath }, "photo upload path normalization failed");
+    return { status: 500, error: "Upload failed" };
+  }
+  return { objectPath };
+}
+
+/** Community posting check shared by the feed's photo upload: session, then restriction. */
+async function postingRefusal(conferenceId: number, sessionToken: string): Promise<string | null> {
+  const session = await pool.query(
+    `SELECT 1 FROM congress_sessions WHERE session_token = $1 AND conference_id = $2 LIMIT 1`,
+    [sessionToken, conferenceId],
+  );
+  if (session.rows.length === 0) return "Invalid session token";
+  const profile = await pool.query(
+    `SELECT restricted FROM community_profiles WHERE conference_id = $1 AND session_token = $2`,
+    [conferenceId, sessionToken],
+  );
+  return profile.rows[0]?.restricted ? "Community posting is restricted" : null;
+}
+
+// Photos uploaded for a post that was never shared are removed after a day.
+async function removeAbandonedPostPhotos(conferenceId: number, log: Request["log"]) {
+  const abandoned = await pool.query(
+    `DELETE FROM community_post_photos
+     WHERE conference_id = $1 AND photo_id IS NULL AND created_at < NOW() - INTERVAL '24 hours'
+     RETURNING object_path`,
+    [conferenceId],
+  );
+  for (const row of abandoned.rows) await removeStoredFiles(row.object_path, null, log);
+}
+
+/*
+ * Feed step 1 (app 2.3.0+): upload one photo for a post being written. Nobody
+ * can see it until POST /community/posts attaches it, so a post with several
+ * photos appears all at once or not at all.
+ */
+router.post(
+  "/community/post-photos",
+  (req: Request, res: Response, next: NextFunction) => {
+    upload.single("photo")(req, res, (err: unknown) => {
+      if (!err) { next(); return; }
+      if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+        res.status(413).json({ error: "That photo is too large (10 MB maximum). Please choose another." });
+        return;
+      }
+      res.status(400).json({ error: "The photo could not be read. Please try again." });
+    });
+  },
+  async (req: Request, res: Response) => {
+    const sessionToken = req.body?.sessionToken;
+    if (typeof sessionToken !== "string" || !sessionToken) {
+      res.status(400).json({ error: "sessionToken required" });
+      return;
+    }
+    if (!req.file) { res.status(400).json({ error: "photo file is required" }); return; }
+    try {
+      const refusal = await postingRefusal(req.conferenceId, sessionToken);
+      if (refusal) { res.status(403).json({ error: refusal }); return; }
+      if (isRateLimited(`post-photo:${sessionToken}`, 40, 10 * 60_000)) {
+        res.status(429).json({ error: "Too many photo uploads. Please try again later." });
+        return;
+      }
+      const mime = detectMimeFromMagicBytes(req.file.buffer);
+      if (!mime) { res.status(400).json({ error: "File content does not match a supported image format" }); return; }
+      const stored = await storeImage(req.file.buffer, mime, req.log);
+      if ("error" in stored) { res.status(stored.status).json({ error: stored.error }); return; }
+      const id = randomUUID();
+      await pool.query(
+        `INSERT INTO community_post_photos (id, conference_id, session_token, object_path) VALUES ($1, $2, $3, $4)`,
+        [id, req.conferenceId, sessionToken, stored.objectPath],
+      );
+      res.status(201).json({ id, objectPath: stored.objectPath });
+      void removeAbandonedPostPhotos(req.conferenceId, req.log)
+        .catch((err) => req.log.error({ err }, "abandoned post photo cleanup failed"));
+    } catch (err) {
+      req.log.error({ err }, "post photo upload error");
+      res.status(500).json({ error: "Upload failed" });
+    }
+  },
+);
+
 // Upload image through server → GCS, register in DB, return photo
+// (app versions before 2.3.0; newer ones use /community/post-photos + /community/posts)
 router.post("/photos/upload", upload.single("photo"), async (req: Request, res: Response) => {
   const { uploaderName, caption, sessionToken } = req.body as {
     uploaderName?: string;
@@ -240,30 +355,12 @@ router.post("/photos/upload", upload.single("photo"), async (req: Request, res: 
   }
 
   try {
-    // Get a private upload path
-    const uploadURL = await objectStorageService.getObjectEntityUploadURL();
-    const u = new URL(uploadURL);
-    const rawGcsUrl = `${u.protocol}//${u.host}${u.pathname}`;
-
-    // Upload the image buffer to GCS using the signed URL; use server-detected MIME type
-    const putResp = await fetch(uploadURL, {
-      method: "PUT",
-      headers: { "Content-Type": detectedMime },
-      body: req.file.buffer,
-    });
-
-    if (!putResp.ok) {
-      res.status(502).json({ error: `GCS upload failed: ${putResp.status}` });
+    const stored = await storeImage(req.file.buffer, detectedMime, req.log);
+    if ("error" in stored) {
+      res.status(stored.status).json({ error: stored.error });
       return;
     }
-
-    // Normalize the GCS URL to the internal object path
-    const objectPath = objectStorageService.normalizeObjectEntityPath(rawGcsUrl);
-    if (!objectPath.startsWith("/objects/")) {
-      req.log.error({ rawGcsUrl, objectPath }, "photo upload path normalization failed");
-      res.status(500).json({ error: "Upload failed" });
-      return;
-    }
+    const { objectPath } = stored;
 
     const id = Date.now().toString() + Math.random().toString(36).slice(2, 7);
     const deleteToken = randomUUID();
@@ -360,12 +457,6 @@ router.post("/photos/:id/like", async (req: Request, res: Response) => {
     res.status(400).json({ error: "sessionToken required" });
     return;
   }
-  // Rate-limit like operations: max 60 per IP per 10 minutes
-  const ip = `${req.conferenceId}:${clientIp(req)}`;
-  if (isRateLimited(`like:${ip}`, 60, 600_000)) {
-    res.status(429).json({ error: "Too many like requests. Please slow down." });
-    return;
-  }
   try {
     // Validate the session token was issued by this server for this conference
     const sessionCheck = await pool.query(
@@ -374,6 +465,12 @@ router.post("/photos/:id/like", async (req: Request, res: Response) => {
     );
     if (sessionCheck.rows.length === 0) {
       res.status(403).json({ error: "Invalid session token" });
+      return;
+    }
+    // Per attendee, not per network (everyone at the venue shares one address);
+    // same limit as likes on posts without photos.
+    if (isRateLimited(`like:${req.conferenceId}:${sessionToken}`, 60, 600_000)) {
+      res.status(429).json({ error: "Too many like requests. Please slow down." });
       return;
     }
     const profileCheck = await pool.query(
@@ -425,6 +522,10 @@ router.post("/photos/:id/like", async (req: Request, res: Response) => {
   }
 });
 
+// A post's other photos (community_post_photos) go with it by foreign key; this
+// returns their files so they can be removed from storage too.
+const EXTRA_PATHS_SQL = `ARRAY(SELECT e.object_path FROM community_post_photos e WHERE e.photo_id = congress_photos.id) AS extra_paths`;
+
 async function removeStoredFiles(objectPath: string | null, driveFileId: string | null, log: Request["log"]) {
   // Delete the GCS object synchronously (bounded timeout) so the file is
   // revoked as close to the DB delete as possible.
@@ -455,14 +556,15 @@ router.delete("/photos/:id", async (req: Request, res: Response) => {
     }
     try {
       const result = await pool.query(
-        `DELETE FROM congress_photos WHERE id = $1 AND conference_id = $2 RETURNING id, object_path, drive_file_id`,
+        `DELETE FROM congress_photos WHERE id = $1 AND conference_id = $2 RETURNING id, object_path, drive_file_id, ${EXTRA_PATHS_SQL}`,
         [photoId, req.conferenceId]
       );
       if (result.rows.length === 0) {
         res.status(404).json({ error: "Photo not found" }); return;
       }
-      const { object_path, drive_file_id } = result.rows[0];
+      const { object_path, drive_file_id, extra_paths } = result.rows[0];
       await removeStoredFiles(object_path, drive_file_id, req.log);
+      for (const path of extra_paths ?? []) await removeStoredFiles(path, null, req.log);
       res.json({ success: true });
     } catch (err) {
       req.log.error({ err }, "photo delete error");
@@ -471,20 +573,26 @@ router.delete("/photos/:id", async (req: Request, res: Response) => {
     return;
   }
 
-  const { deleteToken } = req.body as { deleteToken?: string };
-  if (!deleteToken) { res.status(400).json({ error: "deleteToken required" }); return; }
+  // The uploader proves ownership with the delete token saved on the phone, or
+  // (app 2.3.0+) with the community session that shared the post.
+  const { deleteToken, sessionToken } = (req.body ?? {}) as { deleteToken?: unknown; sessionToken?: unknown };
+  const byToken = typeof deleteToken === "string" && deleteToken ? deleteToken : null;
+  const bySession = typeof sessionToken === "string" && sessionToken ? sessionToken : null;
+  if (!byToken && !bySession) { res.status(400).json({ error: "deleteToken required" }); return; }
   try {
     const result = await pool.query(
-      `DELETE FROM congress_photos WHERE id = $1 AND delete_token = $2 AND conference_id = $3
-       RETURNING id, object_path, drive_file_id`,
-      [photoId, deleteToken, req.conferenceId]
+      `DELETE FROM congress_photos WHERE id = $1 AND conference_id = $3
+         AND (delete_token = $2::text OR uploader_device_id = $4::text)
+       RETURNING id, object_path, drive_file_id, ${EXTRA_PATHS_SQL}`,
+      [photoId, byToken, req.conferenceId, bySession]
     );
     if (result.rows.length === 0) {
       res.status(403).json({ error: "Photo not found or no permission" }); return;
     }
 
-    const { object_path, drive_file_id } = result.rows[0];
+    const { object_path, drive_file_id, extra_paths } = result.rows[0];
     await removeStoredFiles(object_path, drive_file_id, req.log);
+    for (const path of extra_paths ?? []) await removeStoredFiles(path, null, req.log);
 
     res.json({ success: true });
   } catch (err) {
@@ -497,7 +605,8 @@ router.get("/photos/admin", async (req: Request, res: Response) => {
   if (!requireAdmin(req, res, 403)) return;
   try {
     const result = await pool.query(
-      `SELECT p.id, p.object_path, p.uploader_name, p.caption, p.hidden, p.created_at,
+      `SELECT p.id, p.object_path, p.uploader_name, p.title, p.caption, p.hidden, p.created_at,
+              ARRAY(SELECT e.object_path FROM community_post_photos e WHERE e.photo_id = p.id ORDER BY e.position) AS extra_paths,
               COUNT(l.photo_id)::int AS likes
        FROM congress_photos p
        LEFT JOIN congress_photo_likes l ON l.photo_id = p.id
@@ -506,7 +615,7 @@ router.get("/photos/admin", async (req: Request, res: Response) => {
        ORDER BY p.created_at DESC`,
       [req.conferenceId]
     );
-    res.json({ photos: result.rows.map((r) => photoToJSON(r)) });
+    res.json({ photos: result.rows.map((r) => ({ ...photoToJSON(r), objectPaths: [r.object_path, ...r.extra_paths] })) });
   } catch (err) {
     req.log.error({ err }, "photo list error");
     res.status(500).json({ error: "Failed to fetch photos" });

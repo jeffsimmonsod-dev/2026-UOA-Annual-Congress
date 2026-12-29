@@ -321,3 +321,18 @@ test("switch day: PUSH_SCHEDULING_MOVED=true on the old server refuses new sched
   }
   assert.equal((await api("/push/schedule", { method: "POST", admin: true, body: { title: "Coffee", body: "Coffee in the hall", scheduledFor: later } })).status, 200, "unset: as before");
 });
+
+test("sign-up: 1,000 phones per 10 minutes from one network, then refused", async () => {
+  // Conferences of its own, so the other tests' sign-ups don't count here.
+  await ctx.pool.query("INSERT INTO conferences (id, name) VALUES (303, 'Venue'), (304, 'Other') ON CONFLICT DO NOTHING");
+  const signUp = (i, conferenceId = 303) =>
+    api("/push/register", { method: "POST", conferenceId, body: { token: `ExponentPushToken[venue${String(i).padStart(17, "0")}]`, platform: "ios" } });
+  const statuses = [];
+  for (let i = 0; i < 1000; i += 50) {
+    statuses.push(...(await Promise.all(Array.from({ length: 50 }, (_, n) => signUp(i + n)))).map((r) => r.status));
+  }
+  assert.deepEqual([...new Set(statuses)], [200], "all 1,000 accepted");
+  assert.equal((await ctx.pool.query("SELECT COUNT(*)::int AS n FROM congress_push_tokens WHERE conference_id = 303")).rows[0].n, 1000);
+  assert.equal((await signUp(1000)).status, 429);
+  assert.equal((await signUp(1000, 304)).status, 200, "another conference has its own count");
+});

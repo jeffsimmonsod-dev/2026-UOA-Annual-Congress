@@ -3,7 +3,8 @@
  *
  * A file is served only when the database says it is meant to be seen:
  *   1. a community photo (congress_photos.object_path) of the requested
- *      conference, visible, or hidden only for moderators (unchanged); or
+ *      conference, visible, or hidden only for moderators, including the
+ *      extra photos of a multi-photo post (community_post_photos); or
  *   2. a conference logo (conferences.logo_url) or speaker headshot
  *      (conference_speakers.photo_url) that points at exactly this file.
  * Any other key in the bucket (old uploads, files of a deleted photo, a
@@ -96,6 +97,21 @@ export async function findServableObject(
       [objectPath, conferenceId, isAdmin],
     );
     if (photo.rows.length > 0) return "photo";
+    // The 2nd, 3rd... photo of a post: visible exactly when the post is. A photo
+    // uploaded for a post that was never shared matches nothing.
+    try {
+      const extra = await db.query(
+        `SELECT 1 FROM community_post_photos e
+         JOIN congress_photos p ON p.id = e.photo_id AND p.conference_id = e.conference_id
+         WHERE e.object_path = $1 AND e.conference_id = $2 AND ($3::boolean OR p.hidden = false)
+         LIMIT 1`,
+        [objectPath, conferenceId, isAdmin],
+      );
+      if (extra.rows.length > 0) return "photo";
+    } catch (error) {
+      // Created at server start (lib/communityFeedTables.ts).
+      if (!isMissingTable(error)) throw error;
+    }
   }
 
   // strpos is a plain substring test (no LIKE wildcards); the exact match is

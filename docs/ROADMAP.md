@@ -6,7 +6,7 @@ Labels: **[V]** verified in code/git/GitHub, **[A]** assumed / from owner notes 
 
 - Conference app: Home, Schedule (doctor + para tracks, 4 days, color-coded tracks, swipe between days), session and speaker detail, My Schedule (local), venue info + maps/floor plans with room overlay, sponsors by tier, updates feed, FAQ, notes, ZoomableImage, dark/light mode, iPad layout.
 - Exhibit hall: booth QR check-in (printed QR or rotating 30 s codes), passport progress, raffle entries.
-- Community: photo feed with likes/comments, discussions, replies, reports, named leaderboard/prizes, reactive moderation, admin actions log + CSV export, named operator sessions.
+- Community: one feed of messages and photos (2.3.0; separate Photos and Discussion before) with likes, comments, reports, named leaderboard/prizes, reactive moderation, admin actions log + CSV export, named operator sessions.
 - Voting: officer slate + trustee ballot per conference (4 candidates / pick up to 3 for UOA), signed device tokens, admin open/close/reset, ballot editor, live results.
 - Push notifications: register on launch, admin send, scheduled announcements, tickets + receipts, per-conference tokens.
 - Admin dashboard (`/admin-dashboard/`): conferences (create/clone), speakers, sessions (CSV import, edit dialogs), sponsors, logo upload, push, voting, community moderation.

@@ -18,7 +18,7 @@ A mobile conference app (iOS and Android) plus an admin dashboard and API server
 
 ## What it does (current `main`, commit `36c7f19`)
 
-Attendee app: Home (announcements, quick actions, speakers), Schedule (doctor and para tracks, 4 days, swipeable), My Schedule (locally saved sessions), Community (photo feed, likes, comments, discussions, named leaderboard), More (exhibit hall booth check-in and raffle progress, speakers, sponsors, updates, venue maps, FAQ, notes, business-meeting voting, PIN-protected admin). Push notifications.
+Attendee app: Home (announcements, quick actions, speakers), Schedule (doctor and para tracks, 4 days, swipeable), My Schedule (locally saved sessions), Community (one feed of messages and photos with likes and comments, named leaderboard), More (exhibit hall booth check-in and raffle progress, speakers, sponsors, updates, venue maps, FAQ, notes, business-meeting voting, PIN-protected admin). Push notifications.
 
 Admin dashboard (web, `/admin-dashboard/`): conferences, speakers, sessions (with CSV import), sponsors, push announcements (immediate or scheduled), voting controls and ballot editor, community moderation.
 

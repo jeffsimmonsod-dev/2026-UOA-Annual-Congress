@@ -40,6 +40,7 @@ before(async () => {
     CREATE TABLE conference_speakers (
       id SERIAL PRIMARY KEY, conference_id INTEGER NOT NULL REFERENCES conferences(id),
       external_id TEXT NOT NULL, name TEXT NOT NULL, photo_url TEXT);
+    CREATE TABLE community_discussions (id SERIAL PRIMARY KEY);
     INSERT INTO conferences (id, name, organization, logo_url) VALUES
       (1, 'One', 'Test', '/api/storage/objects/uploads/logo-one'),
       (2, 'Two', 'Test', 'https://example.com/outside-logo.png');
@@ -50,7 +51,7 @@ before(async () => {
       ('p1', 1, '/objects/uploads/community-1', false),
       ('p2', 1, '/objects/uploads/community-hidden', true);
   `);
-  for (const key of ["logo-one", "jane", "community-1", "community-hidden", "unrelated", "logo-one-old"]) {
+  for (const key of ["extra-1", "extra-draft", "logo-one", "jane", "community-1", "community-hidden", "unrelated", "logo-one-old"]) {
     objects.set(`/objects/uploads/${key}`, { body: `file:${key}`, contentType: key === "unrelated" ? "text/html" : "image/png" });
   }
 
@@ -96,6 +97,8 @@ before(async () => {
   });
   app.use("/api", photos.default);
   await waitForPoolIdle();
+  await pool.query(`INSERT INTO community_post_photos (id, conference_id, session_token, photo_id, position, object_path) VALUES
+    ('e1', 1, 's', 'p1', 1, '/objects/uploads/extra-1'), ('e2', 1, 's', NULL, 0, '/objects/uploads/extra-draft')`);
   const server = createServer(app);
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   ctx = { adminPool, pool, schema, server, outdir, base: `http://127.0.0.1:${server.address().port}` };
@@ -139,6 +142,15 @@ test("community photos behave as before", async () => {
   assert.equal((await get("community-1")).status, 404, "still needs the conference");
   assert.equal((await get("community-1", { conference: 2 })).status, 404);
   assert.equal((await get("community-hidden", { conference: 1 })).status, 404, "hidden stays hidden");
+});
+
+test("extra photos of a post follow the post; photos of an unshared post are private", async () => {
+  assert.equal((await get("extra-1", { conference: 1 })).status, 200);
+  assert.equal((await get("extra-1", { conference: 2 })).status, 404);
+  assert.equal((await get("extra-draft", { conference: 1 })).status, 404);
+  await ctx.pool.query("UPDATE congress_photos SET hidden = true WHERE id = 'p1'");
+  assert.equal((await get("extra-1", { conference: 1 })).status, 404, "hidden with its post");
+  await ctx.pool.query("UPDATE congress_photos SET hidden = false WHERE id = 'p1'");
 });
 
 test("unrelated keys in storage are never served", async () => {

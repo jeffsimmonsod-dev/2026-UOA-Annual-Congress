@@ -11,7 +11,7 @@ import Animated, {
 
 const SCREEN = Dimensions.get("window");
 
-export default function ZoomableImage({ uri }: { uri: string }) {
+export default function ZoomableImage({ uri, headers }: { uri: string; headers?: Record<string, string> }) {
   const scale = useSharedValue(1);
   const offsetX = useSharedValue(0);
   const offsetY = useSharedValue(0);
@@ -135,7 +135,7 @@ export default function ZoomableImage({ uri }: { uri: string }) {
   return (
     <GestureDetector gesture={gesture}>
       <Animated.Image
-        source={{ uri }}
+        source={{ uri, headers }}
         style={[styles.fsImage, animStyle]}
         resizeMode="contain"
       />

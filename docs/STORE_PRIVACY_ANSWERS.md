@@ -16,7 +16,7 @@ Draft answers for the **App Store "App Privacy"** form (App Store Connect) and t
 | Exhibitor leads (copy of what the attendee shared at that level, plus the exhibitor's note and Hot/Warm/Cold) | Exhibitor scans a badge | Yes | Exhibitor follow-up; they agree to the Lead-Use Agreement first | Yes |
 | Who scanned me (name and time) | Badge scans | Yes | "People who scanned me" list | Yes |
 | Name and email for the exhibit hall raffle (optional, entered at onboarding) | The attendee | Yes, with booth check-ins | Raffle drawing | Yes |
-| Community posts: photo, caption, the name the poster types | The attendee | Yes | Shown in Community | Yes |
+| Community posts: photos, title, message, comments, likes, the name the poster types | The attendee | Yes | Shown in Community | Yes |
 | Course ratings and comments | The attendee | Yes, with a random rater key, **no name** | Course feedback for UOA and COPE | No (rater key dropped Sept 11, 2027) |
 | Push notification token | The phone | Yes | Conference announcements | No (not tied to a name) |
 | Business meeting vote | Voting members | Yes, with a one-time device token, **no name** | Count votes | No |
@@ -80,3 +80,4 @@ Not collected: Location, Financial info, Health and fitness, Messages, Audio, Fi
 - **New in 2.1.0:** badge claim, privacy level, directory, attendee-to-attendee scans, exhibitor lead scanning and export, "People who scanned me", "Privacy and data" screen.
 - **Removed:** the Android microphone permission (RECORD_AUDIO) and the iOS microphone text; the camera never records audio.
 - **Location library removed in 2.2.0:** 2.1.0 still carried `expo-location` (unused), which added generic location text to the iOS and Android files. 2.2.0 removes it; the resolved config shows no location keys or permissions. Answer "Location: not collected" either way.
+- **2.3.0 (combined Community feed):** no new kind of data. A post can now hold several photos, messages can be liked, and attendees can see the names of people who liked a post (before, only the number). The form answers stay the same.

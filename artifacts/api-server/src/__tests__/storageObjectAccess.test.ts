@@ -41,6 +41,8 @@ test("conference for an object request: header, else query; neither -> null; jun
  */
 function fakeDb(data: {
   photos?: Array<{ object_path: string; conference_id: number; hidden?: boolean }>;
+  /** Extra photos of a multi-photo post; "missing" = table not created yet. */
+  extras?: Array<{ object_path: string; conference_id: number; postHidden?: boolean }> | "missing";
   conferences?: Array<{ id: number; logo_url: string | null }>;
   speakers?: Array<{ conference_id: number; photo_url: string | null }> | "missing";
 }) {
@@ -49,6 +51,14 @@ function fakeDb(data: {
     calls,
     async query(text: string, values: unknown[]) {
       const [needle, conferenceId, isAdmin] = values as [string, number | null, boolean];
+      if (text.includes("FROM community_post_photos")) {
+        calls.push("extras");
+        if (data.extras === "missing") throw Object.assign(new Error("relation does not exist"), { code: "42P01" });
+        const rows = (data.extras ?? []).filter(
+          (e) => e.object_path === needle && e.conference_id === conferenceId && (isAdmin || !e.postHidden),
+        );
+        return { rows: rows.map(() => ({ "?column?": 1 })) };
+      }
       if (text.includes("FROM congress_photos")) {
         calls.push("photos");
         const rows = (data.photos ?? []).filter(
@@ -139,4 +149,19 @@ test("works before the speakers table exists; other database errors still fail l
     },
   };
   await assert.rejects(findServableObject(broken, HEADSHOT, null, false), /connection lost/);
+});
+
+test("extra photos of a post follow the post's visibility and conference", async () => {
+  const extra = "/objects/uploads/extra-1";
+  const hidden = "/objects/uploads/extra-hidden";
+  const posts = fakeDb({ extras: [
+    { object_path: extra, conference_id: 1 },
+    { object_path: hidden, conference_id: 1, postHidden: true },
+  ] });
+  assert.equal(await findServableObject(posts, extra, 1, false), "photo");
+  assert.equal(await findServableObject(posts, extra, 2, false), null);
+  assert.equal(await findServableObject(posts, extra, null, false), null);
+  assert.equal(await findServableObject(posts, hidden, 1, false), null);
+  assert.equal(await findServableObject(posts, hidden, 1, true), "photo");
+  assert.equal(await findServableObject(fakeDb({ extras: "missing" }), extra, 1, false), null);
 });
