@@ -5,12 +5,14 @@ import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { PollEditor } from "@/components/PollEditor";
 import { Avatar } from "@/components/PostCard";
 import { showActionError } from "@/components/CommunityFeatures";
 import conferenceConfig from "@/conference.config";
 import { useColors } from "@/hooks/useColors";
 import { CommunityRequestError, sessionRequest, uploadPostPhoto, type PostUpload } from "@/services/community";
 import { canSharePost, isSamePost, MAX_POST_BODY, MAX_POST_PHOTOS, MAX_POST_TITLE, newDraftKey, type FeedPost } from "@/utils/communityFeed";
+import { cleanPoll, isSamePoll, newPollDraft, pollProblem, type PollDraft } from "@/utils/polls";
 
 /** Photo-library picker for posts. Returns [] when cancelled or not allowed. */
 export async function pickPostPhotos(limit: number): Promise<string[]> {
@@ -53,13 +55,15 @@ export function PostComposer({
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [photos, setPhotos] = useState<DraftPhoto[]>([]);
+  const [poll, setPoll] = useState<PollDraft | null>(null);
   const [progress, setProgress] = useState("");
   const busy = useRef(false);
   // Same key for every try of this draft: if a try went through but its answer
   // got lost, the server returns that post instead of creating a second one.
   const draftKey = useRef("");
   const sending = progress !== "";
-  const ready = canSharePost({ body, photoCount: photos.length }) && !!name.trim() && !sending;
+  const problem = poll ? pollProblem(poll) : "";
+  const ready = canSharePost({ body, photoCount: photos.length, poll: !poll ? "none" : problem ? "unfinished" : "ready" }) && !!name.trim() && !sending;
 
   const addPhotos = (uris: string[]) =>
     setPhotos((current) => [...current, ...uris.map((uri) => ({ uri }))].slice(0, MAX_POST_PHOTOS));
@@ -84,14 +88,17 @@ export function PostComposer({
       setProgress("Posting…");
       const uploads = uploaded.flatMap((photo) => photo.upload ?? []);
       const draft = { title: title.trim(), body: body.trim() };
+      const draftPoll = poll && cleanPoll(poll);
       draftKey.current ||= newDraftKey();
       const data = await sessionRequest<{ post: FeedPost; deleteToken?: string }>("/api/community/posts", {
         method: "POST",
-        body: { name: name.trim(), ...draft, photoIds: uploads.map((upload) => upload.id), clientKey: draftKey.current },
+        body: { name: name.trim(), ...draft, photoIds: uploads.map((upload) => upload.id), clientKey: draftKey.current, ...(draftPoll ? { poll: draftPoll } : {}) },
       });
       draftKey.current = "";
-      if (isSamePost(data.post, { ...draft, photos: uploads.map((upload) => upload.objectPath) })) {
-        setTitle(""); setBody(""); setPhotos([]);
+      // A server without polls answers with the post alone; that still counts as posted.
+      const samePoll = data.post.poll === undefined || isSamePoll(data.post.poll, draftPoll);
+      if (samePoll && isSamePost(data.post, { ...draft, body: draft.body || (draftPoll?.question ?? ""), photos: uploads.map((upload) => upload.objectPath) })) {
+        setTitle(""); setBody(""); setPhotos([]); setPoll(null);
         onPosted(data.post, data.deleteToken, false);
       } else {
         // Those uploads can't be used in another post; a new one sends the photos again.
@@ -144,6 +151,7 @@ export function PostComposer({
           </View>
           <TextInput value={title} onChangeText={setTitle} editable={!sending} maxLength={MAX_POST_TITLE} placeholder="Title (optional)" accessibilityLabel="Title, optional" placeholderTextColor={colors.mutedForeground} style={[styles.title, { color: colors.foreground, borderBottomColor: colors.border }]} />
           <TextInput value={body} onChangeText={setBody} editable={!sending} multiline maxLength={MAX_POST_BODY} textAlignVertical="top" placeholder="What's on your mind?" accessibilityLabel="Message" placeholderTextColor={colors.mutedForeground} style={[styles.body, { color: colors.foreground }]} />
+          {poll && <PollEditor draft={poll} disabled={sending} onChange={setPoll} onRemove={() => setPoll(null)} />}
           {photos.length > 0 && (
             <>
               <View style={styles.thumbs}>
@@ -172,7 +180,13 @@ export function PostComposer({
             <Ionicons name="images-outline" size={20} color={colors.primary} />
             <Text style={{ color: colors.foreground, fontWeight: "600", fontSize: 14 }}>{photos.length ? "Add more photos" : "Add photos"}</Text>
           </Pressable>
-          <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>{photos.length} of {MAX_POST_PHOTOS}</Text>
+          {!poll && (
+            <Pressable onPress={() => setPoll(newPollDraft())} disabled={sending} accessibilityRole="button" style={[styles.addPhotos, { backgroundColor: colors.muted, opacity: sending ? 0.5 : 1 }]}>
+              <Ionicons name="stats-chart-outline" size={18} color={colors.primary} />
+              <Text style={{ color: colors.foreground, fontWeight: "600", fontSize: 14 }}>Add poll</Text>
+            </Pressable>
+          )}
+          <Text numberOfLines={2} style={{ flex: 1, textAlign: "right", color: colors.mutedForeground, fontSize: 12 }}>{problem || (photos.length ? `${photos.length} of ${MAX_POST_PHOTOS}` : "")}</Text>
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -196,6 +210,6 @@ const styles = StyleSheet.create({
   removeThumb: { position: "absolute", top: 5, right: 5, width: 26, height: 26, borderRadius: 13, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center" },
   consent: { flexDirection: "row", gap: 8, borderWidth: 1, borderRadius: 12, padding: 12 },
   consentText: { flex: 1, fontSize: 12, lineHeight: 17 },
-  toolbar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  toolbar: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
   addPhotos: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 20, paddingHorizontal: 15, paddingVertical: 10 },
 });

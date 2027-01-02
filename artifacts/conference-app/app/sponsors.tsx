@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { useTabletLayout } from "@/hooks/useTabletLayout";
 import { useConferenceData } from "@/context/ConferenceDataContext";
+import { countSponsor } from "@/services/listingCounts";
 import type { Sponsor } from "@/types";
 
 const TIER_CONFIG = {
@@ -68,7 +69,7 @@ export default function SponsorsScreen() {
                   key={sponsor.id}
                   sponsor={sponsor}
                   colors={colors}
-                  onPress={() => setSelected(sponsor)}
+                  onPress={() => { setSelected(sponsor); countSponsor("view", sponsor); }}
                 />
               ))}
             </View>
@@ -146,9 +147,10 @@ function SponsorDetailModal({
 
   const tierConfig = TIER_CONFIG[sponsor.tier];
 
-  const handleWebsite = () => Linking.openURL(sponsor.website);
-  const handlePhone = (phone: string) => Linking.openURL(`tel:${phone}`);
-  const handleEmail = (email: string) => Linking.openURL(`mailto:${email}`);
+  const open = (url: string) => { countSponsor("link", sponsor); Linking.openURL(url).catch(() => {}); };
+  const handleWebsite = () => open(sponsor.website);
+  const handlePhone = (phone: string) => open(`tel:${phone}`);
+  const handleEmail = (email: string) => open(`mailto:${email}`);
 
   return (
     <Modal
@@ -245,7 +247,7 @@ function SponsorDetailModal({
           )}
 
           {/* Website button */}
-          <Pressable
+          {!!sponsor.website && <Pressable
             onPress={handleWebsite}
             style={({ pressed }) => [
               styles.websiteBtn,
@@ -255,7 +257,7 @@ function SponsorDetailModal({
             <Ionicons name="globe-outline" size={18} color="#fff" />
             <Text style={styles.websiteBtnText}>Visit Website</Text>
             <Ionicons name="open-outline" size={14} color="#ffffffaa" />
-          </Pressable>
+          </Pressable>}
         </ScrollView>
       </View>
     </Modal>

@@ -10,7 +10,20 @@ import {
 } from "@/services/data";
 import type { Session, Speaker, Sponsor } from "@/types";
 
+/** Membership and PAC links from the admin dashboard; empty until loaded (or with an older server). */
+export interface SupportLinks {
+  membershipUrl?: string;
+  membershipButtonText?: string;
+  membershipMessage?: string;
+  pacUrl?: string;
+  pacButtonText?: string;
+  pacMessage?: string;
+  supportCardOnHome: boolean;
+}
+const NO_SUPPORT_LINKS: SupportLinks = { supportCardOnHome: false };
+
 interface ConferenceDataContextType {
+  supportLinks: SupportLinks;
   speakers: Speaker[];
   docSessions: Session[];
   paraSessions: Session[];
@@ -27,6 +40,7 @@ interface ConferenceDataContextType {
 const ALL_SEED = [...SEED_SESSIONS, ...SEED_PARA_SESSIONS];
 
 const ConferenceDataContext = createContext<ConferenceDataContextType>({
+  supportLinks: NO_SUPPORT_LINKS,
   speakers: SEED_SPEAKERS,
   docSessions: SEED_SESSIONS,
   paraSessions: SEED_PARA_SESSIONS,
@@ -114,8 +128,25 @@ function optionalHours(value: unknown): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
+function mapSupportLinks(row: Record<string, unknown>): SupportLinks {
+  return {
+    membershipUrl: optionalWebLink(row["membershipUrl"]),
+    membershipButtonText: optionalText(row["membershipButtonText"]),
+    membershipMessage: optionalText(row["membershipMessage"]),
+    pacUrl: optionalWebLink(row["pacUrl"]),
+    pacButtonText: optionalText(row["pacButtonText"]),
+    pacMessage: optionalText(row["pacMessage"]),
+    supportCardOnHome: row["supportCardOnHome"] === true,
+  };
+}
+
+const TIERS: Sponsor["tier"][] = ["platinum", "gold", "silver", "bronze"];
+
 function mapSponsor(row: Record<string, unknown>): Sponsor {
-  const tier = String(row["tier"] ?? "bronze") as Sponsor["tier"];
+  // The dashboard saves "Gold"; the screens group by "gold". Without this a
+  // sponsor added there never appears on the Sponsors page.
+  const saved = String(row["tier"] ?? "").toLowerCase();
+  const tier = TIERS.find((known) => known === saved) ?? "bronze";
   return {
     id: String(row["external_id"] ?? row["id"]),
     name: String(row["name"] ?? ""),
@@ -137,6 +168,7 @@ export function ConferenceDataProvider({ children }: { children: React.ReactNode
   const [docSessions, setDocSessions] = useState<Session[]>(SEED_SESSIONS);
   const [paraSessions, setParaSessions] = useState<Session[]>(SEED_PARA_SESSIONS);
   const [sponsors, setSponsors] = useState<Sponsor[]>(SEED_SPONSORS);
+  const [supportLinks, setSupportLinks] = useState<SupportLinks>(NO_SUPPORT_LINKS);
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
@@ -163,9 +195,19 @@ export function ConferenceDataProvider({ children }: { children: React.ReactNode
       }
     }
 
+    async function fetchSupportLinks(): Promise<void> {
+      try {
+        const response = await apiFetch(`${base}/api/conferences/${confId}/config`, { signal: controller.signal });
+        if (!response.ok) return;
+        const next = mapSupportLinks(await response.json() as Record<string, unknown>);
+        if (mounted) setSupportLinks((previous) => (JSON.stringify(previous) === JSON.stringify(next) ? previous : next));
+      } catch { /* keep what is showing */ }
+    }
+
     async function fetchAll() {
       if (inFlight || !mounted) return;
       inFlight = true;
+      void fetchSupportLinks();
       try {
         const [speakerRows, sessionRows, sponsorRows] = await Promise.all([
           fetchRows("speakers"),
@@ -249,6 +291,7 @@ export function ConferenceDataProvider({ children }: { children: React.ReactNode
   const getSessionsByDay = useCallback(() => groupByDay(docSessions), [docSessions]);
   const getParaSessionsByDay = useCallback(() => groupByDay(paraSessions), [paraSessions]);
   const value = useMemo(() => ({
+    supportLinks,
     speakers,
     docSessions,
     paraSessions,
@@ -261,7 +304,7 @@ export function ConferenceDataProvider({ children }: { children: React.ReactNode
     getParaSessionsByDay,
     isLoaded,
   }), [
-    speakers, docSessions, paraSessions, sponsors, getSessionById, getSpeakerById,
+    supportLinks, speakers, docSessions, paraSessions, sponsors, getSessionById, getSpeakerById,
     getSpeakersForSession, getSessionsForSpeaker, getSessionsByDay, getParaSessionsByDay, isLoaded,
   ]);
 

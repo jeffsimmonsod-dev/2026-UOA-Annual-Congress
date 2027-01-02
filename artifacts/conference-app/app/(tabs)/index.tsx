@@ -21,6 +21,8 @@ import { useTabletLayout } from "@/hooks/useTabletLayout";
 import { useSchedule } from "@/context/ScheduleContext";
 import { useConferenceData } from "@/context/ConferenceDataContext";
 import { useBadge } from "@/context/BadgeContext";
+import SupportCard from "@/components/SupportCard";
+import { countSponsor } from "@/services/listingCounts";
 import { UPDATES } from "@/services/data";
 import type { Session, Sponsor } from "@/types";
 import event from "@event";
@@ -360,6 +362,8 @@ export default function HomeScreen() {
         ))}
       </View>
 
+      <SupportCard compact />
+
       {/* ── Sponsors ── */}
       <View style={styles.sectionRow}>
         <Text style={[styles.sectionTitle, { color: colors.foreground, marginTop: 0, marginBottom: 0 }]}>
@@ -377,7 +381,7 @@ export default function HomeScreen() {
         {sponsors.map((sponsor) => (
           <Pressable
             key={sponsor.id}
-            onPress={() => setSelectedSponsor(sponsor)}
+            onPress={() => { setSelectedSponsor(sponsor); countSponsor("view", sponsor); }}
             style={({ pressed }) => [
               styles.sponsorCard,
               { backgroundColor: colors.card, borderColor: colors.border },
@@ -445,7 +449,7 @@ export default function HomeScreen() {
                       <View style={styles.repActions}>
                         {rep.phone ? (
                           <Pressable
-                            onPress={() => Linking.openURL(`tel:${rep.phone!.replace(/\./g, "")}`)}
+                            onPress={() => { countSponsor("link", selectedSponsor); Linking.openURL(`tel:${rep.phone!.replace(/\./g, "")}`); }}
                             style={({ pressed }) => [styles.repBtn, { backgroundColor: colors.accent, opacity: pressed ? 0.7 : 1 }]}
                           >
                             <Ionicons name="call-outline" size={14} color={colors.primary} />
@@ -454,7 +458,7 @@ export default function HomeScreen() {
                         ) : null}
                         {rep.email ? (
                           <Pressable
-                            onPress={() => Linking.openURL(`mailto:${rep.email}`)}
+                            onPress={() => { countSponsor("link", selectedSponsor); Linking.openURL(`mailto:${rep.email}`); }}
                             style={({ pressed }) => [styles.repBtn, { backgroundColor: colors.accent, opacity: pressed ? 0.7 : 1 }]}
                           >
                             <Ionicons name="mail-outline" size={14} color={colors.primary} />
@@ -467,13 +471,13 @@ export default function HomeScreen() {
                 </View>
               )}
 
-              <Pressable
-                onPress={() => { Linking.openURL(selectedSponsor.website); setSelectedSponsor(null); }}
+              {!!selectedSponsor.website && <Pressable
+                onPress={() => { countSponsor("link", selectedSponsor); Linking.openURL(selectedSponsor.website); setSelectedSponsor(null); }}
                 style={({ pressed }) => [styles.websiteBtn, { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 }]}
               >
                 <Ionicons name="globe-outline" size={16} color="#fff" />
                 <Text style={styles.websiteBtnText}>Visit Website</Text>
-              </Pressable>
+              </Pressable>}
             </ScrollView>
           </View>
         )}

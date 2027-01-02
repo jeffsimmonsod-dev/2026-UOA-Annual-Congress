@@ -2,9 +2,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { Image as ExpoImage } from "expo-image";
 import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { PollCard } from "@/components/PollCard";
 import { useColors } from "@/hooks/useColors";
 import { communityImageUrl } from "@/services/community";
-import { countLabel, initials, isLongMessage, photoGrid, timeAgo, type FeedPost } from "@/utils/communityFeed";
+import { countLabel, initials, isLongMessage, photoGrid, shownBody, timeAgo, type FeedPost } from "@/utils/communityFeed";
 
 const LIKE_RED = "#ef4444";
 // Not downward: just below are the Like and Comment buttons.
@@ -54,6 +55,8 @@ export interface PostActions {
   onReport: (post: FeedPost) => void;
   onDelete: (post: FeedPost) => void;
   onOpenPhoto: (post: FeedPost, index: number) => void;
+  onVote: (post: FeedPost, optionId: number) => Promise<void>;
+  onClosePoll: (post: FeedPost) => void;
 }
 
 /** One feed post. With `detail` (top of the comments screen) the whole message shows and there is no Comment button. */
@@ -62,7 +65,8 @@ export const PostCard = React.memo(function PostCard({
 }: { post: FeedPost; canDelete: boolean; detail?: boolean; actions: PostActions }) {
   const colors = useColors();
   const [expanded, setExpanded] = useState(false);
-  const shorten = !detail && !expanded && isLongMessage(post.body);
+  const body = shownBody(post);
+  const shorten = !detail && !expanded && isLongMessage(body);
   const likeColor = post.likedByMe ? LIKE_RED : colors.mutedForeground;
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -81,10 +85,10 @@ export const PostCard = React.memo(function PostCard({
           </Pressable>
         )}
       </View>
-      {!!(post.title || post.body) && (
+      {!!(post.title || body) && (
         <View style={styles.text}>
           {!!post.title && <Text style={[styles.title, { color: colors.foreground }]}>{post.title}</Text>}
-          {!!post.body && <Text style={[styles.body, { color: colors.foreground }]} numberOfLines={shorten ? 6 : undefined}>{post.body}</Text>}
+          {!!body && <Text style={[styles.body, { color: colors.foreground }]} numberOfLines={shorten ? 6 : undefined}>{body}</Text>}
           {shorten && (
             <Pressable onPress={() => setExpanded(true)} hitSlop={6} accessibilityRole="button">
               <Text style={{ color: colors.primary, fontWeight: "600", fontSize: 14 }}>See more</Text>
@@ -92,6 +96,7 @@ export const PostCard = React.memo(function PostCard({
           )}
         </View>
       )}
+      {!!post.poll && <PollCard poll={post.poll} onVote={(optionId) => actions.onVote(post, optionId)} onClose={() => actions.onClosePoll(post)} />}
       <PhotoGrid post={post} onOpen={(index) => actions.onOpenPhoto(post, index)} />
       {(post.likes > 0 || post.commentCount > 0) && (
         <View style={styles.summary}>
@@ -137,7 +142,7 @@ const styles = StyleSheet.create({
   grid: { gap: 3 },
   gridRow: { flexDirection: "row", gap: 3 },
   tile: { flex: 1, overflow: "hidden" },
-  more: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center" },
+  more: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center" },
   moreText: { color: "#fff", fontSize: 26, fontWeight: "700" },
   summary: { flexDirection: "row", alignItems: "center", paddingHorizontal: 14 },
   summaryItem: { minHeight: 38, flexDirection: "row", alignItems: "center", gap: 6 },

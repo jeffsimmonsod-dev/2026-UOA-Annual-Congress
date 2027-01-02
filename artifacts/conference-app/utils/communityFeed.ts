@@ -1,4 +1,5 @@
 /** Pure rules for the Community feed (no React Native imports, so they can be unit tested). */
+import type { Poll } from "./polls";
 
 export type PostType = "photo" | "discussion";
 
@@ -15,6 +16,13 @@ export interface FeedPost {
   commentCount: number;
   canDelete: boolean;
   createdAt: string;
+  /** Missing from servers older than polls. */
+  poll?: Poll | null;
+}
+
+/** The message to show. A poll posted without one stores its question there for older apps; don't show it twice. */
+export function shownBody(post: Pick<FeedPost, "body" | "poll">): string {
+  return post.poll && post.body === post.poll.question ? "" : post.body;
 }
 
 /** Same limits as the server (POST /api/community/posts). */
@@ -26,9 +34,10 @@ export function postKey(post: Pick<FeedPost, "type" | "id">): string {
   return `${post.type}:${post.id}`;
 }
 
-/** A post needs a message or a photo; a title alone is not enough. */
-export function canSharePost(draft: { body: string; photoCount: number }): boolean {
-  return draft.body.trim().length > 0 || draft.photoCount > 0;
+/** A post needs a message, a photo or a poll; a title alone is not enough. An unfinished poll holds the post back. */
+export function canSharePost(draft: { body: string; photoCount: number; poll?: "none" | "unfinished" | "ready" }): boolean {
+  if (draft.poll === "unfinished") return false;
+  return draft.body.trim().length > 0 || draft.photoCount > 0 || draft.poll === "ready";
 }
 
 /**
