@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import type { Pool } from "pg";
+import { runTableSetup } from "./tableSetup";
 
 /*
  * Course Q&A (app 2.4.0). Additive tables only.
@@ -13,10 +14,8 @@ import type { Pool } from "pg";
  */
 export const QUESTION_MAX = 280;
 
-export async function ensureSessionQuestionTables(pool: Pick<Pool, "query">): Promise<void> {
-  // Two route files may call this at the same moment at startup; the lock makes one wait.
-  await pool.query(`
-    SELECT pg_advisory_xact_lock(hashtext('session-question-tables'));
+export async function ensureSessionQuestionTables(pool: Pick<Pool, "connect">): Promise<void> {
+  await runTableSetup(pool, `
     CREATE TABLE IF NOT EXISTS conference_session_questions (
       id                  SERIAL PRIMARY KEY,
       conference_id       INTEGER NOT NULL REFERENCES conferences(id) ON DELETE CASCADE,

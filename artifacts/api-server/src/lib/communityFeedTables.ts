@@ -18,7 +18,7 @@ import { ensureSessionQuestionTables } from "./sessionQuestions";
  *     top-level one (one level deep). NULL for ordinary comments. Deleting a
  *     comment keeps other people's replies: they become ordinary comments.
  */
-export async function ensureCommunityFeedTables(pool: Pick<Pool, "query">): Promise<void> {
+export async function ensureCommunityFeedTables(pool: Pick<Pool, "query" | "connect">): Promise<void> {
   await pool.query(`ALTER TABLE congress_photos ADD COLUMN IF NOT EXISTS title TEXT NOT NULL DEFAULT ''`);
   await pool.query(`
     CREATE TABLE IF NOT EXISTS community_post_photos (
