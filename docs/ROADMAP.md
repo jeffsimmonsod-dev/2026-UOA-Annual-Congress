@@ -16,6 +16,10 @@ Labels: **[V]** verified in code/git/GitHub, **[A]** assumed / from owner notes 
 - Polish (PR #5): community session recovery, notification prompt fix, swipeable tabs/days, admin login timeout/feedback, smoother transitions/perf. Version bumped to **2.0.3**.
 - Local load test (2026-11-25, not on Replit): 300/500/1,000 simultaneous votes stored exactly once, tallies exact (`REPORT.md` on the advisor's box).
 
+### Version 2.4.0 (branch `feature/v2-4-0`, waiting for Jarf's review) **[V]**
+
+Course Q&A with presenter links, polls in Community, sponsor and exhibitor report (PDF + CSV), membership and PAC links, and iOS builds on Xcode 27 (Expo SDK 57). Order: merge starts a **paid** Android build; deploy the server **before** the new app reaches anyone; iOS is built and submitted separately. Still to come from UOA: the membership and PAC addresses.
+
 ## 2. In progress: Release 1, PR #6 (open, unmerged, branch `release1-2027-features`, commit `290cc3c`) **[V]**
 
 | Item | Detail |

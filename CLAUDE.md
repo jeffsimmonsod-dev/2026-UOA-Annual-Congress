@@ -55,6 +55,7 @@ pnpm --filter @workspace/api-server run test:operator-sessions
 pnpm --filter @workspace/api-server run test:voting
 pnpm --filter @workspace/api-server run test:push
 pnpm --filter @workspace/api-server run test:community
+pnpm --filter @workspace/api-server run test:partners
 pnpm --filter @workspace/api-spec run codegen          # regenerate API clients after editing openapi.yaml
 ```
 

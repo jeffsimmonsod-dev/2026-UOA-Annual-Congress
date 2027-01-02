@@ -81,3 +81,8 @@ Not collected: Location, Financial info, Health and fitness, Messages, Audio, Fi
 - **Removed:** the Android microphone permission (RECORD_AUDIO) and the iOS microphone text; the camera never records audio.
 - **Location library removed in 2.2.0:** 2.1.0 still carried `expo-location` (unused), which added generic location text to the iOS and Android files. 2.2.0 removes it; the resolved config shows no location keys or permissions. Answer "Location: not collected" either way.
 - **2.3.0 (combined Community feed):** no new kind of data. A post can now hold several photos, messages can be liked, and attendees can see the names of people who liked a post (before, only the number). The form answers stay the same.
+- **2.4.0 (course questions, polls, sponsor counts): the form answers change.** The app now counts how often sponsor and exhibitor listings are opened and their links tapped. Nothing about the person or phone is sent or kept, but both stores ask about it:
+  - **Apple:** add **Usage Data > Product Interaction**, **not** linked to the user, **not** used for tracking, purpose **Analytics**. (This replaces "leave Usage Data unchecked" above.)
+  - **Google:** add **App activity > App interactions**: collected, not shared, purpose **Analytics**.
+  - Course questions, upvotes and poll votes are **Other User Content** / **Other user-generated content**, already declared and linked to the user. Attendees and presenters don't see who asked or voted; UOA staff can see the name of someone who asked a question.
+  - Membership and PAC buttons only open a web page in the phone's browser. No payment or donation data passes through the app: purchases and financial info stay "not collected".
