@@ -22,4 +22,20 @@ export interface ConferenceUpdate {
   featurePhotos?: boolean;
   featureExhibitHall?: boolean;
   published?: boolean;
+  /**
+   * http/https link; null or blank hides the button
+   * @nullable
+   */
+  membershipUrl?: string | null;
+  /** @nullable */
+  membershipButtonText?: string | null;
+  /** @nullable */
+  membershipMessage?: string | null;
+  /** @nullable */
+  pacUrl?: string | null;
+  /** @nullable */
+  pacButtonText?: string | null;
+  /** @nullable */
+  pacMessage?: string | null;
+  supportCardOnHome?: boolean;
 }

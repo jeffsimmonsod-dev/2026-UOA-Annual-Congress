@@ -4,14 +4,17 @@ import { pool } from "../lib/db";
 import type { PoolClient } from "pg";
 import { readOperatorSession, type OperatorSession } from "../lib/operator-session";
 import { requireAdmin } from "../lib/adminAuth";
+import { adminPolls, castVote, findPoll, insertPoll, parsePollInput, withPolls } from "../lib/communityPolls";
 
 const router: IRouter = Router();
-const validTypes = new Set(["photo", "comment", "discussion", "reply"]);
+// "question" = a course question (routes/session-questions.ts): reported, hidden and
+// restored here so its decisions share the reports list and decision history.
+const validTypes = new Set(["photo", "comment", "discussion", "reply", "question"]);
 const writeWindows = new Map<string, number[]>();
 const reportWindows = new Map<string, number[]>();
 const likeWindows = new Map<string, number[]>();
 
-type CommunityType = "photo" | "comment" | "discussion" | "reply";
+type CommunityType = "photo" | "comment" | "discussion" | "reply" | "question";
 
 function limited(map: Map<string, number[]>, key: string, max: number, windowMs: number): boolean {
   const now = Date.now();
@@ -123,6 +126,7 @@ async function contentTarget(
     comment: { table: "community_photo_comments", idColumn: "id", ownerColumn: "session_token", owner: "sessionToken" },
     discussion: { table: "community_discussions", idColumn: "id", ownerColumn: "session_token", owner: "sessionToken" },
     reply: { table: "community_replies", idColumn: "id", ownerColumn: "session_token", owner: "sessionToken" },
+    question: { table: "conference_session_questions", idColumn: "id", ownerColumn: "session_token", owner: "sessionToken" },
   };
   const def = definitions[type];
   const found = await pool.query(
@@ -138,6 +142,7 @@ async function publicTargetAllowed(req: Request, type: CommunityType, id: string
     comment: { table: "community_photo_comments", id: "id", hidden: true },
     discussion: { table: "community_discussions", id: "id", hidden: true },
     reply: { table: "community_replies", id: "id", hidden: true },
+    question: { table: "conference_session_questions", id: "id", hidden: true },
   };
   const target = def[type];
   const found = await pool.query(
@@ -472,7 +477,7 @@ router.get("/community/feed", async (req: Request, res: Response): Promise<void>
     const rows = result.rows.slice(0, limit);
     const last = rows[rows.length - 1];
     res.json({
-      posts: rows.map(({ at: _at, ...post }) => post),
+      posts: await withPolls(pool, req.conferenceId, token, rows.map(({ at: _at, ...post }) => post)),
       nextBefore: result.rows.length > limit && last ? encodeCursor({ at: last.at, type: last.type, id: last.id }) : null,
     });
   } catch (err) {
@@ -499,7 +504,8 @@ async function sendOwnPost(req: Request, res: Response, token: string, post: { t
   );
   if (!result.rows[0]) { res.status(410).json({ error: "This post was already shared and then deleted. Tap Post to share it again." }); return; }
   const { at: _at, delete_token: deleteToken, ...body } = result.rows[0];
-  res.status(status).json({ post: body, ...(deleteToken ? { deleteToken } : {}) });
+  const [withPoll] = await withPolls(pool, req.conferenceId, token, [body]);
+  res.status(status).json({ post: withPoll, ...(deleteToken ? { deleteToken } : {}) });
 }
 
 /** A retried "Post" tap gets the post its first try created (200). False if there was none. */
@@ -525,14 +531,20 @@ router.post("/community/posts", async (req: Request, res: Response): Promise<voi
     if (clientKey && await sendEarlierPost(req, res, token, clientKey)) return;
     const cleanName = cleanString(name, 50);
     const cleanTitle = optionalString(title, 120);
-    const cleanBody = optionalString(body, 5000);
-    if (!cleanName || cleanTitle === null || cleanBody === null) {
+    const typedBody = optionalString(body, 5000);
+    if (!cleanName || cleanTitle === null || typedBody === null) {
       res.status(400).json({ error: "name (1-50) is required; title (up to 120) and body (up to 5000) are optional" }); return;
     }
     if (!Array.isArray(photoIds) || photoIds.length > MAX_POST_PHOTOS
       || photoIds.some((id) => typeof id !== "string" || !id || id.length > 64) || new Set(photoIds).size !== photoIds.length) {
       res.status(400).json({ error: `A post can have up to ${MAX_POST_PHOTOS} photos` }); return;
     }
+    const parsedPoll = parsePollInput(req.body?.poll);
+    if ("error" in parsedPoll) { res.status(400).json({ error: parsedPoll.error }); return; }
+    const { poll } = parsedPoll;
+    // Apps before 2.4.0 show only the post's text, so a poll without a message
+    // uses its question as the text (2.4.0 then doesn't show it twice).
+    const cleanBody = typedBody || (poll?.question ?? "");
     if (!cleanBody && photoIds.length === 0) { res.status(400).json({ error: "Write a message or add a photo" }); return; }
     if (writeLimited(req, token)) { res.status(429).json({ error: "Too many community posts; please try again later" }); return; }
     await pool.query(
@@ -594,6 +606,7 @@ router.post("/community/posts", async (req: Request, res: Response): Promise<voi
             await client.query("UPDATE community_post_photos SET photo_id = $1, position = $2 WHERE id = $3", [post.id, position, photoIds[position]]);
           }
         }
+        if (poll) await insertPoll(client, req.conferenceId, token, post, poll);
         created = true;
       }
       await client.query("COMMIT");
@@ -659,6 +672,72 @@ router.post("/community/discussions/:id/like", async (req: Request, res: Respons
   } catch (err) {
     req.log.error({ err }, "community post like failed");
     res.status(500).json({ error: "Failed to update like" });
+  }
+});
+
+// One vote per attendee; voting again changes it until the poll closes.
+router.post("/community/polls/:id/vote", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const token = await validSession(req, res, req.body?.sessionToken);
+    if (!token) return;
+    const id = positiveIntegerId(req.params.id);
+    const optionId = positiveIntegerId(req.body?.optionId);
+    if (id === null || optionId === null) { res.status(400).json({ error: "Choose one of the poll's options" }); return; }
+    if (limited(likeWindows, `${req.conferenceId}:poll:${token}`, 60, 10 * 60_000)) { res.status(429).json({ error: "Please slow down and try again in a few minutes." }); return; }
+    if ((await profileFor(req, token))?.restricted) { res.status(403).json({ error: "Community posting is restricted" }); return; }
+    if (!await findPoll(pool, req.conferenceId, token, id)) { res.status(404).json({ error: "This poll is no longer available" }); return; }
+    const result = await castVote(pool, id, token, optionId);
+    if (result === "bad_option") { res.status(400).json({ error: "Choose one of the poll's options" }); return; }
+    const poll = await findPoll(pool, req.conferenceId, token, id);
+    // The closed poll comes along so the app can show the final results.
+    if (result === "closed") { res.status(409).json({ error: "This poll has closed", poll }); return; }
+    res.json({ poll });
+  } catch (err) {
+    req.log.error({ err }, "community poll vote failed");
+    res.status(500).json({ error: "Failed to save your vote" });
+  }
+});
+
+router.post("/community/polls/:id/close", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const token = await validSession(req, res, req.body?.sessionToken);
+    if (!token) return;
+    const id = positiveIntegerId(req.params.id);
+    const poll = id === null ? null : await findPoll(pool, req.conferenceId, token, id);
+    if (!poll) { res.status(404).json({ error: "This poll is no longer available" }); return; }
+    if (!poll.closed) {
+      const closed = await pool.query(
+        "UPDATE community_polls SET closed_at = NOW() WHERE id = $1 AND session_token = $2 AND closed_at IS NULL RETURNING id", [id, token]);
+      if (!closed.rowCount) { res.status(403).json({ error: "Only the person who made this poll can close it" }); return; }
+    }
+    res.json({ poll: await findPoll(pool, req.conferenceId, token, poll.id) });
+  } catch (err) {
+    req.log.error({ err }, "community poll close failed");
+    res.status(500).json({ error: "Failed to close the poll" });
+  }
+});
+
+router.post("/community/admin/polls/:id/close", async (req: Request, res: Response): Promise<void> => {
+  const operator = readOperatorSession(req);
+  if (!operator) { res.status(401).json({ error: "Sign in with an operator name to make community decisions" }); return; }
+  const reason = decisionReason(req.body?.reason);
+  if (!reason) { res.status(400).json({ error: "A reason (1–500 characters) is required" }); return; }
+  const id = positiveIntegerId(req.params.id);
+  if (id === null) { res.status(400).json({ error: "Poll id must be a positive integer" }); return; }
+  try {
+    const result = await recordDecision(req, operator, "close_poll", "poll", String(id), reason, async client => {
+      const current = await client.query(
+        "SELECT (closed_at IS NOT NULL OR COALESCE(closes_at <= NOW(), FALSE)) AS closed FROM community_polls WHERE id = $1 AND conference_id = $2 FOR UPDATE",
+        [id, req.conferenceId]);
+      if (!current.rowCount) return null;
+      if (!current.rows[0].closed) await client.query("UPDATE community_polls SET closed_at = NOW() WHERE id = $1", [id]);
+      return { previousValue: current.rows[0].closed ? "closed" : "open", newValue: "closed" };
+    });
+    if (!result) { res.status(404).json({ error: "Poll not found" }); return; }
+    res.json({ success: true });
+  } catch (err) {
+    req.log.error({ err }, "community admin poll close failed");
+    res.status(500).json({ error: "Failed to close the poll" });
   }
 });
 
@@ -886,7 +965,7 @@ router.get("/community/admin/actions/export", async (req: Request, res: Response
 router.get("/community/admin", async (req: Request, res: Response): Promise<void> => {
   if (!requireAdmin(req, res, 403)) return;
   try {
-    const [reports, photos, discussions, replies, comments, users, settings] = await Promise.all([
+    const [reports, photos, discussions, replies, comments, users, settings, questions, polls] = await Promise.all([
       pool.query(
         `SELECT r.id, r.type, r.target_id AS "targetId", r.reason, COALESCE(p.name, 'Attendee') AS "reporterName", r.created_at AS "createdAt", r.status
          FROM community_reports r LEFT JOIN community_profiles p ON p.conference_id = r.conference_id AND p.session_token = r.reporter_token
@@ -908,8 +987,12 @@ router.get("/community/admin", async (req: Request, res: Response): Promise<void
         [req.conferenceId],
       ),
       pool.query(`SELECT cutoff_at AS "cutoffAt" FROM community_settings WHERE conference_id = $1`, [req.conferenceId]),
+      // Course questions that were reported, so staff see the text next to the report (all of them are on the Q&A tab).
+      pool.query(`SELECT 'question' AS type, q.id::text, q.body, COALESCE(p.name, 'Attendee') AS "authorName", q.session_token AS "sessionToken", q.hidden, q.created_at AS "createdAt" FROM conference_session_questions q LEFT JOIN community_profiles p ON p.conference_id = q.conference_id AND p.session_token = q.session_token WHERE q.conference_id = $1 AND EXISTS (SELECT 1 FROM community_reports r WHERE r.conference_id = q.conference_id AND r.type = 'question' AND r.target_id = q.id::text)`, [req.conferenceId]),
+      adminPolls(pool, req.conferenceId),
     ]);
-    const content = [...photos.rows, ...discussions.rows, ...replies.rows, ...comments.rows]
+    const withPoll = (row: { type: string; id: string }) => ({ ...row, poll: polls.get(`${row.type}:${row.id}`) ?? null });
+    const content: any[] = [...photos.rows.map(withPoll), ...discussions.rows.map(withPoll), ...replies.rows, ...comments.rows, ...questions.rows]
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .slice(0, 500);
     res.json({ reports: reports.rows, content, users: users.rows, cutoffAt: settings.rows[0]?.cutoffAt ?? null });
@@ -933,6 +1016,7 @@ router.patch("/community/admin/content", async (req: Request, res: Response): Pr
   try {
     const tableByType: Record<CommunityType, string> = {
       photo: "congress_photos", comment: "community_photo_comments", discussion: "community_discussions", reply: "community_replies",
+      question: "conference_session_questions",
     };
     const result = await recordDecision(
       req, operator, hidden ? "hide" : "restore", type, String(normalizedId), reason,
@@ -948,6 +1032,10 @@ router.patch("/community/admin/content", async (req: Request, res: Response): Pr
             `UPDATE ${tableByType[type as CommunityType]} SET hidden = $1 WHERE id = $2 AND conference_id = $3`,
             [hidden, String(normalizedId), req.conferenceId],
           );
+          // Hidden by staff: the presenter page can't undo it.
+          if (type === "question") {
+            await client.query("UPDATE conference_session_questions SET hidden_by = $1 WHERE id = $2", [hidden ? "staff" : null, normalizedId]);
+          }
         }
         return { previousValue, newValue: String(hidden) };
       },
@@ -982,6 +1070,15 @@ router.patch("/community/admin/users", async (req: Request, res: Response): Prom
            ON CONFLICT (conference_id, session_token) DO NOTHING`,
           [req.conferenceId, sessionToken],
         );
+        // The same for someone who only asked a course question and never typed a name.
+        if (restricted) {
+          await client.query(
+            `INSERT INTO community_profiles (conference_id, session_token, name)
+             SELECT $1, $2, 'Attendee' WHERE EXISTS (SELECT 1 FROM conference_session_questions WHERE conference_id = $1 AND session_token = $2)
+             ON CONFLICT (conference_id, session_token) DO NOTHING`,
+            [req.conferenceId, sessionToken],
+          );
+        }
         const current = await client.query(
           "SELECT restricted FROM community_profiles WHERE conference_id = $1 AND session_token = $2 FOR UPDATE",
           [req.conferenceId, sessionToken],

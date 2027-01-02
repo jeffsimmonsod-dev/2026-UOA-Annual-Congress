@@ -14,4 +14,5 @@ export const CommunityVisibilityInputType = {
   comment: "comment",
   discussion: "discussion",
   reply: "reply",
+  question: "question",
 } as const;

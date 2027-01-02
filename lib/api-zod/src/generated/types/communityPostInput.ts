@@ -5,9 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CommunityPollInput } from "./communityPollInput";
 
 /**
- * Needs a body or at least one photo
+ * Needs a body, a photo or a poll
  */
 export interface CommunityPostInput {
   sessionToken: string;
@@ -31,4 +32,5 @@ export interface CommunityPostInput {
    * @maxLength 64
    */
   clientKey?: string;
+  poll?: CommunityPollInput;
 }

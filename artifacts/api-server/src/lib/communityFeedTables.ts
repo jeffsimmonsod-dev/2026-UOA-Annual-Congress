@@ -1,4 +1,6 @@
 import type { Pool } from "pg";
+import { ensureCommunityPollTables } from "./communityPolls";
+import { ensureSessionQuestionTables } from "./sessionQuestions";
 
 /*
  * Additive storage for the combined Community feed (app 2.3.0). Nothing that
@@ -54,4 +56,7 @@ export async function ensureCommunityFeedTables(pool: Pick<Pool, "query">): Prom
         ADD COLUMN IF NOT EXISTS parent_id INTEGER REFERENCES ${table}(id) ON DELETE SET NULL
     `);
   }
+  // The Community routes also read these (polls in the feed; reported questions).
+  await ensureCommunityPollTables(pool);
+  await ensureSessionQuestionTables(pool);
 }

@@ -159,6 +159,11 @@ export async function startHarness() {
         actor_session_id TEXT,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
+      CREATE TABLE conference_sessions (
+        id SERIAL PRIMARY KEY, conference_id INTEGER NOT NULL, external_id TEXT NOT NULL, title TEXT NOT NULL,
+        start_time TEXT, day TEXT, room TEXT, speaker_ids TEXT[] NOT NULL DEFAULT '{}', is_para BOOLEAN NOT NULL DEFAULT FALSE
+      );
+      CREATE TABLE conference_speakers (id SERIAL PRIMARY KEY, conference_id INTEGER NOT NULL, external_id TEXT NOT NULL, name TEXT NOT NULL);
       INSERT INTO conferences (id, name, organization) VALUES
         (101, 'Isolated Conference One', 'Regression Test'),
         (202, 'Isolated Conference Two', 'Regression Test');
@@ -175,6 +180,7 @@ export async function startHarness() {
         path.join(apiDirectory, "src/routes/photos.ts"),
         path.join(apiDirectory, "src/routes/admin.ts"),
         path.join(apiDirectory, "src/routes/booths.ts"),
+        path.join(apiDirectory, "src/routes/session-questions.ts"),
       ],
       outdir: buildDirectory,
       bundle: true,
@@ -213,16 +219,18 @@ export async function startHarness() {
       return timer;
     };
     try {
-      const [communityModule, photosModule, adminModule, boothsModule] = await Promise.all([
+      const [communityModule, photosModule, adminModule, boothsModule, questionsModule] = await Promise.all([
         import(pathToFileURL(path.join(buildDirectory, "community.js")).href),
         import(pathToFileURL(path.join(buildDirectory, "photos.js")).href),
         import(pathToFileURL(path.join(buildDirectory, "admin.js")).href),
         import(pathToFileURL(path.join(buildDirectory, "booths.js")).href),
+        import(pathToFileURL(path.join(buildDirectory, "session-questions.js")).href),
       ]);
       app.use(communityModule.default);
       app.use(photosModule.default);
       app.use(adminModule.default);
       app.use(boothsModule.default);
+      app.use(questionsModule.default);
     } finally {
       globalThis.setInterval = realSetInterval;
     }

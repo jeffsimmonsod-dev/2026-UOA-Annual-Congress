@@ -9,6 +9,7 @@ import { trustProxyHopsFromEnv } from "./lib/proxyTrust";
 import { installAdminDashboard } from "./lib/adminDashboardStatic";
 import { installJsonParsers } from "./lib/bodyParsers";
 import { objectRequestConference } from "./lib/storageObjectAccess";
+import { redactPresenterLink } from "./lib/sessionQuestions";
 
 const app: Express = express();
 // Proxy hops to trust for the visitor's address: 1 on Replit (unset), set per
@@ -24,7 +25,7 @@ app.use(
         return {
           id: req.id,
           method: req.method,
-          url: req.url?.split("?")[0],
+          url: redactPresenterLink(req.url?.split("?")[0]),
         };
       },
       res(res) {
@@ -53,6 +54,7 @@ app.use(express.urlencoded({ extended: true }));
 // - /api/admin/qr-codes: browser-facing HTML admin page (PIN-protected, no custom headers)
 // - /api/push/run-scheduled: cron entry point, processes every conference
 // - /api/retention/run-scheduled: cron entry point for the data cleanup schedule, every conference
+// - /api/present/*: a course's private presenter page, opened in a browser; the link names the course
 // - /api/storage/objects/*: image clients may pass the conference via query instead
 const CONFERENCE_EXEMPT = [
   /^\/api\/healthz$/,
@@ -65,6 +67,7 @@ const CONFERENCE_EXEMPT = [
   /^\/api\/retention\/run-scheduled$/,
   /^\/api\/storage\/objects\//,
   /^\/api\/storage\/uploads\//,
+  /^\/api\/present\//,
 ];
 
 function parsePositiveConferenceId(value: unknown): number | null {

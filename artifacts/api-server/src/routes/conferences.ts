@@ -7,6 +7,7 @@ import { hasAdminAccess, requireAdmin } from "../lib/adminAuth";
 import { ensureConferencesTable } from "../lib/ensureConferences";
 import { lazyObjectStorage } from "../lib/storageProvider";
 import { parseSlidesUrl } from "../lib/slidesUrl";
+import { SUPPORT_FIELDS, ensureSupportColumns, parseSupportField, supportConfig } from "../lib/supportLinks";
 import {
   SEED_SPEAKERS,
   SEED_DOC_SESSIONS,
@@ -68,6 +69,7 @@ function positiveId(value: string | undefined): number | null {
 
 async function ensureStructuralTables(): Promise<void> {
   await ensureConferencesTable();
+  await ensureSupportColumns(pool);
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS conference_speakers (
@@ -271,6 +273,15 @@ router.patch("/conferences/:id", async (req: Request, res: Response) => {
   if (featurePhotos !== undefined) { fields.push(`feature_photos = $${idx++}`); values.push(featurePhotos); }
   if (featureExhibitHall !== undefined) { fields.push(`feature_exhibit_hall = $${idx++}`); values.push(featureExhibitHall); }
   if (published !== undefined) { fields.push(`published = $${idx++}`); values.push(published); }
+  for (const [key, column] of Object.entries(SUPPORT_FIELDS)) {
+    const value = (req.body as Record<string, unknown>)[key];
+    if (value === undefined) continue;
+    const parsed = parseSupportField(key as keyof typeof SUPPORT_FIELDS, value);
+    if (!parsed.ok) { res.status(400).json({ error: parsed.error }); return; }
+    fields.push(`${column} = $${idx++}`); values.push(parsed.value);
+  }
+  const { supportCardOnHome } = req.body as Record<string, unknown>;
+  if (supportCardOnHome !== undefined) { fields.push(`support_card_on_home = $${idx++}`); values.push(supportCardOnHome === true); }
 
   if (fields.length === 0) {
     res.status(400).json({ error: "No fields to update" });
@@ -671,6 +682,7 @@ router.get("/conferences/:id/config", async (req: Request, res: Response) => {
       featurePhotos: c.feature_photos ?? false,
       featureExhibitHall: c.feature_exhibit_hall ?? false,
       published: c.published ?? false,
+      ...supportConfig(c),
       createdAt: c.created_at,
     });
   } catch (err) {
@@ -822,6 +834,12 @@ router.post("/conferences/:id/clone", async (req: Request, res: Response) => {
     );
     const newConf = newConfRes.rows[0];
     const newId = newConf.id;
+    // Membership and PAC links belong to the association, not to one year.
+    const supportColumns = [...Object.values(SUPPORT_FIELDS), "support_card_on_home"];
+    await client.query(
+      `UPDATE conferences SET ${supportColumns.map((column, i) => `${column} = $${i + 2}`).join(", ")} WHERE id = $1`,
+      [newId, ...supportColumns.map((column) => src[column])],
+    );
 
     // Conditionally clone booths with fresh secret tokens
     let boothsCopied = 0;

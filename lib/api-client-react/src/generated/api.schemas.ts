@@ -574,6 +574,30 @@ export const CommunityPostType = {
   discussion: "discussion",
 } as const;
 
+export type CommunityPollOptionsItem = {
+  id: number;
+  label: string;
+  /**
+   * Null until the caller has voted or the poll has closed
+   * @nullable
+   */
+  votes: number | null;
+};
+
+export interface CommunityPoll {
+  id: number;
+  question: string;
+  /** @nullable */
+  closesAt: string | null;
+  closed: boolean;
+  /** The caller made this poll and it is still open */
+  canClose: boolean;
+  /** @nullable */
+  myOptionId: number | null;
+  totalVotes: number;
+  options: CommunityPollOptionsItem[];
+}
+
 export interface CommunityPost {
   /** photo = has photos; discussion = message only */
   type: CommunityPostType;
@@ -588,6 +612,215 @@ export interface CommunityPost {
   commentCount: number;
   canDelete: boolean;
   createdAt: string;
+  /** App 2.4.0+; older apps ignore it and show the post's text */
+  poll?: CommunityPoll | null;
+}
+
+export interface CommunityPollInput {
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  question: string;
+  /**
+   * @minItems 2
+   * @maxItems 6
+   */
+  options: string[];
+  /**
+   * @minimum 5
+   * @maximum 43200
+   * @nullable
+   */
+  closesInMinutes?: number | null;
+}
+
+export interface PollVoteInput {
+  sessionToken: string;
+  optionId: number;
+}
+
+export interface SessionTokenInput {
+  sessionToken: string;
+}
+
+export interface DecisionReasonInput {
+  /**
+   * @minLength 1
+   * @maxLength 500
+   */
+  reason: string;
+}
+
+export interface SessionQuestionInput {
+  sessionToken: string;
+  /**
+   * @minLength 1
+   * @maxLength 280
+   */
+  body: string;
+  /**
+   * @minLength 8
+   * @maxLength 64
+   */
+  clientKey?: string;
+}
+
+export interface SessionQuestionUpvoteInput {
+  sessionToken: string;
+  upvoted: boolean;
+}
+
+export type ListingCountInputEvent =
+  (typeof ListingCountInputEvent)[keyof typeof ListingCountInputEvent];
+
+export const ListingCountInputEvent = {
+  view: "view",
+  link: "link",
+} as const;
+
+/**
+ * sponsorId for a sponsor, or company and booth for an exhibit hall listing
+ */
+export interface ListingCountInput {
+  event: ListingCountInputEvent;
+  sponsorId?: string;
+  company?: string;
+  booth?: string;
+}
+
+export interface PartnerJoinInput {
+  record: string;
+  /** @nullable */
+  joinTo: string | null;
+}
+
+export interface SessionQuestion {
+  id: number;
+  body: string;
+  upvotes: number;
+  mine: boolean;
+  answered: boolean;
+  upvotedByMe: boolean;
+  createdAt: string;
+}
+
+export interface SessionQuestionList {
+  questions: SessionQuestion[];
+}
+
+export type SessionQuestionsAdminSessionsItem = {
+  sessionId: string;
+  title: string;
+  /** @nullable */
+  day: string | null;
+  /** @nullable */
+  startTime: string | null;
+  /** @nullable */
+  room: string | null;
+  isPara: boolean;
+  speakers: string[];
+  /** Private: anyone with it can open the presenter page */
+  presenterPath: string;
+};
+
+export type SessionQuestionsAdminQuestionsItem = {
+  id: number;
+  sessionId: string;
+  body: string;
+  upvotes: number;
+  hidden: boolean;
+  /** @nullable */
+  hiddenBy: string | null;
+  answered: boolean;
+  createdAt: string;
+  sessionToken: string;
+  /** @nullable */
+  authorName: string | null;
+  restricted: boolean;
+};
+
+export interface SessionQuestionsAdmin {
+  sessions: SessionQuestionsAdminSessionsItem[];
+  questions: SessionQuestionsAdminQuestionsItem[];
+}
+
+export type PartnerRecordKind =
+  (typeof PartnerRecordKind)[keyof typeof PartnerRecordKind];
+
+export const PartnerRecordKind = {
+  sponsor: "sponsor",
+  booth: "booth",
+  exhibitor: "exhibitor",
+} as const;
+
+export interface PartnerRecord {
+  key: string;
+  kind: PartnerRecordKind;
+  name: string;
+  /**
+   * Sponsor tier or booth number
+   * @nullable
+   */
+  detail: string | null;
+  joinedByHand: boolean;
+}
+
+export interface Partner {
+  key: string;
+  name: string;
+  /** @nullable */
+  tier: string | null;
+  records: PartnerRecord[];
+  listingViews: number;
+  linkTaps: number;
+  /**
+   * Null when the company has no booth
+   * @nullable
+   */
+  passportScans: number | null;
+  /**
+   * Null without a lead scanning account or after the leads were deleted on schedule
+   * @nullable
+   */
+  leads: number | null;
+}
+
+/**
+ * @nullable
+ */
+export type PartnerReportConference = {
+  name: string;
+  /** @nullable */
+  dates: string | null;
+} | null;
+
+export type PartnerReportTotals = {
+  companies: number;
+  listingViews: number;
+  linkTaps: number;
+  passportScans: number;
+  attendeesInExhibitHall: number;
+  /** @nullable */
+  leads: number | null;
+};
+
+export interface PartnerReport {
+  /** @nullable */
+  conference: PartnerReportConference;
+  /** @nullable */
+  from: string | null;
+  /** @nullable */
+  to: string | null;
+  partners: Partner[];
+  totals: PartnerReportTotals;
+  /** @nullable */
+  leadsDeletedAt: string | null;
+  /**
+   * When the scheduled cleanup deletes leads
+   * @nullable
+   */
+  leadsDeleteOn: string | null;
 }
 
 export interface CommunityPostResult {
@@ -597,7 +830,7 @@ export interface CommunityPostResult {
 }
 
 /**
- * Needs a body or at least one photo
+ * Needs a body, a photo or a poll
  */
 export interface CommunityPostInput {
   sessionToken: string;
@@ -621,6 +854,7 @@ export interface CommunityPostInput {
    * @maxLength 64
    */
   clientKey?: string;
+  poll?: CommunityPollInput;
 }
 
 export interface CommunityComment {
@@ -652,6 +886,7 @@ export const CommunityReportInputType = {
   comment: "comment",
   discussion: "discussion",
   reply: "reply",
+  question: "question",
 } as const;
 
 export interface CommunityReportInput {
@@ -681,6 +916,7 @@ export const CommunityVisibilityInputType = {
   comment: "comment",
   discussion: "discussion",
   reply: "reply",
+  question: "question",
 } as const;
 
 export interface CommunityVisibilityInput {
@@ -771,6 +1007,7 @@ export const CommunityAdminDataReportsItemType = {
   comment: "comment",
   discussion: "discussion",
   reply: "reply",
+  question: "question",
 } as const;
 
 export type CommunityAdminDataReportsItemStatus =
@@ -800,6 +1037,7 @@ export const CommunityAdminDataContentItemType = {
   comment: "comment",
   discussion: "discussion",
   reply: "reply",
+  question: "question",
 } as const;
 
 export type CommunityAdminDataContentItem = {
@@ -935,6 +1173,22 @@ export interface ConferenceConfig {
   featurePhotos?: boolean;
   featureExhibitHall?: boolean;
   published?: boolean;
+  /**
+   * http/https link; null or blank hides the button
+   * @nullable
+   */
+  membershipUrl?: string | null;
+  /** @nullable */
+  membershipButtonText?: string | null;
+  /** @nullable */
+  membershipMessage?: string | null;
+  /** @nullable */
+  pacUrl?: string | null;
+  /** @nullable */
+  pacButtonText?: string | null;
+  /** @nullable */
+  pacMessage?: string | null;
+  supportCardOnHome?: boolean;
 }
 
 export interface ConferenceInput {
@@ -972,6 +1226,22 @@ export interface ConferenceUpdate {
   featurePhotos?: boolean;
   featureExhibitHall?: boolean;
   published?: boolean;
+  /**
+   * http/https link; null or blank hides the button
+   * @nullable
+   */
+  membershipUrl?: string | null;
+  /** @nullable */
+  membershipButtonText?: string | null;
+  /** @nullable */
+  membershipMessage?: string | null;
+  /** @nullable */
+  pacUrl?: string | null;
+  /** @nullable */
+  pacButtonText?: string | null;
+  /** @nullable */
+  pacMessage?: string | null;
+  supportCardOnHome?: boolean;
 }
 
 export interface ConferenceCloneInput {
@@ -1296,6 +1566,34 @@ export type ListCommunityFeed200 = {
   posts: CommunityPost[];
   /** @nullable */
   nextBefore: string | null;
+};
+
+export type VoteInCommunityPoll200 = {
+  poll: CommunityPoll;
+};
+
+export type CloseCommunityPoll200 = {
+  poll: CommunityPoll;
+};
+
+export type ListSessionQuestionsParams = {
+  sessionToken: CommunitySessionTokenParameter;
+};
+
+export type RegeneratePresenterLink200 = {
+  sessionId: string;
+  presenterPath: string;
+};
+
+export type GetPartnerReportParams = {
+  /**
+   * First day, YYYY-MM-DD, Mountain Time
+   */
+  from?: string;
+  /**
+   * Last day, YYYY-MM-DD, Mountain Time
+   */
+  to?: string;
 };
 
 export type ListCommunityPostLikesParams = {

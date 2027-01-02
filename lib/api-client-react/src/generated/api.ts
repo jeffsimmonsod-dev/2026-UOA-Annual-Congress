@@ -26,6 +26,7 @@ import type {
   BadgePrintInput,
   BulkImportResult,
   ClaimBadge200,
+  CloseCommunityPoll200,
   CommunityAdminActionPage,
   CommunityAdminData,
   CommunityCommentInput,
@@ -52,6 +53,7 @@ import type {
   CreateCommunityDiscussion201,
   CreateCommunityReply201,
   CreatePhotoComment201,
+  DecisionReasonInput,
   ExhibitorEnvelope,
   ExhibitorInput,
   ExhibitorList,
@@ -67,6 +69,7 @@ import type {
   GetCommunityDiscussionParams,
   GetCommunityLeaderboardParams,
   GetConferencePhotoObjectParams,
+  GetPartnerReportParams,
   GetPeopleWhoScannedMe200,
   HealthStatus,
   Lead,
@@ -87,12 +90,18 @@ import type {
   ListPhotoCommentsParams,
   ListRegistrantEvents200,
   ListRegistrantsParams,
+  ListSessionQuestionsParams,
+  ListingCountInput,
   LookupBadge200,
   MarkBadgesPrinted200,
+  PartnerJoinInput,
+  PartnerReport,
+  PollVoteInput,
   PrivacyLevelInput,
   PushNotificationInput,
   PushSendResult,
   PushStats,
+  RegeneratePresenterLink200,
   Registrant,
   RegistrantAddInput,
   RegistrantFields,
@@ -106,6 +115,11 @@ import type {
   Session,
   SessionBulkInput,
   SessionList,
+  SessionQuestionInput,
+  SessionQuestionList,
+  SessionQuestionUpvoteInput,
+  SessionQuestionsAdmin,
+  SessionTokenInput,
   SessionUpdate,
   SharedCard,
   Speaker,
@@ -118,6 +132,7 @@ import type {
   UpdateCommunitySettings200,
   UploadUrlRequest,
   UploadUrlResponse,
+  VoteInCommunityPoll200,
   VotingActionResult,
   VotingConfig,
   VotingConfigInput,
@@ -2688,6 +2703,1071 @@ export const useCreateCommunityPost = <
   TContext
 > => {
   return useMutation(getCreateCommunityPostMutationOptions(options));
+};
+
+/**
+ * @summary Vote, or change your vote while the poll is open
+ */
+export const getVoteInCommunityPollUrl = (id: number) => {
+  return `/api/community/polls/${id}/vote`;
+};
+
+export const voteInCommunityPoll = async (
+  id: number,
+  pollVoteInput: PollVoteInput,
+  options?: RequestInit,
+): Promise<VoteInCommunityPoll200> => {
+  return customFetch<VoteInCommunityPoll200>(getVoteInCommunityPollUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(pollVoteInput),
+  });
+};
+
+export const getVoteInCommunityPollMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof voteInCommunityPoll>>,
+    TError,
+    { id: number; data: BodyType<PollVoteInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof voteInCommunityPoll>>,
+  TError,
+  { id: number; data: BodyType<PollVoteInput> },
+  TContext
+> => {
+  const mutationKey = ["voteInCommunityPoll"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof voteInCommunityPoll>>,
+    { id: number; data: BodyType<PollVoteInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return voteInCommunityPoll(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VoteInCommunityPollMutationResult = NonNullable<
+  Awaited<ReturnType<typeof voteInCommunityPoll>>
+>;
+export type VoteInCommunityPollMutationBody = BodyType<PollVoteInput>;
+export type VoteInCommunityPollMutationError = ErrorType<void>;
+
+/**
+ * @summary Vote, or change your vote while the poll is open
+ */
+export const useVoteInCommunityPoll = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof voteInCommunityPoll>>,
+    TError,
+    { id: number; data: BodyType<PollVoteInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof voteInCommunityPoll>>,
+  TError,
+  { id: number; data: BodyType<PollVoteInput> },
+  TContext
+> => {
+  return useMutation(getVoteInCommunityPollMutationOptions(options));
+};
+
+/**
+ * @summary Close your own poll early
+ */
+export const getCloseCommunityPollUrl = (id: number) => {
+  return `/api/community/polls/${id}/close`;
+};
+
+export const closeCommunityPoll = async (
+  id: number,
+  sessionTokenInput: SessionTokenInput,
+  options?: RequestInit,
+): Promise<CloseCommunityPoll200> => {
+  return customFetch<CloseCommunityPoll200>(getCloseCommunityPollUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(sessionTokenInput),
+  });
+};
+
+export const getCloseCommunityPollMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof closeCommunityPoll>>,
+    TError,
+    { id: number; data: BodyType<SessionTokenInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof closeCommunityPoll>>,
+  TError,
+  { id: number; data: BodyType<SessionTokenInput> },
+  TContext
+> => {
+  const mutationKey = ["closeCommunityPoll"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof closeCommunityPoll>>,
+    { id: number; data: BodyType<SessionTokenInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return closeCommunityPoll(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CloseCommunityPollMutationResult = NonNullable<
+  Awaited<ReturnType<typeof closeCommunityPoll>>
+>;
+export type CloseCommunityPollMutationBody = BodyType<SessionTokenInput>;
+export type CloseCommunityPollMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Close your own poll early
+ */
+export const useCloseCommunityPoll = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof closeCommunityPoll>>,
+    TError,
+    { id: number; data: BodyType<SessionTokenInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof closeCommunityPoll>>,
+  TError,
+  { id: number; data: BodyType<SessionTokenInput> },
+  TContext
+> => {
+  return useMutation(getCloseCommunityPollMutationOptions(options));
+};
+
+/**
+ * @summary Close any poll early (named operator; recorded in the decision history)
+ */
+export const getCloseCommunityPollAsAdminUrl = (id: number) => {
+  return `/api/community/admin/polls/${id}/close`;
+};
+
+export const closeCommunityPollAsAdmin = async (
+  id: number,
+  decisionReasonInput: DecisionReasonInput,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getCloseCommunityPollAsAdminUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(decisionReasonInput),
+  });
+};
+
+export const getCloseCommunityPollAsAdminMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof closeCommunityPollAsAdmin>>,
+    TError,
+    { id: number; data: BodyType<DecisionReasonInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof closeCommunityPollAsAdmin>>,
+  TError,
+  { id: number; data: BodyType<DecisionReasonInput> },
+  TContext
+> => {
+  const mutationKey = ["closeCommunityPollAsAdmin"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof closeCommunityPollAsAdmin>>,
+    { id: number; data: BodyType<DecisionReasonInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return closeCommunityPollAsAdmin(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CloseCommunityPollAsAdminMutationResult = NonNullable<
+  Awaited<ReturnType<typeof closeCommunityPollAsAdmin>>
+>;
+export type CloseCommunityPollAsAdminMutationBody =
+  BodyType<DecisionReasonInput>;
+export type CloseCommunityPollAsAdminMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Close any poll early (named operator; recorded in the decision history)
+ */
+export const useCloseCommunityPollAsAdmin = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof closeCommunityPollAsAdmin>>,
+    TError,
+    { id: number; data: BodyType<DecisionReasonInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof closeCommunityPollAsAdmin>>,
+  TError,
+  { id: number; data: BodyType<DecisionReasonInput> },
+  TContext
+> => {
+  return useMutation(getCloseCommunityPollAsAdminMutationOptions(options));
+};
+
+/**
+ * @summary A course's questions, most upvotes first, answered ones last
+ */
+export const getListSessionQuestionsUrl = (
+  sessionId: string,
+  params: ListSessionQuestionsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/session-questions/${sessionId}?${stringifiedParams}`
+    : `/api/session-questions/${sessionId}`;
+};
+
+export const listSessionQuestions = async (
+  sessionId: string,
+  params: ListSessionQuestionsParams,
+  options?: RequestInit,
+): Promise<SessionQuestionList> => {
+  return customFetch<SessionQuestionList>(
+    getListSessionQuestionsUrl(sessionId, params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListSessionQuestionsQueryKey = (
+  sessionId: string,
+  params?: ListSessionQuestionsParams,
+) => {
+  return [
+    `/api/session-questions/${sessionId}`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getListSessionQuestionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listSessionQuestions>>,
+  TError = ErrorType<unknown>,
+>(
+  sessionId: string,
+  params: ListSessionQuestionsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listSessionQuestions>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ??
+    getListSessionQuestionsQueryKey(sessionId, params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listSessionQuestions>>
+  > = ({ signal }) =>
+    listSessionQuestions(sessionId, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!sessionId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listSessionQuestions>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListSessionQuestionsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listSessionQuestions>>
+>;
+export type ListSessionQuestionsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary A course's questions, most upvotes first, answered ones last
+ */
+
+export function useListSessionQuestions<
+  TData = Awaited<ReturnType<typeof listSessionQuestions>>,
+  TError = ErrorType<unknown>,
+>(
+  sessionId: string,
+  params: ListSessionQuestionsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listSessionQuestions>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListSessionQuestionsQueryOptions(
+    sessionId,
+    params,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getAskSessionQuestionUrl = (sessionId: string) => {
+  return `/api/session-questions/${sessionId}`;
+};
+
+export const askSessionQuestion = async (
+  sessionId: string,
+  sessionQuestionInput: SessionQuestionInput,
+  options?: RequestInit,
+): Promise<SessionQuestionList> => {
+  return customFetch<SessionQuestionList>(getAskSessionQuestionUrl(sessionId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(sessionQuestionInput),
+  });
+};
+
+export const getAskSessionQuestionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof askSessionQuestion>>,
+    TError,
+    { sessionId: string; data: BodyType<SessionQuestionInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof askSessionQuestion>>,
+  TError,
+  { sessionId: string; data: BodyType<SessionQuestionInput> },
+  TContext
+> => {
+  const mutationKey = ["askSessionQuestion"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof askSessionQuestion>>,
+    { sessionId: string; data: BodyType<SessionQuestionInput> }
+  > = (props) => {
+    const { sessionId, data } = props ?? {};
+
+    return askSessionQuestion(sessionId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AskSessionQuestionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof askSessionQuestion>>
+>;
+export type AskSessionQuestionMutationBody = BodyType<SessionQuestionInput>;
+export type AskSessionQuestionMutationError = ErrorType<unknown>;
+
+export const useAskSessionQuestion = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof askSessionQuestion>>,
+    TError,
+    { sessionId: string; data: BodyType<SessionQuestionInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof askSessionQuestion>>,
+  TError,
+  { sessionId: string; data: BodyType<SessionQuestionInput> },
+  TContext
+> => {
+  return useMutation(getAskSessionQuestionMutationOptions(options));
+};
+
+export const getUpvoteSessionQuestionUrl = (id: number) => {
+  return `/api/session-questions/question/${id}/upvote`;
+};
+
+export const upvoteSessionQuestion = async (
+  id: number,
+  sessionQuestionUpvoteInput: SessionQuestionUpvoteInput,
+  options?: RequestInit,
+): Promise<SessionQuestionList> => {
+  return customFetch<SessionQuestionList>(getUpvoteSessionQuestionUrl(id), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(sessionQuestionUpvoteInput),
+  });
+};
+
+export const getUpvoteSessionQuestionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof upvoteSessionQuestion>>,
+    TError,
+    { id: number; data: BodyType<SessionQuestionUpvoteInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof upvoteSessionQuestion>>,
+  TError,
+  { id: number; data: BodyType<SessionQuestionUpvoteInput> },
+  TContext
+> => {
+  const mutationKey = ["upvoteSessionQuestion"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof upvoteSessionQuestion>>,
+    { id: number; data: BodyType<SessionQuestionUpvoteInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return upvoteSessionQuestion(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpvoteSessionQuestionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof upvoteSessionQuestion>>
+>;
+export type UpvoteSessionQuestionMutationBody =
+  BodyType<SessionQuestionUpvoteInput>;
+export type UpvoteSessionQuestionMutationError = ErrorType<unknown>;
+
+export const useUpvoteSessionQuestion = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof upvoteSessionQuestion>>,
+    TError,
+    { id: number; data: BodyType<SessionQuestionUpvoteInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof upvoteSessionQuestion>>,
+  TError,
+  { id: number; data: BodyType<SessionQuestionUpvoteInput> },
+  TContext
+> => {
+  return useMutation(getUpvoteSessionQuestionMutationOptions(options));
+};
+
+/**
+ * @summary Delete your own question
+ */
+export const getDeleteSessionQuestionUrl = (id: number) => {
+  return `/api/session-questions/question/${id}`;
+};
+
+export const deleteSessionQuestion = async (
+  id: number,
+  sessionTokenInput: SessionTokenInput,
+  options?: RequestInit,
+): Promise<SessionQuestionList> => {
+  return customFetch<SessionQuestionList>(getDeleteSessionQuestionUrl(id), {
+    ...options,
+    method: "DELETE",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(sessionTokenInput),
+  });
+};
+
+export const getDeleteSessionQuestionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteSessionQuestion>>,
+    TError,
+    { id: number; data: BodyType<SessionTokenInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteSessionQuestion>>,
+  TError,
+  { id: number; data: BodyType<SessionTokenInput> },
+  TContext
+> => {
+  const mutationKey = ["deleteSessionQuestion"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteSessionQuestion>>,
+    { id: number; data: BodyType<SessionTokenInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return deleteSessionQuestion(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteSessionQuestionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteSessionQuestion>>
+>;
+export type DeleteSessionQuestionMutationBody = BodyType<SessionTokenInput>;
+export type DeleteSessionQuestionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete your own question
+ */
+export const useDeleteSessionQuestion = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteSessionQuestion>>,
+    TError,
+    { id: number; data: BodyType<SessionTokenInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteSessionQuestion>>,
+  TError,
+  { id: number; data: BodyType<SessionTokenInput> },
+  TContext
+> => {
+  return useMutation(getDeleteSessionQuestionMutationOptions(options));
+};
+
+/**
+ * @summary Every course's presenter link and every question
+ */
+export const getGetSessionQuestionsAdminUrl = () => {
+  return `/api/session-questions/admin`;
+};
+
+export const getSessionQuestionsAdmin = async (
+  options?: RequestInit,
+): Promise<SessionQuestionsAdmin> => {
+  return customFetch<SessionQuestionsAdmin>(getGetSessionQuestionsAdminUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSessionQuestionsAdminQueryKey = () => {
+  return [`/api/session-questions/admin`] as const;
+};
+
+export const getGetSessionQuestionsAdminQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSessionQuestionsAdmin>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSessionQuestionsAdmin>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetSessionQuestionsAdminQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getSessionQuestionsAdmin>>
+  > = ({ signal }) => getSessionQuestionsAdmin({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSessionQuestionsAdmin>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSessionQuestionsAdminQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSessionQuestionsAdmin>>
+>;
+export type GetSessionQuestionsAdminQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Every course's presenter link and every question
+ */
+
+export function useGetSessionQuestionsAdmin<
+  TData = Awaited<ReturnType<typeof getSessionQuestionsAdmin>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSessionQuestionsAdmin>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSessionQuestionsAdminQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary New presenter link; the old one stops working
+ */
+export const getRegeneratePresenterLinkUrl = (sessionId: string) => {
+  return `/api/session-questions/admin/${sessionId}/regenerate`;
+};
+
+export const regeneratePresenterLink = async (
+  sessionId: string,
+  options?: RequestInit,
+): Promise<RegeneratePresenterLink200> => {
+  return customFetch<RegeneratePresenterLink200>(
+    getRegeneratePresenterLinkUrl(sessionId),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+};
+
+export const getRegeneratePresenterLinkMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof regeneratePresenterLink>>,
+    TError,
+    { sessionId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof regeneratePresenterLink>>,
+  TError,
+  { sessionId: string },
+  TContext
+> => {
+  const mutationKey = ["regeneratePresenterLink"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof regeneratePresenterLink>>,
+    { sessionId: string }
+  > = (props) => {
+    const { sessionId } = props ?? {};
+
+    return regeneratePresenterLink(sessionId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RegeneratePresenterLinkMutationResult = NonNullable<
+  Awaited<ReturnType<typeof regeneratePresenterLink>>
+>;
+
+export type RegeneratePresenterLinkMutationError = ErrorType<unknown>;
+
+/**
+ * @summary New presenter link; the old one stops working
+ */
+export const useRegeneratePresenterLink = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof regeneratePresenterLink>>,
+    TError,
+    { sessionId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof regeneratePresenterLink>>,
+  TError,
+  { sessionId: string },
+  TContext
+> => {
+  return useMutation(getRegeneratePresenterLinkMutationOptions(options));
+};
+
+/**
+ * @summary Anonymous count of an opened listing or a tapped link (app 2.4.0+)
+ */
+export const getCountListingUrl = () => {
+  return `/api/partners/count`;
+};
+
+export const countListing = async (
+  listingCountInput: ListingCountInput,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getCountListingUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(listingCountInput),
+  });
+};
+
+export const getCountListingMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof countListing>>,
+    TError,
+    { data: BodyType<ListingCountInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof countListing>>,
+  TError,
+  { data: BodyType<ListingCountInput> },
+  TContext
+> => {
+  const mutationKey = ["countListing"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof countListing>>,
+    { data: BodyType<ListingCountInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return countListing(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CountListingMutationResult = NonNullable<
+  Awaited<ReturnType<typeof countListing>>
+>;
+export type CountListingMutationBody = BodyType<ListingCountInput>;
+export type CountListingMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Anonymous count of an opened listing or a tapped link (app 2.4.0+)
+ */
+export const useCountListing = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof countListing>>,
+    TError,
+    { data: BodyType<ListingCountInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof countListing>>,
+  TError,
+  { data: BodyType<ListingCountInput> },
+  TContext
+> => {
+  return useMutation(getCountListingMutationOptions(options));
+};
+
+/**
+ * @summary Sponsor and exhibitor report, counts only
+ */
+export const getGetPartnerReportUrl = (params?: GetPartnerReportParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/partners/report?${stringifiedParams}`
+    : `/api/partners/report`;
+};
+
+export const getPartnerReport = async (
+  params?: GetPartnerReportParams,
+  options?: RequestInit,
+): Promise<PartnerReport> => {
+  return customFetch<PartnerReport>(getGetPartnerReportUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetPartnerReportQueryKey = (
+  params?: GetPartnerReportParams,
+) => {
+  return [`/api/partners/report`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetPartnerReportQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPartnerReport>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetPartnerReportParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getPartnerReport>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetPartnerReportQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getPartnerReport>>
+  > = ({ signal }) => getPartnerReport(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPartnerReport>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetPartnerReportQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPartnerReport>>
+>;
+export type GetPartnerReportQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Sponsor and exhibitor report, counts only
+ */
+
+export function useGetPartnerReport<
+  TData = Awaited<ReturnType<typeof getPartnerReport>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetPartnerReportParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getPartnerReport>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetPartnerReportQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Show two records as one company (or keep one separate, or go back to automatic)
+ */
+export const getJoinPartnerRecordsUrl = () => {
+  return `/api/partners/join`;
+};
+
+export const joinPartnerRecords = async (
+  partnerJoinInput: PartnerJoinInput,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getJoinPartnerRecordsUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(partnerJoinInput),
+  });
+};
+
+export const getJoinPartnerRecordsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof joinPartnerRecords>>,
+    TError,
+    { data: BodyType<PartnerJoinInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof joinPartnerRecords>>,
+  TError,
+  { data: BodyType<PartnerJoinInput> },
+  TContext
+> => {
+  const mutationKey = ["joinPartnerRecords"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof joinPartnerRecords>>,
+    { data: BodyType<PartnerJoinInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return joinPartnerRecords(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type JoinPartnerRecordsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof joinPartnerRecords>>
+>;
+export type JoinPartnerRecordsMutationBody = BodyType<PartnerJoinInput>;
+export type JoinPartnerRecordsMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Show two records as one company (or keep one separate, or go back to automatic)
+ */
+export const useJoinPartnerRecords = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof joinPartnerRecords>>,
+    TError,
+    { data: BodyType<PartnerJoinInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof joinPartnerRecords>>,
+  TError,
+  { data: BodyType<PartnerJoinInput> },
+  TContext
+> => {
+  return useMutation(getJoinPartnerRecordsMutationOptions(options));
 };
 
 /**
