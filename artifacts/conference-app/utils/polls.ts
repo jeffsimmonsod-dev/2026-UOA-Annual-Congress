@@ -9,7 +9,8 @@ export interface Poll {
   /** You made it and it is still open. */
   canClose: boolean;
   myOptionId: number | null;
-  totalVotes: number;
+  /** null until you voted or the poll closed */
+  totalVotes: number | null;
   options: PollOption[];
 }
 export interface PollDraft { question: string; options: string[]; closesInMinutes: number | null }
@@ -57,11 +58,11 @@ export function percent(votes: number, total: number): number {
   return total > 0 ? Math.round((votes / total) * 100) : 0;
 }
 
-/** "12 votes · Closes Sat, Jun 12, 5:00 PM" */
+/** "12 votes · Closes Sat, Jun 12, 5:00 PM". No count until the results may be seen; "" when there is nothing to say. */
 export function pollStatus(poll: Poll): string {
-  const votes = `${poll.totalVotes} vote${poll.totalVotes === 1 ? "" : "s"}`;
-  if (poll.closed) return `${votes} · Poll closed`;
-  if (!poll.closesAt) return votes;
+  const parts = poll.totalVotes === null ? [] : [`${poll.totalVotes} vote${poll.totalVotes === 1 ? "" : "s"}`];
+  if (poll.closed) return [...parts, "Poll closed"].join(" · ");
+  if (!poll.closesAt) return parts.join("");
   const when = new Date(poll.closesAt).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  return `${votes} · Closes ${when}`;
+  return [...parts, `Closes ${when}`].join(" · ");
 }

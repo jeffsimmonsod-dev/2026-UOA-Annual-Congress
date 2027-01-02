@@ -21,7 +21,7 @@ export function PollCard({ poll, onVote, onClose }: { poll: Poll; onVote: (optio
       <View style={{ gap: 8 }} accessibilityRole="radiogroup">
         {poll.options.map((option) => {
           const mine = option.id === poll.myOptionId;
-          const share = percent(option.votes ?? 0, poll.totalVotes);
+          const share = percent(option.votes ?? 0, poll.totalVotes ?? 0);
           return (
             <Pressable
               key={option.id}
@@ -49,7 +49,7 @@ export function PollCard({ poll, onVote, onClose }: { poll: Poll; onVote: (optio
       </View>
       <View style={styles.footer}>
         <Text style={[styles.status, { color: colors.mutedForeground }]}>
-          {pollStatus(poll)}{poll.closed ? "" : poll.myOptionId === null ? "\nVote to see the results" : "\nTap another option to change your vote"}
+          {[pollStatus(poll), poll.closed ? "" : poll.myOptionId === null ? "Vote to see the results" : "Tap another option to change your vote"].filter(Boolean).join("\n")}
         </Text>
         {poll.canClose && (
           <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button">

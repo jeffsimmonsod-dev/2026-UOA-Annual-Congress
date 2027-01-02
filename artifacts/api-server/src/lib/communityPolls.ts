@@ -89,8 +89,8 @@ export interface PollView {
   /** The attendee created it and it is still open. */
   canClose: boolean;
   myOptionId: number | null;
-  totalVotes: number;
-  /** votes is null until this attendee has voted or the poll has closed. */
+  /** This and votes are null until this attendee has voted or the poll has closed. */
+  totalVotes: number | null;
   options: { id: number; label: string; votes: number | null }[];
 }
 
@@ -113,7 +113,7 @@ function view(row: Record<string, any>, showVotes: boolean): PollView {
   return {
     id: row["id"], question: row["question"], closesAt: row["closesAt"], closed: row["closed"],
     canClose: row["mine"] && !row["closed"], myOptionId: row["myOptionId"],
-    totalVotes: options.reduce((sum, option) => sum + option.votes, 0),
+    totalVotes: showVotes ? options.reduce((sum, option) => sum + option.votes, 0) : null,
     options: options.map((option) => ({ ...option, votes: showVotes ? option.votes : null })),
   };
 }

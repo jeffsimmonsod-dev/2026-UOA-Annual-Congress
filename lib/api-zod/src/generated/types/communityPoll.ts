@@ -17,6 +17,10 @@ export interface CommunityPoll {
   canClose: boolean;
   /** @nullable */
   myOptionId: number | null;
-  totalVotes: number;
+  /**
+   * Null until the caller has voted or the poll has closed
+   * @nullable
+   */
+  totalVotes: number | null;
   options: CommunityPollOptionsItem[];
 }

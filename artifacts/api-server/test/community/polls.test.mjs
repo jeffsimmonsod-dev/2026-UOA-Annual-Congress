@@ -41,7 +41,8 @@ test("one vote each, can be changed; results only after voting", async () => {
   assert.deepEqual(votesOf((await vote("ben", made.poll, 0)).data.poll), [1, 0, 0]);
   await vote("cal", made.poll, 0);
   const unseen = (await inFeed("dee", made.id)).poll;
-  assert.deepEqual([unseen.totalVotes, votesOf(unseen), unseen.canClose], [2, [null, null, null], false], "not voted yet: no results, even in the data");
+  assert.deepEqual([unseen.totalVotes, votesOf(unseen), unseen.canClose], [null, [null, null, null], false], "not voted yet: no results or total, even in the data");
+  assert.equal((await inFeed("ann", made.id)).poll.totalVotes, null, "nor for its creator");
   const changed = (await vote("ben", made.poll, 2)).data.poll;
   assert.deepEqual([votesOf(changed), changed.totalVotes, changed.myOptionId], [[1, 0, 1], 2, made.poll.options[2].id]);
   await Promise.all([0, 1, 2, 1].map((i) => vote("dee", made.poll, i)));

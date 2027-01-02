@@ -768,7 +768,12 @@ export const ListCommunityFeedResponse = zod.object({
               .boolean()
               .describe("The caller made this poll and it is still open"),
             myOptionId: zod.number().nullable(),
-            totalVotes: zod.number(),
+            totalVotes: zod
+              .number()
+              .nullable()
+              .describe(
+                "Null until the caller has voted or the poll has closed",
+              ),
             options: zod.array(
               zod.object({
                 id: zod.number(),
@@ -884,7 +889,10 @@ export const CreateCommunityPostResponse = zod.object({
             .boolean()
             .describe("The caller made this poll and it is still open"),
           myOptionId: zod.number().nullable(),
-          totalVotes: zod.number(),
+          totalVotes: zod
+            .number()
+            .nullable()
+            .describe("Null until the caller has voted or the poll has closed"),
           options: zod.array(
             zod.object({
               id: zod.number(),
@@ -928,7 +936,10 @@ export const VoteInCommunityPollResponse = zod.object({
       .boolean()
       .describe("The caller made this poll and it is still open"),
     myOptionId: zod.number().nullable(),
-    totalVotes: zod.number(),
+    totalVotes: zod
+      .number()
+      .nullable()
+      .describe("Null until the caller has voted or the poll has closed"),
     options: zod.array(
       zod.object({
         id: zod.number(),
@@ -963,7 +974,10 @@ export const CloseCommunityPollResponse = zod.object({
       .boolean()
       .describe("The caller made this poll and it is still open"),
     myOptionId: zod.number().nullable(),
-    totalVotes: zod.number(),
+    totalVotes: zod
+      .number()
+      .nullable()
+      .describe("Null until the caller has voted or the poll has closed"),
     options: zod.array(
       zod.object({
         id: zod.number(),

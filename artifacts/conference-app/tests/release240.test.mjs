@@ -11,7 +11,7 @@ import { MAX_POLL_OPTION, MAX_POLL_OPTIONS, MAX_POLL_QUESTION, cleanPoll, isSame
 
 const app = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (file) => fs.readFileSync(path.join(app, file), "utf8");
-const poll = { id: 1, question: "Lunch?", closesAt: null, closed: false, canClose: false, myOptionId: null, totalVotes: 0, options: [{ id: 1, label: "Tacos", votes: null }, { id: 2, label: "Salad", votes: null }] };
+const poll = { id: 1, question: "Lunch?", closesAt: null, closed: false, canClose: false, myOptionId: null, totalVotes: null, options: [{ id: 1, label: "Tacos", votes: null }, { id: 2, label: "Salad", votes: null }] };
 
 test("a poll can be posted only when its question and at least 2 different options are filled in", () => {
   const draft = newPollDraft();
@@ -40,7 +40,9 @@ test("percentages, status line and retry check", () => {
   assert.deepEqual([percent(1, 3), percent(2, 3), percent(0, 0)], [33, 67, 0]);
   assert.equal(pollStatus({ ...poll, totalVotes: 1 }), "1 vote");
   assert.equal(pollStatus({ ...poll, closed: true, totalVotes: 2 }), "2 votes · Poll closed");
-  assert.match(pollStatus({ ...poll, closesAt: "2027-06-12T18:00:00Z" }), /^0 votes · Closes .*Jun 1[12]/);
+  assert.match(pollStatus({ ...poll, totalVotes: 0, closesAt: "2027-06-12T18:00:00Z" }), /^0 votes · Closes .*Jun 1[12]/);
+  assert.equal(pollStatus(poll), "", "not voted yet: no count");
+  assert.match(pollStatus({ ...poll, closesAt: "2027-06-12T18:00:00Z" }), /^Closes .*Jun 1[12]/);
   const draft = { question: "Lunch?", options: ["Tacos", "Salad"], closesInMinutes: null };
   assert.equal(isSamePoll(poll, draft), true);
   assert.equal(isSamePoll(poll, { ...draft, options: ["Tacos", "Soup"] }), false);

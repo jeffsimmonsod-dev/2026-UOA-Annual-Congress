@@ -2306,7 +2306,7 @@ components:
         closed: { type: boolean }
         canClose: { type: boolean, description: The caller made this poll and it is still open }
         myOptionId: { type: [integer, "null"] }
-        totalVotes: { type: integer }
+        totalVotes: { type: [integer, "null"], description: Null until the caller has voted or the poll has closed }
         options:
           type: array
           items:
