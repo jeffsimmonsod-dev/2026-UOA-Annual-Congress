@@ -12,7 +12,8 @@
     "preview": {
       "distribution": "internal",
       "ios": {
-        "simulator": false
+        "simulator": false,
+        "image": "macos-tahoe-26.6-xcode-27.2"
       }
     },
     "production": {
@@ -22,11 +23,13 @@
       },
       "ios": {
         "simulator": false,
-        "resourceClass": "m-medium"
+        "resourceClass": "m-medium",
+        "image": "macos-tahoe-26.6-xcode-27.2"
       },
       "env": {
         "EVENT": "uoa-2026",
-        "EXPO_PUBLIC_DOMAIN": "uoa-api.odchief.com"
+        "EXPO_PUBLIC_DOMAIN": "uoa-api.odchief.com",
+        "EXPO_PUBLIC_USE_RN_FETCH": "1"
       }
     },
     "uoa-2026": {
@@ -36,14 +39,16 @@
       "extends": "production",
       "env": {
         "EVENT": "sample-event",
-        "EXPO_PUBLIC_DOMAIN": "uoa-api.odchief.com"
+        "EXPO_PUBLIC_DOMAIN": "uoa-api.odchief.com",
+        "EXPO_PUBLIC_USE_RN_FETCH": "1"
       }
     },
     "sample-event-preview": {
       "extends": "preview",
       "env": {
         "EVENT": "sample-event",
-        "EXPO_PUBLIC_DOMAIN": "uoa-api.odchief.com"
+        "EXPO_PUBLIC_DOMAIN": "uoa-api.odchief.com",
+        "EXPO_PUBLIC_USE_RN_FETCH": "1"
       }
     },
     "uoa-2026-apk": {

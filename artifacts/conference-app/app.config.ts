@@ -47,7 +47,6 @@ export default {
     icon: asset(event.images.icon),
     scheme: event.scheme,
     userInterfaceStyle: "automatic",
-    newArchEnabled: true,
     splash: {
       image: asset(event.images.splash),
       resizeMode: "contain",
@@ -89,6 +88,16 @@ export default {
       favicon: asset(event.images.favicon),
     },
     plugins: [
+      [
+        "expo-build-properties",
+        {
+          // Apps built with Xcode 27 (required by Apple from April 2027, see
+          // eas.json) only open on iOS 27 if they use the "scene" life cycle.
+          // Opt-in on Expo SDK 57; remove this when moving to SDK 58 or later,
+          // where it is built in.
+          ios: { enableSceneSupport: true },
+        },
+      ],
       [
         "expo-router",
         {
