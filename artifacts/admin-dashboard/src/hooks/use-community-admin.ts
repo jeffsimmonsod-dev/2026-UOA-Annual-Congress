@@ -1,3 +1,4 @@
+import type { CommunityPoll } from "@workspace/api-client-react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 export interface CommunityReport {
@@ -19,6 +20,8 @@ export interface CommunityContent {
   objectPath?: string | null;
   /** Other photos of the same post (app 2.3.0+). */
   extraObjectPaths?: string[];
+  /** The post's poll with full results (app 2.4.0+). */
+  poll?: CommunityPoll | null;
   hidden: boolean;
   createdAt: string;
 }
@@ -139,7 +142,12 @@ export function useCommunityActions(conferenceId: number, pin: string, operatorS
       void client.invalidateQueries({ queryKey: actionsKey(conferenceId, pin) });
     },
   });
-  return { content, users, reports, settings };
+  const closePoll = useMutation({
+    mutationFn: (data: { id: number; reason: string }) =>
+      request<unknown>(`/api/community/admin/polls/${data.id}/close`, conferenceId, pin, "POST", { reason: data.reason }, operatorSession),
+    onSuccess: refresh,
+  });
+  return { content, users, reports, settings, closePoll };
 }
 
 export interface AdminLeaderboard {

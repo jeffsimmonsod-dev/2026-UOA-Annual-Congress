@@ -14,6 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Switch } from "@/components/ui/switch";
 import { useEffect } from "react";
 import { ImageUp, Loader2 } from "lucide-react";
+import { SupportLinksCard } from "./support-links-card";
 
 const updateSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -479,6 +480,7 @@ export function OverviewTab({ conferenceId, config }: { conferenceId: number; co
           </div>
         </form>
       </Form>
+      <SupportLinksCard conferenceId={conferenceId} config={config} />
     </div>
   );
 }
