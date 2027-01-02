@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CommunityPoll } from "./communityPoll";
 import type { CommunityPostType } from "./communityPostType";
 
 export interface CommunityPost {
@@ -21,4 +22,6 @@ export interface CommunityPost {
   commentCount: number;
   canDelete: boolean;
   createdAt: Date;
+  /** App 2.4.0+; older apps ignore it and show the post's text */
+  poll?: CommunityPoll | null;
 }

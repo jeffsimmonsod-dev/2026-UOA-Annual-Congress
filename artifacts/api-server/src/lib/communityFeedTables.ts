@@ -1,4 +1,6 @@
 import type { Pool } from "pg";
+import { ensureCommunityPollTables } from "./communityPolls";
+import { ensureSessionQuestionTables } from "./sessionQuestions";
 
 /*
  * Additive storage for the combined Community feed (app 2.3.0). Nothing that
@@ -16,7 +18,7 @@ import type { Pool } from "pg";
  *     top-level one (one level deep). NULL for ordinary comments. Deleting a
  *     comment keeps other people's replies: they become ordinary comments.
  */
-export async function ensureCommunityFeedTables(pool: Pick<Pool, "query">): Promise<void> {
+export async function ensureCommunityFeedTables(pool: Pick<Pool, "query" | "connect">): Promise<void> {
   await pool.query(`ALTER TABLE congress_photos ADD COLUMN IF NOT EXISTS title TEXT NOT NULL DEFAULT ''`);
   await pool.query(`
     CREATE TABLE IF NOT EXISTS community_post_photos (
@@ -54,4 +56,7 @@ export async function ensureCommunityFeedTables(pool: Pick<Pool, "query">): Prom
         ADD COLUMN IF NOT EXISTS parent_id INTEGER REFERENCES ${table}(id) ON DELETE SET NULL
     `);
   }
+  // The Community routes also read these (polls in the feed; reported questions).
+  await ensureCommunityPollTables(pool);
+  await ensureSessionQuestionTables(pool);
 }

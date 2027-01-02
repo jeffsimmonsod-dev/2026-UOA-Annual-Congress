@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import conferenceConfig from "@/conference.config";
 import { useColors } from "@/hooks/useColors";
 import { useConference } from "@/hooks/useConference";
+import SupportCard from "@/components/SupportCard";
 import { useExhibitor } from "@/context/ExhibitorContext";
 import { useTabletLayout } from "@/hooks/useTabletLayout";
 import event from "@event";
@@ -192,6 +193,8 @@ export default function MoreScreen() {
           </Pressable>
         ))}
       </View>
+
+      <SupportCard />
 
       <View
         style={[styles.contactCard, { backgroundColor: colors.primary + "10", borderColor: colors.primary + "30" }]}

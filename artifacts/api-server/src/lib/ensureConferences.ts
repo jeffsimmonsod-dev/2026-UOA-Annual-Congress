@@ -1,7 +1,8 @@
 import { pool } from "./db";
+import { runTableSetup } from "./tableSetup";
 
 export async function ensureConferencesTable(): Promise<void> {
-  await pool.query(`
+  await runTableSetup(pool, `
     CREATE TABLE IF NOT EXISTS conferences (
       id                    SERIAL PRIMARY KEY,
       name                  VARCHAR(255) NOT NULL,

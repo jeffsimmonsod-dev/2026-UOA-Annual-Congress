@@ -1,9 +1,9 @@
 import {
   createMaterialTopTabNavigator,
-  type MaterialTopTabBarProps,
   type MaterialTopTabNavigationEventMap,
   type MaterialTopTabNavigationOptions,
-} from "@react-navigation/material-top-tabs";
+} from "expo-router/js-top-tabs";
+import type { Descriptor, NavigationHelpers, ParamListBase, RouteProp, TabNavigationState } from "expo-router/react-navigation";
 import { BlurView } from "expo-blur";
 import { router, withLayoutContext } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -31,7 +31,14 @@ import { useColors } from "@/hooks/useColors";
  */
 const { Navigator } = createMaterialTopTabNavigator();
 
-type TabState = MaterialTopTabBarProps["state"];
+type TabState = TabNavigationState<ParamListBase>;
+
+/** What the pager passes to a custom tab bar (expo-router 57 exports this type as `any`). */
+interface TabBarProps {
+  state: TabState;
+  navigation: NavigationHelpers<ParamListBase, MaterialTopTabNavigationEventMap>;
+  descriptors: Record<string, Descriptor<MaterialTopTabNavigationOptions, never, RouteProp<ParamListBase>>>;
+}
 
 const SwipeTabs = withLayoutContext<
   MaterialTopTabNavigationOptions,
@@ -92,7 +99,7 @@ function CenterButton() {
   );
 }
 
-function BottomTabBar({ state, descriptors, navigation }: MaterialTopTabBarProps) {
+function BottomTabBar({ state, descriptors, navigation }: TabBarProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const isDark = useColorScheme() === "dark";
@@ -168,7 +175,7 @@ export default function TabLayout() {
   return (
     <SwipeTabs
       tabBarPosition="bottom"
-      tabBar={(props) => <BottomTabBar {...props} />}
+      tabBar={(props: TabBarProps) => <BottomTabBar {...props} />}
       screenOptions={{
         swipeEnabled: true,
         animationEnabled: true,

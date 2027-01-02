@@ -76,6 +76,14 @@ export const PRIVACY_AND_DATA = {
       what: "Community posts and photos",
       when: "Not part of this schedule. UOA decides when to remove them.",
     },
+    {
+      what: "Questions you ask in a course, your upvotes and your poll votes (attendees and presenters never see who sent them)",
+      when: "Not part of this schedule. UOA decides when to remove them. You can delete your own question on the course's page.",
+    },
+    {
+      what: "How often sponsor and exhibitor listings are opened",
+      when: "Counted only as anonymous totals. Nothing about you or your phone is saved.",
+    },
   ],
   copies:
     "Exhibitors agree to use leads only for follow-up, never to sell or share them, and to delete exported copies once they no longer need them. Changing to Hidden later does not erase copies exhibitors already captured or that someone saved on their phone.",

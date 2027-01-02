@@ -22,6 +22,7 @@ import { getRoomColor } from "@/constants/roomColors";
 import { useConferenceData } from "@/context/ConferenceDataContext";
 import RoomMapModal from "@/components/RoomMapModal";
 import CourseFeedback from "@/components/CourseFeedback";
+import CourseQuestions from "@/components/CourseQuestions";
 import { openOeTracker } from "@/services/oeTracker";
 import event from "@event";
 
@@ -227,6 +228,8 @@ export default function SessionDetailScreen() {
           ))}
         </>
       )}
+
+      <CourseQuestions sessionId={session.id} />
 
       {/* ── My Notes ─────────────────────────────────────────── */}
       <View style={styles.notesTitleRow}>

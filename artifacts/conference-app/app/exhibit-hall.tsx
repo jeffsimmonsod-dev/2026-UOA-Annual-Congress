@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Alert,
   Dimensions,
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -29,7 +30,10 @@ import { useColors } from "@/hooks/useColors";
 import { useProfile } from "@/context/ProfileContext";
 import event from "@event";
 import conferenceConfig from "@/conference.config";
+import { useConferenceData } from "@/context/ConferenceDataContext";
 import { apiFetch } from "@/services/apiFetch";
+import { countListing } from "@/services/listingCounts";
+import { companyKey } from "@/utils/listing";
 
 // Exhibit hall map, booth zones and directory come from the event folder.
 // This screen is only reachable when the event has an exhibit hall configured.
@@ -49,7 +53,13 @@ const BOOTH_NAMES = EXHIBIT_HALL.boothNames;
 const EXHIBITOR_DIRECTORY = EXHIBIT_HALL.directory;
 
 
-function ZoomableMap({ visitedBooths }: { visitedBooths: string[] }) {
+/** Full company name at a booth: the directory's, else the map's shorter one. */
+function boothCompany(booth: string): string {
+  return EXHIBITOR_DIRECTORY.find((item) => item.booth === booth)?.company ?? BOOTH_NAMES[booth] ?? "";
+}
+
+function ZoomableMap({ visitedBooths, initialBooth }: { visitedBooths: string[]; initialBooth: string | null }) {
+  const { sponsors } = useConferenceData();
   // Measure the actual rendered container so overlay pixels line up exactly
   const [containerW, setContainerW] = useState(0);
   const [containerH, setContainerH] = useState(0);
@@ -68,7 +78,7 @@ function ZoomableMap({ visitedBooths }: { visitedBooths: string[] }) {
   const svW = useSharedValue(0);
   const svH = useSharedValue(0);
 
-  const [selectedBooth, setSelectedBooth] = useState<string | null>(null);
+  const [selectedBooth, setSelectedBooth] = useState<string | null>(initialBooth);
 
   const scale      = useSharedValue(1);
   const offsetX    = useSharedValue(0);
@@ -148,7 +158,14 @@ function ZoomableMap({ visitedBooths }: { visitedBooths: string[] }) {
   }), [offsetX, offsetY, scale]);
 
   const visited = new Set(visitedBooths.filter(Boolean));
-  const selectedName = selectedBooth ? (BOOTH_NAMES[selectedBooth] ?? "") : "";
+  const selectedName = selectedBooth ? boothCompany(selectedBooth) : "";
+  const website = selectedName && sponsors.find((sponsor) => companyKey(sponsor.name) === companyKey(selectedName))?.website;
+  const selectBooth = (booth: string) => {
+    if (selectedBooth === booth) { setSelectedBooth(null); return; }
+    setSelectedBooth(booth);
+    const company = boothCompany(booth);
+    if (company) countListing("view", { company, booth });
+  };
 
   return (
     <View
@@ -180,7 +197,7 @@ function ZoomableMap({ visitedBooths }: { visitedBooths: string[] }) {
             {BOOTH_ZONES.map((z) => (
               <Pressable
                 key={z.id}
-                onPress={() => setSelectedBooth((prev) => prev === z.id ? null : z.id)}
+                onPress={() => selectBooth(z.id)}
                 style={{
                   position: "absolute",
                   left:  z.x * imgScale,
@@ -211,6 +228,15 @@ function ZoomableMap({ visitedBooths }: { visitedBooths: string[] }) {
             </Text>
             {visited.has(selectedBooth) && (
               <Text style={styles.boothTooltipVisited}>✓ Visited</Text>
+            )}
+            {!!website && (
+              <Pressable
+                onPress={() => { countListing("link", { company: selectedName, booth: selectedBooth }); Linking.openURL(website).catch(() => {}); }}
+                hitSlop={8}
+                accessibilityRole="link"
+              >
+                <Text style={styles.boothTooltipLink}>Visit website</Text>
+              </Pressable>
             )}
             <Text style={styles.boothTooltipDismiss}>Tap to dismiss</Text>
           </View>
@@ -306,6 +332,7 @@ export default function ExhibitHallScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [mapVisible, setMapVisible] = useState(false);
   const [mapTab, setMapTab] = useState<"map" | "directory">("map");
+  const [mapBooth, setMapBooth] = useState<string | null>(null);
 
   // Build alphabetical sections for directory
   const directorySections = useMemo(() => {
@@ -673,7 +700,7 @@ export default function ExhibitHallScreen() {
               <Text style={styles.scanBtnText}>Scan QR Code</Text>
             </Pressable>
             <Pressable
-              onPress={() => { setMapTab("map"); setMapVisible(true); }}
+              onPress={() => { setMapBooth(null); setMapTab("map"); setMapVisible(true); }}
               style={({ pressed }) => [
                 styles.mapBtn,
                 { backgroundColor: colors.card, borderColor: colors.primary, opacity: pressed ? 0.85 : 1 },
@@ -757,7 +784,7 @@ export default function ExhibitHallScreen() {
             {(["map", "directory"] as const).map((tab) => (
               <Pressable
                 key={tab}
-                onPress={() => setMapTab(tab)}
+                onPress={() => { setMapBooth(null); setMapTab(tab); }}
                 style={[styles.mapTabItem, mapTab === tab && { borderBottomColor: colors.primary, borderBottomWidth: 2 }]}
               >
                 <Ionicons
@@ -774,7 +801,7 @@ export default function ExhibitHallScreen() {
 
           {mapTab === "map" ? (
             <GestureHandlerRootView style={{ flex: 1 }}>
-              <ZoomableMap visitedBooths={visitedBoothNumbers} />
+              <ZoomableMap visitedBooths={visitedBoothNumbers} initialBooth={mapBooth} />
             </GestureHandlerRootView>
           ) : (
             <SectionList
@@ -789,7 +816,10 @@ export default function ExhibitHallScreen() {
                 </View>
               )}
               renderItem={({ item, index, section }) => (
-                <View
+                <Pressable
+                  onPress={() => { countListing("view", item); setMapBooth(item.booth); setMapTab("map"); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.company}, booth ${item.booth}. Show on the map`}
                   style={[
                     styles.dirRow,
                     {
@@ -803,7 +833,8 @@ export default function ExhibitHallScreen() {
                     <Text style={[styles.dirBoothNum, { color: colors.primary }]}>{item.booth}</Text>
                   </View>
                   <Text style={[styles.dirCompany, { color: colors.foreground }]}>{item.company}</Text>
-                </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} />
+                </Pressable>
               )}
             />
           )}
@@ -948,7 +979,7 @@ const styles = StyleSheet.create({
   },
   infoText: { flex: 1, fontSize: 13, lineHeight: 18 },
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: "#00000088",
     alignItems: "center",
     justifyContent: "center",
@@ -1058,6 +1089,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
   },
+  boothTooltipLink: { color: "#4f46e5", fontSize: 14, fontWeight: "700", marginTop: 8 },
   boothTooltipDismiss: {
     color: "#94a3b8",
     fontSize: 11,

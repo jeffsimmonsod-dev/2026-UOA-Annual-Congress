@@ -860,6 +860,122 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/CommunityPostResult" }
 
+  /community/polls/{id}/vote:
+    post:
+      operationId: voteInCommunityPoll
+      tags: [community]
+      summary: Vote, or change your vote while the poll is open
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PollVoteInput" } } } }
+      responses:
+        "200": { description: The poll with results, content: { application/json: { schema: { type: object, required: [poll], properties: { poll: { $ref: "#/components/schemas/CommunityPoll" } } } } } }
+        "409": { description: The poll has closed; the body has its final results }
+
+  /community/polls/{id}/close:
+    post:
+      operationId: closeCommunityPoll
+      tags: [community]
+      summary: Close your own poll early
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SessionTokenInput" } } } }
+      responses:
+        "200": { description: The closed poll, content: { application/json: { schema: { type: object, required: [poll], properties: { poll: { $ref: "#/components/schemas/CommunityPoll" } } } } } }
+
+  /community/admin/polls/{id}/close:
+    post:
+      operationId: closeCommunityPollAsAdmin
+      tags: [community]
+      summary: Close any poll early (named operator; recorded in the decision history)
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/DecisionReasonInput" } } } }
+      responses:
+        "200": { description: Closed }
+
+  /session-questions/{sessionId}:
+    parameters: [{ name: sessionId, in: path, required: true, schema: { type: string } }]
+    get:
+      operationId: listSessionQuestions
+      tags: [session-questions]
+      summary: A course's questions, most upvotes first, answered ones last
+      parameters: [{ $ref: "#/components/parameters/CommunitySessionToken" }]
+      responses:
+        "200": { description: Questions, content: { application/json: { schema: { $ref: "#/components/schemas/SessionQuestionList" } } } }
+    post:
+      operationId: askSessionQuestion
+      tags: [session-questions]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SessionQuestionInput" } } } }
+      responses:
+        "201": { description: Asked; the updated list, content: { application/json: { schema: { $ref: "#/components/schemas/SessionQuestionList" } } } }
+        "200": { description: Already asked by an earlier try, content: { application/json: { schema: { $ref: "#/components/schemas/SessionQuestionList" } } } }
+
+  /session-questions/question/{id}/upvote:
+    put:
+      operationId: upvoteSessionQuestion
+      tags: [session-questions]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SessionQuestionUpvoteInput" } } } }
+      responses:
+        "200": { description: The updated list, content: { application/json: { schema: { $ref: "#/components/schemas/SessionQuestionList" } } } }
+
+  /session-questions/question/{id}:
+    delete:
+      operationId: deleteSessionQuestion
+      tags: [session-questions]
+      summary: Delete your own question
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SessionTokenInput" } } } }
+      responses:
+        "200": { description: The updated list, content: { application/json: { schema: { $ref: "#/components/schemas/SessionQuestionList" } } } }
+
+  /session-questions/admin:
+    get:
+      operationId: getSessionQuestionsAdmin
+      tags: [session-questions]
+      summary: Every course's presenter link and every question
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }]
+      responses:
+        "200": { description: Courses and questions, content: { application/json: { schema: { $ref: "#/components/schemas/SessionQuestionsAdmin" } } } }
+
+  /session-questions/admin/{sessionId}/regenerate:
+    post:
+      operationId: regeneratePresenterLink
+      tags: [session-questions]
+      summary: New presenter link; the old one stops working
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }, { name: sessionId, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: New link, content: { application/json: { schema: { type: object, required: [sessionId, presenterPath], properties: { sessionId: { type: string }, presenterPath: { type: string } } } } } }
+
+  /partners/count:
+    post:
+      operationId: countListing
+      tags: [partners]
+      summary: Anonymous count of an opened listing or a tapped link (app 2.4.0+)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ListingCountInput" } } } }
+      responses:
+        "204": { description: "Counted, or not one of this conference's listings" }
+
+  /partners/report:
+    get:
+      operationId: getPartnerReport
+      tags: [partners]
+      summary: Sponsor and exhibitor report, counts only
+      parameters:
+        - $ref: "#/components/parameters/AdminPin"
+        - { name: from, in: query, schema: { type: string }, description: "First day, YYYY-MM-DD, Mountain Time" }
+        - { name: to, in: query, schema: { type: string }, description: "Last day, YYYY-MM-DD, Mountain Time" }
+      responses:
+        "200": { description: Report, content: { application/json: { schema: { $ref: "#/components/schemas/PartnerReport" } } } }
+
+  /partners/join:
+    put:
+      operationId: joinPartnerRecords
+      tags: [partners]
+      summary: Show two records as one company (or keep one separate, or go back to automatic)
+      parameters: [{ $ref: "#/components/parameters/AdminPin" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PartnerJoinInput" } } } }
+      responses:
+        "200": { description: Saved }
+
   /community/posts/{type}/{id}/likes:
     get:
       operationId: listCommunityPostLikes
@@ -2176,6 +2292,149 @@ components:
         commentCount: { type: integer }
         canDelete: { type: boolean }
         createdAt: { type: string, format: date-time }
+        poll:
+          description: App 2.4.0+; older apps ignore it and show the post's text
+          oneOf: [{ $ref: "#/components/schemas/CommunityPoll" }, { type: "null" }]
+
+    CommunityPoll:
+      type: object
+      required: [id, question, closesAt, closed, canClose, myOptionId, totalVotes, options]
+      properties:
+        id: { type: integer }
+        question: { type: string }
+        closesAt: { type: [string, "null"], format: date-time }
+        closed: { type: boolean }
+        canClose: { type: boolean, description: The caller made this poll and it is still open }
+        myOptionId: { type: [integer, "null"] }
+        totalVotes: { type: [integer, "null"], description: Null until the caller has voted or the poll has closed }
+        options:
+          type: array
+          items:
+            type: object
+            required: [id, label, votes]
+            properties:
+              id: { type: integer }
+              label: { type: string }
+              votes: { type: [integer, "null"], description: Null until the caller has voted or the poll has closed }
+
+    CommunityPollInput:
+      type: object
+      required: [question, options]
+      properties:
+        question: { type: string, minLength: 1, maxLength: 200 }
+        options: { type: array, minItems: 2, maxItems: 6, items: { type: string, minLength: 1, maxLength: 80 } }
+        closesInMinutes: { type: [integer, "null"], minimum: 5, maximum: 43200 }
+
+    PollVoteInput: { type: object, required: [sessionToken, optionId], properties: { sessionToken: { type: string }, optionId: { type: integer } } }
+    SessionTokenInput: { type: object, required: [sessionToken], properties: { sessionToken: { type: string } } }
+    DecisionReasonInput: { type: object, required: [reason], properties: { reason: { type: string, minLength: 1, maxLength: 500 } } }
+    SessionQuestionInput: { type: object, required: [sessionToken, body], properties: { sessionToken: { type: string }, body: { type: string, minLength: 1, maxLength: 280 }, clientKey: { type: string, minLength: 8, maxLength: 64 } } }
+    SessionQuestionUpvoteInput: { type: object, required: [sessionToken, upvoted], properties: { sessionToken: { type: string }, upvoted: { type: boolean } } }
+    ListingCountInput: { type: object, required: [event], description: "sponsorId for a sponsor, or company and booth for an exhibit hall listing", properties: { event: { type: string, enum: [view, link] }, sponsorId: { type: string }, company: { type: string }, booth: { type: string } } }
+    PartnerJoinInput: { type: object, required: [record, joinTo], properties: { record: { type: string }, joinTo: { type: [string, "null"] } } }
+
+    SessionQuestion:
+      type: object
+      required: [id, body, upvotes, mine, answered, upvotedByMe, createdAt]
+      properties:
+        id: { type: integer }
+        body: { type: string }
+        upvotes: { type: integer }
+        mine: { type: boolean }
+        answered: { type: boolean }
+        upvotedByMe: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    SessionQuestionList:
+      type: object
+      required: [questions]
+      properties:
+        questions: { type: array, items: { $ref: "#/components/schemas/SessionQuestion" } }
+
+    SessionQuestionsAdmin:
+      type: object
+      required: [sessions, questions]
+      properties:
+        sessions:
+          type: array
+          items:
+            type: object
+            required: [sessionId, title, day, startTime, room, isPara, speakers, presenterPath]
+            properties:
+              sessionId: { type: string }
+              title: { type: string }
+              day: { type: [string, "null"] }
+              startTime: { type: [string, "null"] }
+              room: { type: [string, "null"] }
+              isPara: { type: boolean }
+              speakers: { type: array, items: { type: string } }
+              presenterPath: { type: string, description: "Private: anyone with it can open the presenter page" }
+        questions:
+          type: array
+          items:
+            type: object
+            required: [id, sessionId, body, upvotes, hidden, hiddenBy, answered, createdAt, sessionToken, authorName, restricted]
+            properties:
+              id: { type: integer }
+              sessionId: { type: string }
+              body: { type: string }
+              upvotes: { type: integer }
+              hidden: { type: boolean }
+              hiddenBy: { type: [string, "null"] }
+              answered: { type: boolean }
+              createdAt: { type: string, format: date-time }
+              sessionToken: { type: string }
+              authorName: { type: [string, "null"] }
+              restricted: { type: boolean }
+
+    PartnerRecord:
+      type: object
+      required: [key, kind, name, detail, joinedByHand]
+      properties:
+        key: { type: string }
+        kind: { type: string, enum: [sponsor, booth, exhibitor] }
+        name: { type: string }
+        detail: { type: [string, "null"], description: Sponsor tier or booth number }
+        joinedByHand: { type: boolean }
+
+    Partner:
+      type: object
+      required: [key, name, tier, records, listingViews, linkTaps, passportScans, leads]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        tier: { type: [string, "null"] }
+        records: { type: array, items: { $ref: "#/components/schemas/PartnerRecord" } }
+        listingViews: { type: integer }
+        linkTaps: { type: integer }
+        passportScans: { type: [integer, "null"], description: Null when the company has no booth }
+        leads: { type: [integer, "null"], description: Null without a lead scanning account or after the leads were deleted on schedule }
+
+    PartnerReport:
+      type: object
+      required: [conference, from, to, partners, totals, leadsDeletedAt, leadsDeleteOn]
+      properties:
+        conference:
+          type: [object, "null"]
+          required: [name, dates]
+          properties:
+            name: { type: string }
+            dates: { type: [string, "null"] }
+        from: { type: [string, "null"] }
+        to: { type: [string, "null"] }
+        partners: { type: array, items: { $ref: "#/components/schemas/Partner" } }
+        totals:
+          type: object
+          required: [companies, listingViews, linkTaps, passportScans, attendeesInExhibitHall, leads]
+          properties:
+            companies: { type: integer }
+            listingViews: { type: integer }
+            linkTaps: { type: integer }
+            passportScans: { type: integer }
+            attendeesInExhibitHall: { type: integer }
+            leads: { type: [integer, "null"] }
+        leadsDeletedAt: { type: [string, "null"] }
+        leadsDeleteOn: { type: [string, "null"], description: When the scheduled cleanup deletes leads }
 
     CommunityPostResult:
       type: object
@@ -2187,7 +2446,7 @@ components:
     CommunityPostInput:
       type: object
       required: [sessionToken, name]
-      description: Needs a body or at least one photo
+      description: Needs a body, a photo or a poll
       properties:
         sessionToken: { type: string }
         name: { type: string, minLength: 1, maxLength: 50 }
@@ -2195,6 +2454,7 @@ components:
         body: { type: string, maxLength: 5000 }
         photoIds: { type: array, maxItems: 6, items: { type: string }, description: "Ids from the multipart upload POST /community/post-photos (not in this spec, like /photos/upload)" }
         clientKey: { type: string, minLength: 8, maxLength: 64, description: "Made by the app once per draft. Sending it again returns the post it created (200) instead of a second one." }
+        poll: { $ref: "#/components/schemas/CommunityPollInput" }
 
     CommunityComment:
       type: object
@@ -2219,7 +2479,7 @@ components:
       required: [sessionToken, type, id, reason]
       properties:
         sessionToken: { type: string }
-        type: { type: string, enum: [photo, comment, discussion, reply] }
+        type: { type: string, enum: [photo, comment, discussion, reply, question] }
         id: { type: string }
         reason: { type: string, minLength: 1, maxLength: 500 }
 
@@ -2239,7 +2499,7 @@ components:
       type: object
       required: [type, id, hidden, reason]
       properties:
-        type: { type: string, enum: [photo, comment, discussion, reply] }
+        type: { type: string, enum: [photo, comment, discussion, reply, question] }
         id: { type: [string, integer] }
         hidden: { type: boolean }
         reason: { type: string, minLength: 1, maxLength: 500 }
@@ -2317,7 +2577,7 @@ components:
             required: [id, type, targetId, reason, reporterName, createdAt, status]
             properties:
               id: { type: integer }
-              type: { type: string, enum: [photo, comment, discussion, reply] }
+              type: { type: string, enum: [photo, comment, discussion, reply, question] }
               targetId: { type: string }
               reason: { type: string }
               reporterName: { type: string }
@@ -2329,7 +2589,7 @@ components:
             type: object
             required: [type, id, body, authorName, sessionToken, hidden, createdAt]
             properties:
-              type: { type: string, enum: [photo, comment, discussion, reply] }
+              type: { type: string, enum: [photo, comment, discussion, reply, question] }
               id: { type: [string, integer] }
               body: { type: string }
               objectPath: { type: string }
@@ -2513,6 +2773,21 @@ components:
           type: boolean
         published:
           type: boolean
+        membershipUrl:
+          type: ["string", "null"]
+          description: http/https link; null or blank hides the button
+        membershipButtonText:
+          type: ["string", "null"]
+        membershipMessage:
+          type: ["string", "null"]
+        pacUrl:
+          type: ["string", "null"]
+        pacButtonText:
+          type: ["string", "null"]
+        pacMessage:
+          type: ["string", "null"]
+        supportCardOnHome:
+          type: boolean
 
     ConferenceInput:
       type: object
@@ -2581,6 +2856,21 @@ components:
         featureExhibitHall:
           type: boolean
         published:
+          type: boolean
+        membershipUrl:
+          type: ["string", "null"]
+          description: http/https link; null or blank hides the button
+        membershipButtonText:
+          type: ["string", "null"]
+        membershipMessage:
+          type: ["string", "null"]
+        pacUrl:
+          type: ["string", "null"]
+        pacButtonText:
+          type: ["string", "null"]
+        pacMessage:
+          type: ["string", "null"]
+        supportCardOnHome:
           type: boolean
 
     ConferenceCloneInput:

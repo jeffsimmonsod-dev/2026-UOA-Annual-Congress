@@ -159,6 +159,16 @@ export const GetConferenceConfigResponse = zod.object({
   featurePhotos: zod.boolean().optional(),
   featureExhibitHall: zod.boolean().optional(),
   published: zod.boolean().optional(),
+  membershipUrl: zod
+    .string()
+    .nullish()
+    .describe("http\/https link; null or blank hides the button"),
+  membershipButtonText: zod.string().nullish(),
+  membershipMessage: zod.string().nullish(),
+  pacUrl: zod.string().nullish(),
+  pacButtonText: zod.string().nullish(),
+  pacMessage: zod.string().nullish(),
+  supportCardOnHome: zod.boolean().optional(),
 });
 
 /**
@@ -188,6 +198,16 @@ export const UpdateConferenceBody = zod.object({
   featurePhotos: zod.boolean().optional(),
   featureExhibitHall: zod.boolean().optional(),
   published: zod.boolean().optional(),
+  membershipUrl: zod
+    .string()
+    .nullish()
+    .describe("http\/https link; null or blank hides the button"),
+  membershipButtonText: zod.string().nullish(),
+  membershipMessage: zod.string().nullish(),
+  pacUrl: zod.string().nullish(),
+  pacButtonText: zod.string().nullish(),
+  pacMessage: zod.string().nullish(),
+  supportCardOnHome: zod.boolean().optional(),
 });
 
 export const UpdateConferenceResponse = zod.object({
@@ -737,6 +757,40 @@ export const ListCommunityFeedResponse = zod.object({
       commentCount: zod.number(),
       canDelete: zod.boolean(),
       createdAt: zod.coerce.date(),
+      poll: zod
+        .union([
+          zod.object({
+            id: zod.number(),
+            question: zod.string(),
+            closesAt: zod.coerce.date().nullable(),
+            closed: zod.boolean(),
+            canClose: zod
+              .boolean()
+              .describe("The caller made this poll and it is still open"),
+            myOptionId: zod.number().nullable(),
+            totalVotes: zod
+              .number()
+              .nullable()
+              .describe(
+                "Null until the caller has voted or the poll has closed",
+              ),
+            options: zod.array(
+              zod.object({
+                id: zod.number(),
+                label: zod.string(),
+                votes: zod
+                  .number()
+                  .nullable()
+                  .describe(
+                    "Null until the caller has voted or the poll has closed",
+                  ),
+              }),
+            ),
+          }),
+          zod.null(),
+        ])
+        .optional()
+        .describe("App 2.4.0+; older apps ignore it and show the post's text"),
     }),
   ),
   nextBefore: zod.string().nullable(),
@@ -755,6 +809,16 @@ export const createCommunityPostBodyPhotoIdsMax = 6;
 
 export const createCommunityPostBodyClientKeyMin = 8;
 export const createCommunityPostBodyClientKeyMax = 64;
+
+export const createCommunityPostBodyPollQuestionMax = 200;
+
+export const createCommunityPostBodyPollOptionsItemMax = 80;
+
+export const createCommunityPostBodyPollOptionsMin = 2;
+export const createCommunityPostBodyPollOptionsMax = 6;
+
+export const createCommunityPostBodyPollClosesInMinutesMin = 5;
+export const createCommunityPostBodyPollClosesInMinutesMax = 43200;
 
 export const CreateCommunityPostBody = zod
   .object({
@@ -777,8 +841,27 @@ export const CreateCommunityPostBody = zod
       .describe(
         "Made by the app once per draft. Sending it again returns the post it created (200) instead of a second one.",
       ),
+    poll: zod
+      .object({
+        question: zod
+          .string()
+          .min(1)
+          .max(createCommunityPostBodyPollQuestionMax),
+        options: zod
+          .array(
+            zod.string().min(1).max(createCommunityPostBodyPollOptionsItemMax),
+          )
+          .min(createCommunityPostBodyPollOptionsMin)
+          .max(createCommunityPostBodyPollOptionsMax),
+        closesInMinutes: zod
+          .number()
+          .min(createCommunityPostBodyPollClosesInMinutesMin)
+          .max(createCommunityPostBodyPollClosesInMinutesMax)
+          .nullish(),
+      })
+      .optional(),
   })
-  .describe("Needs a body or at least one photo");
+  .describe("Needs a body, a photo or a poll");
 
 export const CreateCommunityPostResponse = zod.object({
   post: zod.object({
@@ -795,8 +878,390 @@ export const CreateCommunityPostResponse = zod.object({
     commentCount: zod.number(),
     canDelete: zod.boolean(),
     createdAt: zod.coerce.date(),
+    poll: zod
+      .union([
+        zod.object({
+          id: zod.number(),
+          question: zod.string(),
+          closesAt: zod.coerce.date().nullable(),
+          closed: zod.boolean(),
+          canClose: zod
+            .boolean()
+            .describe("The caller made this poll and it is still open"),
+          myOptionId: zod.number().nullable(),
+          totalVotes: zod
+            .number()
+            .nullable()
+            .describe("Null until the caller has voted or the poll has closed"),
+          options: zod.array(
+            zod.object({
+              id: zod.number(),
+              label: zod.string(),
+              votes: zod
+                .number()
+                .nullable()
+                .describe(
+                  "Null until the caller has voted or the poll has closed",
+                ),
+            }),
+          ),
+        }),
+        zod.null(),
+      ])
+      .optional()
+      .describe("App 2.4.0+; older apps ignore it and show the post's text"),
   }),
   deleteToken: zod.string().optional().describe("Only for posts with photos"),
+});
+
+/**
+ * @summary Vote, or change your vote while the poll is open
+ */
+export const VoteInCommunityPollParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const VoteInCommunityPollBody = zod.object({
+  sessionToken: zod.string(),
+  optionId: zod.number(),
+});
+
+export const VoteInCommunityPollResponse = zod.object({
+  poll: zod.object({
+    id: zod.number(),
+    question: zod.string(),
+    closesAt: zod.coerce.date().nullable(),
+    closed: zod.boolean(),
+    canClose: zod
+      .boolean()
+      .describe("The caller made this poll and it is still open"),
+    myOptionId: zod.number().nullable(),
+    totalVotes: zod
+      .number()
+      .nullable()
+      .describe("Null until the caller has voted or the poll has closed"),
+    options: zod.array(
+      zod.object({
+        id: zod.number(),
+        label: zod.string(),
+        votes: zod
+          .number()
+          .nullable()
+          .describe("Null until the caller has voted or the poll has closed"),
+      }),
+    ),
+  }),
+});
+
+/**
+ * @summary Close your own poll early
+ */
+export const CloseCommunityPollParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const CloseCommunityPollBody = zod.object({
+  sessionToken: zod.string(),
+});
+
+export const CloseCommunityPollResponse = zod.object({
+  poll: zod.object({
+    id: zod.number(),
+    question: zod.string(),
+    closesAt: zod.coerce.date().nullable(),
+    closed: zod.boolean(),
+    canClose: zod
+      .boolean()
+      .describe("The caller made this poll and it is still open"),
+    myOptionId: zod.number().nullable(),
+    totalVotes: zod
+      .number()
+      .nullable()
+      .describe("Null until the caller has voted or the poll has closed"),
+    options: zod.array(
+      zod.object({
+        id: zod.number(),
+        label: zod.string(),
+        votes: zod
+          .number()
+          .nullable()
+          .describe("Null until the caller has voted or the poll has closed"),
+      }),
+    ),
+  }),
+});
+
+/**
+ * @summary Close any poll early (named operator; recorded in the decision history)
+ */
+export const CloseCommunityPollAsAdminParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const closeCommunityPollAsAdminBodyReasonMax = 500;
+
+export const CloseCommunityPollAsAdminBody = zod.object({
+  reason: zod.string().min(1).max(closeCommunityPollAsAdminBodyReasonMax),
+});
+
+/**
+ * @summary A course's questions, most upvotes first, answered ones last
+ */
+export const ListSessionQuestionsParams = zod.object({
+  sessionId: zod.coerce.string(),
+});
+
+export const ListSessionQuestionsQueryParams = zod.object({
+  sessionToken: zod.coerce.string(),
+});
+
+export const ListSessionQuestionsResponse = zod.object({
+  questions: zod.array(
+    zod.object({
+      id: zod.number(),
+      body: zod.string(),
+      upvotes: zod.number(),
+      mine: zod.boolean(),
+      answered: zod.boolean(),
+      upvotedByMe: zod.boolean(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+export const AskSessionQuestionParams = zod.object({
+  sessionId: zod.coerce.string(),
+});
+
+export const askSessionQuestionBodyBodyMax = 280;
+
+export const askSessionQuestionBodyClientKeyMin = 8;
+export const askSessionQuestionBodyClientKeyMax = 64;
+
+export const AskSessionQuestionBody = zod.object({
+  sessionToken: zod.string(),
+  body: zod.string().min(1).max(askSessionQuestionBodyBodyMax),
+  clientKey: zod
+    .string()
+    .min(askSessionQuestionBodyClientKeyMin)
+    .max(askSessionQuestionBodyClientKeyMax)
+    .optional(),
+});
+
+export const AskSessionQuestionResponse = zod.object({
+  questions: zod.array(
+    zod.object({
+      id: zod.number(),
+      body: zod.string(),
+      upvotes: zod.number(),
+      mine: zod.boolean(),
+      answered: zod.boolean(),
+      upvotedByMe: zod.boolean(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+export const UpvoteSessionQuestionParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpvoteSessionQuestionBody = zod.object({
+  sessionToken: zod.string(),
+  upvoted: zod.boolean(),
+});
+
+export const UpvoteSessionQuestionResponse = zod.object({
+  questions: zod.array(
+    zod.object({
+      id: zod.number(),
+      body: zod.string(),
+      upvotes: zod.number(),
+      mine: zod.boolean(),
+      answered: zod.boolean(),
+      upvotedByMe: zod.boolean(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Delete your own question
+ */
+export const DeleteSessionQuestionParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const DeleteSessionQuestionBody = zod.object({
+  sessionToken: zod.string(),
+});
+
+export const DeleteSessionQuestionResponse = zod.object({
+  questions: zod.array(
+    zod.object({
+      id: zod.number(),
+      body: zod.string(),
+      upvotes: zod.number(),
+      mine: zod.boolean(),
+      answered: zod.boolean(),
+      upvotedByMe: zod.boolean(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Every course's presenter link and every question
+ */
+export const GetSessionQuestionsAdminHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const GetSessionQuestionsAdminResponse = zod.object({
+  sessions: zod.array(
+    zod.object({
+      sessionId: zod.string(),
+      title: zod.string(),
+      day: zod.string().nullable(),
+      startTime: zod.string().nullable(),
+      room: zod.string().nullable(),
+      isPara: zod.boolean(),
+      speakers: zod.array(zod.string()),
+      presenterPath: zod
+        .string()
+        .describe("Private: anyone with it can open the presenter page"),
+    }),
+  ),
+  questions: zod.array(
+    zod.object({
+      id: zod.number(),
+      sessionId: zod.string(),
+      body: zod.string(),
+      upvotes: zod.number(),
+      hidden: zod.boolean(),
+      hiddenBy: zod.string().nullable(),
+      answered: zod.boolean(),
+      createdAt: zod.coerce.date(),
+      sessionToken: zod.string(),
+      authorName: zod.string().nullable(),
+      restricted: zod.boolean(),
+    }),
+  ),
+});
+
+/**
+ * @summary New presenter link; the old one stops working
+ */
+export const RegeneratePresenterLinkParams = zod.object({
+  sessionId: zod.coerce.string(),
+});
+
+export const RegeneratePresenterLinkHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const RegeneratePresenterLinkResponse = zod.object({
+  sessionId: zod.string(),
+  presenterPath: zod.string(),
+});
+
+/**
+ * @summary Anonymous count of an opened listing or a tapped link (app 2.4.0+)
+ */
+export const CountListingBody = zod
+  .object({
+    event: zod.enum(["view", "link"]),
+    sponsorId: zod.string().optional(),
+    company: zod.string().optional(),
+    booth: zod.string().optional(),
+  })
+  .describe(
+    "sponsorId for a sponsor, or company and booth for an exhibit hall listing",
+  );
+
+/**
+ * @summary Sponsor and exhibitor report, counts only
+ */
+export const GetPartnerReportQueryParams = zod.object({
+  from: zod.coerce
+    .string()
+    .optional()
+    .describe("First day, YYYY-MM-DD, Mountain Time"),
+  to: zod.coerce
+    .string()
+    .optional()
+    .describe("Last day, YYYY-MM-DD, Mountain Time"),
+});
+
+export const GetPartnerReportHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const GetPartnerReportResponse = zod.object({
+  conference: zod
+    .object({
+      name: zod.string(),
+      dates: zod.string().nullable(),
+    })
+    .nullable(),
+  from: zod.string().nullable(),
+  to: zod.string().nullable(),
+  partners: zod.array(
+    zod.object({
+      key: zod.string(),
+      name: zod.string(),
+      tier: zod.string().nullable(),
+      records: zod.array(
+        zod.object({
+          key: zod.string(),
+          kind: zod.enum(["sponsor", "booth", "exhibitor"]),
+          name: zod.string(),
+          detail: zod
+            .string()
+            .nullable()
+            .describe("Sponsor tier or booth number"),
+          joinedByHand: zod.boolean(),
+        }),
+      ),
+      listingViews: zod.number(),
+      linkTaps: zod.number(),
+      passportScans: zod
+        .number()
+        .nullable()
+        .describe("Null when the company has no booth"),
+      leads: zod
+        .number()
+        .nullable()
+        .describe(
+          "Null without a lead scanning account or after the leads were deleted on schedule",
+        ),
+    }),
+  ),
+  totals: zod.object({
+    companies: zod.number(),
+    listingViews: zod.number(),
+    linkTaps: zod.number(),
+    passportScans: zod.number(),
+    attendeesInExhibitHall: zod.number(),
+    leads: zod.number().nullable(),
+  }),
+  leadsDeletedAt: zod.string().nullable(),
+  leadsDeleteOn: zod
+    .string()
+    .nullable()
+    .describe("When the scheduled cleanup deletes leads"),
+});
+
+/**
+ * @summary Show two records as one company (or keep one separate, or go back to automatic)
+ */
+export const JoinPartnerRecordsHeader = zod.object({
+  "X-Admin-Pin": zod.string(),
+});
+
+export const JoinPartnerRecordsBody = zod.object({
+  record: zod.string(),
+  joinTo: zod.string().nullable(),
 });
 
 /**
@@ -1036,7 +1501,7 @@ export const reportCommunityContentBodyReasonMax = 500;
 
 export const ReportCommunityContentBody = zod.object({
   sessionToken: zod.string(),
-  type: zod.enum(["photo", "comment", "discussion", "reply"]),
+  type: zod.enum(["photo", "comment", "discussion", "reply", "question"]),
   id: zod.string(),
   reason: zod.string().min(1).max(reportCommunityContentBodyReasonMax),
 });
@@ -1072,7 +1537,7 @@ export const GetCommunityAdminDataResponse = zod.object({
   reports: zod.array(
     zod.object({
       id: zod.number(),
-      type: zod.enum(["photo", "comment", "discussion", "reply"]),
+      type: zod.enum(["photo", "comment", "discussion", "reply", "question"]),
       targetId: zod.string(),
       reason: zod.string(),
       reporterName: zod.string(),
@@ -1082,7 +1547,7 @@ export const GetCommunityAdminDataResponse = zod.object({
   ),
   content: zod.array(
     zod.object({
-      type: zod.enum(["photo", "comment", "discussion", "reply"]),
+      type: zod.enum(["photo", "comment", "discussion", "reply", "question"]),
       id: zod.union([zod.string(), zod.number()]),
       body: zod.string(),
       objectPath: zod.string().optional(),
@@ -1170,7 +1635,7 @@ export const UpdateCommunityContentVisibilityHeader = zod.object({
 export const updateCommunityContentVisibilityBodyReasonMax = 500;
 
 export const UpdateCommunityContentVisibilityBody = zod.object({
-  type: zod.enum(["photo", "comment", "discussion", "reply"]),
+  type: zod.enum(["photo", "comment", "discussion", "reply", "question"]),
   id: zod.union([zod.string(), zod.number()]),
   hidden: zod.boolean(),
   reason: zod

@@ -7,4 +7,5 @@ export {
   GetConferencePhotoObjectParams,
   ListCommunityPostLikesParams,
   ListPhotoCommentsParams,
+  ListSessionQuestionsParams,
 } from "./generated/api";

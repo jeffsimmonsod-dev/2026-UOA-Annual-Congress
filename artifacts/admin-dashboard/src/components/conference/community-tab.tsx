@@ -41,7 +41,7 @@ function actionSummary(item: CommunityAdminAction) {
   const labels: Record<string, string> = {
     hide: "Hid", restore: "Restored", restrict: "Restricted posting for",
     unrestrict: "Restored posting for", resolve_report: "Resolved",
-    dismiss_report: "Dismissed", set_cutoff: "Set", clear_cutoff: "Cleared",
+    dismiss_report: "Dismissed", set_cutoff: "Set", clear_cutoff: "Cleared", close_poll: "Closed",
   };
   const target = item.targetType === "scoring_cutoff" ? "prize scoring cutoff"
     : item.targetType === "participant" ? `participant ${item.targetId}`
@@ -51,6 +51,7 @@ function actionSummary(item: CommunityAdminAction) {
 
 function actionValue(item: CommunityAdminAction, value: string | null) {
   if (item.targetType === "scoring_cutoff") return value ? dateLabel(value) : "None";
+  if (item.targetType === "poll") return value === "closed" ? "Closed" : "Open";
   if (value === "true") return item.targetType === "participant" ? "Restricted" : "Hidden";
   if (value === "false") return item.targetType === "participant" ? "Can post" : "Visible";
   return value || "None";
@@ -66,6 +67,15 @@ function ContentPreview({ item, conferenceId, pin }: { item: CommunityContent; c
       </div>
       {(item.body || !item.objectPath) && <p className="whitespace-pre-wrap break-words leading-relaxed">{item.body || "No text content"}</p>}
       {[item.objectPath, ...(item.extraObjectPaths ?? [])].map(path => path && <AdminPhotoPreview key={path} objectPath={path} conferenceId={conferenceId} pin={pin} alt={`Photo posted by ${item.authorName || "an attendee"}`} />)}
+      {item.poll && (
+        <div className="mt-3 rounded-md border border-border bg-background p-3">
+          <p className="font-medium">Poll: {item.poll.question}</p>
+          <ul className="mt-2 space-y-1">
+            {item.poll.options.map(option => <li key={option.id} className="flex justify-between gap-3"><span className="break-words">{option.label}</span><span className="tabular-nums text-muted-foreground">{option.votes ?? 0}</span></li>)}
+          </ul>
+          <p className="mt-2 text-xs text-muted-foreground">{item.poll.totalVotes} vote{item.poll.totalVotes === 1 ? "" : "s"} · {item.poll.closed ? "Closed" : item.poll.closesAt ? `Open until ${dateLabel(item.poll.closesAt)}` : "Open"}</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -104,6 +114,16 @@ export function CommunityTab({ conferenceId }: { conferenceId: number }) {
       setReason("");
       toast({ title: item.hidden ? "Content restored" : "Content hidden" });
     } catch (failure) { notifyError("Could not update content", failure); }
+  }
+
+  async function closePoll(id: number) {
+    const explanation = requiredReason();
+    if (!explanation) return;
+    try {
+      await actions.closePoll.mutateAsync({ id, reason: explanation });
+      setReason("");
+      toast({ title: "Poll closed" });
+    } catch (failure) { notifyError("Could not close the poll", failure); }
   }
 
   async function changeUser(sessionToken: string, restricted: boolean) {
@@ -278,7 +298,10 @@ export function CommunityTab({ conferenceId }: { conferenceId: number }) {
             <CardContent className="space-y-3">
               {!data.content.length ? <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground" data-testid="status-content-empty">No community content yet.</div> : data.content.map(item => <div key={contentKey(item)} className="space-y-2" data-testid={`card-content-${contentKey(item)}`}>
                 <ContentPreview item={item} conferenceId={conferenceId} pin={secret} />
-                <Button size="sm" variant="ghost" className="ml-auto flex" disabled={actions.content.isPending} onClick={() => void changeContent(item)} data-testid={`button-toggle-content-${contentKey(item)}`}>{item.hidden ? <RotateCcw className="mr-2 h-3.5 w-3.5" /> : <EyeOff className="mr-2 h-3.5 w-3.5" />}{item.hidden ? "Restore" : "Hide"}</Button>
+                <div className="flex justify-end gap-1">
+                {item.poll && !item.poll.closed && <Button size="sm" variant="ghost" disabled={actions.closePoll.isPending} onClick={() => void closePoll(item.poll!.id)} data-testid={`button-close-poll-${item.poll.id}`}>Close poll</Button>}
+                <Button size="sm" variant="ghost" disabled={actions.content.isPending} onClick={() => void changeContent(item)} data-testid={`button-toggle-content-${contentKey(item)}`}>{item.hidden ? <RotateCcw className="mr-2 h-3.5 w-3.5" /> : <EyeOff className="mr-2 h-3.5 w-3.5" />}{item.hidden ? "Restore" : "Hide"}</Button>
+                </div>
               </div>)}
             </CardContent>
           </Card>

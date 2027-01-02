@@ -15,6 +15,8 @@ import registrantsRouter from "./registrants";
 import attendeeRouter from "./attendee";
 import exhibitorsRouter from "./exhibitors";
 import retentionRouter from "./retention";
+import sessionQuestionsRouter from "./session-questions";
+import partnersRouter from "./partners";
 
 const router: IRouter = Router();
 
@@ -24,9 +26,11 @@ router.use(pushRouter);
 router.use(photosRouter);
 router.use(communityRouter);
 router.use(sessionRatingsRouter);
+router.use(sessionQuestionsRouter);
 router.use(registrantsRouter);
 router.use(attendeeRouter);
 router.use(exhibitorsRouter);
+router.use(partnersRouter);
 router.use(retentionRouter);
 router.use(boothsRouter);
 router.use(qrCodesRouter);

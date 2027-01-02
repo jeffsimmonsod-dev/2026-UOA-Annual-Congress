@@ -14,6 +14,7 @@ import { useColors } from "@/hooks/useColors";
 import { useTabletLayout } from "@/hooks/useTabletLayout";
 import { sessionRequest, setCommunityProfileName } from "@/services/community";
 import { appendPage, MAX_POST_PHOTOS, postKey, replacePost, toggledLike, type FeedPost } from "@/utils/communityFeed";
+import type { Poll } from "@/utils/polls";
 
 /** Delete tokens of photos shared from this phone (also by older app versions). */
 const PHOTO_TOKENS_KEY = "@photo_delete_tokens";
@@ -147,18 +148,33 @@ export function CommunityFeed({ sessionToken, name }: { sessionToken: string | n
     },
   );
 
+  const setPoll = (post: FeedPost, poll: Poll) => setPosts((current) => replacePost(current, postKey(post), (item) => ({ ...item, poll })));
+  const votePoll = async (post: FeedPost, optionId: number) => {
+    if (!post.poll) return;
+    try {
+      setPoll(post, (await sessionRequest<{ poll: Poll }>(`/api/community/polls/${post.poll.id}/vote`, { method: "POST", body: { optionId } })).poll);
+    } catch (err) { showActionError("Vote not saved", err); void load(); }
+  };
+  const closePoll = (post: FeedPost) => confirmDestructiveAction("Close poll", "Stop voting and show everyone the results? This cannot be undone.", async () => {
+    if (!post.poll) return;
+    try { setPoll(post, (await sessionRequest<{ poll: Poll }>(`/api/community/polls/${post.poll.id}/close`, { method: "POST" })).poll); }
+    catch (err) { showActionError("Poll not closed", err); void load(); }
+  }, "Close poll");
+
   const sendReport = async (reason: string) => {
     if (!reportPost) return;
     await sessionRequest("/api/community/reports", { method: "POST", body: { type: reportPost.type, id: reportPost.id, reason } });
   };
 
   // Stable callbacks so a like re-renders one card, not the whole list.
-  const latest = useRef({ like, remove });
-  useEffect(() => { latest.current = { like, remove }; });
+  const latest = useRef({ like, remove, votePoll, closePoll });
+  useEffect(() => { latest.current = { like, remove, votePoll, closePoll }; });
   const actions = useMemo<PostActions>(() => ({
     onLike: (post) => { void latest.current.like(post); },
     onDelete: (post) => latest.current.remove(post),
     onComment: (post) => setCommentsKey(postKey(post)),
+    onVote: (post, optionId) => latest.current.votePoll(post, optionId),
+    onClosePoll: (post) => latest.current.closePoll(post),
     onShowLikes: setLikesPost,
     onReport: setReportPost,
     onOpenPhoto: (post, index) => setViewer({ post, index }),

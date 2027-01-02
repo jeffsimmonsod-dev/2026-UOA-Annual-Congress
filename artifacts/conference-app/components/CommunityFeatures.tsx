@@ -29,7 +29,7 @@ export function errorText(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong. Please try again.";
 }
 
-export function confirmDestructiveAction(title: string, message: string, onConfirm: () => Promise<void>) {
+export function confirmDestructiveAction(title: string, message: string, onConfirm: () => Promise<void>, confirmLabel = "Delete") {
   const confirm = () => { void onConfirm(); };
   if (Platform.OS === "web") {
     if (typeof window !== "undefined" && window.confirm(`${title}\n\n${message}`)) confirm();
@@ -37,7 +37,7 @@ export function confirmDestructiveAction(title: string, message: string, onConfi
   }
   Alert.alert(title, message, [
     { text: "Cancel", style: "cancel" },
-    { text: "Delete", style: "destructive", onPress: confirm },
+    { text: confirmLabel, style: "destructive", onPress: confirm },
   ]);
 }
 

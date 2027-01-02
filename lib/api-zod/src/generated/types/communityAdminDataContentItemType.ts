@@ -14,4 +14,5 @@ export const CommunityAdminDataContentItemType = {
   comment: "comment",
   discussion: "discussion",
   reply: "reply",
+  question: "question",
 } as const;

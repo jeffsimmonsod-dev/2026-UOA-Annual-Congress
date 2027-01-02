@@ -153,7 +153,7 @@ export async function withPhotoSession<T>(action: (sessionToken: string) => Prom
  */
 export function sessionRequest<T>(
   path: string,
-  options: { method?: "GET" | "POST" | "DELETE"; body?: Record<string, unknown> } = {},
+  options: { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: Record<string, unknown> } = {},
 ): Promise<T> {
   const method = options.method ?? "GET";
   return withPhotoSession((sessionToken) => {
